@@ -67,6 +67,11 @@ function AK.onMissionLoaded()
         else
             AK.log("Warnung: MessageType.HOUR_CHANGED fehlt - Folge-Schritte werden nur alle paar Sekunden geprueft")
         end
+        if g_messageCenter ~= nil and MessageType ~= nil and MessageType.SAVEGAME_LOADED ~= nil then
+            g_messageCenter:subscribe(MessageType.SAVEGAME_LOADED, function()
+                AK.savegameLoadedMsg = true
+            end, AK)
+        end
         pcall(AK.logDiagnosis)
         addConsoleCommand("akStatus", "Auftragsketten: alle Ketten anzeigen", "consoleStatus", AK)
         addConsoleCommand("akOffer", "Auftragsketten: neues Angebot erzeugen (multi|prep|season|bale)", "consoleOffer", AK)
@@ -120,6 +125,9 @@ function listener:deleteMap()
     AK.chainOrder = {}
     AK.keyIndex = {}
     AK.isInitialized = false
+    AK.savegameReady = false
+    AK.savegameLoadedMsg = false
+    AK.startDelay = nil
 end
 
 function listener:update(dt)
@@ -128,6 +136,15 @@ function listener:update(dt)
     end
     if g_server ~= nil then
         local t = AK.timers
+        -- the contracts of the savegame must be loaded before we check our chains against them
+        if not AK.savegameReady then
+            AK.startDelay = (AK.startDelay or 15000) - dt
+            if AK.startDelay > 0 and not AK.savegameLoadedMsg then
+                return
+            end
+            AK.savegameReady = true
+            AK.log("Start der Ketten-Pruefung (%d Ketten, %d Auftraege)", #AK.chainOrder, #g_missionManager.missions)
+        end
         t.maintain = t.maintain - dt
         t.autoStart = t.autoStart - dt
         t.offers = t.offers - dt

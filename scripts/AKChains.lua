@@ -800,7 +800,10 @@ function AK.save()
     end
     saveXMLFile(xml)
     delete(xml)
-    AK.debug("gespeichert: %d Ketten", i)
+    -- no console on the dedicated server: the status goes to the log with every save
+    if AK.consoleStatus ~= nil then
+        AK.log("Status beim Speichern: %s", AK:consoleStatus())
+    end
 end
 
 function AK.load()
