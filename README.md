@@ -5,8 +5,9 @@ normal game contract (same reward per hectare, same progress bar, same saving an
 code). The mod links them, starts follow-up steps and pays a **chain bonus** when the whole chain
 is done.
 
-> Status: **work in progress (0.1.0)** – not yet tested in game. Use at your own risk; back up your
-> savegame.
+> Status: **0.1.0, early version.** Tested on a dedicated server (loading, offers, saving); the
+> player side (menu tags, lease question, follow-up steps, bonus) is not tested yet. Use at your
+> own risk; back up your savegame.
 
 ## What you get
 
