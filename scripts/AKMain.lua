@@ -1,0 +1,314 @@
+-- FS25_Auftragsketten - start, hooks, regular update, console commands
+
+local AK = Auftragsketten
+
+AK.timers = {maintain = 0, autoStart = 0, offers = 5000, broadcast = 0}
+
+---------------------------------------------------------------------------------------------------
+-- Diagnosis (server log) - shows what the game offers, so a test can confirm the assumptions
+---------------------------------------------------------------------------------------------------
+
+function AK.logDiagnosis()
+    AK.log("Version %s, Server=%s", AK.VERSION, tostring(g_server ~= nil))
+    AK.log("Diagnose: MAX_MISSIONS=%s MAX_MISSIONS_PER_FARM=%s FIELD_SIZE_MEDIUM=%s FIELD_SIZE_LARGE=%s",
+        tostring(MissionManager.MAX_MISSIONS), tostring(MissionManager.MAX_MISSIONS_PER_FARM),
+        tostring(AbstractFieldMission ~= nil and AbstractFieldMission.FIELD_SIZE_MEDIUM),
+        tostring(AbstractFieldMission ~= nil and AbstractFieldMission.FIELD_SIZE_LARGE))
+    local list = {}
+    for _, mt in ipairs(g_missionManager.missionTypes or {}) do
+        table.insert(list, string.format("%s(max %s)", mt.name, tostring(mt.data ~= nil and mt.data.maxNumInstances)))
+    end
+    AK.log("Diagnose: Auftragsarten %s", table.concat(list, " "))
+    local n = 0
+    for _ in pairs(g_fieldManager ~= nil and g_fieldManager.fields or {}) do
+        n = n + 1
+    end
+    AK.log("Diagnose: Felder %d, getFieldForMission=%s, getFieldById=%s, YesNoDialog.show=%s, InGameMenuContractsFrame.startContract=%s, isSpawnSpaceAvailable=%s",
+        n, tostring(FieldManager ~= nil and FieldManager.getFieldForMission ~= nil),
+        tostring(g_fieldManager ~= nil and g_fieldManager.getFieldById ~= nil),
+        tostring(YesNoDialog ~= nil and YesNoDialog.show ~= nil),
+        tostring(InGameMenuContractsFrame ~= nil and InGameMenuContractsFrame.startContract ~= nil),
+        tostring(AbstractMission.isSpawnSpaceAvailable ~= nil))
+    if FieldManager ~= nil then
+        local npc = {}
+        for k, v in pairs(FieldManager) do
+            if type(v) == "function" and (string.find(k, "NPC") or string.find(k, "Npc")) then
+                table.insert(npc, k)
+            end
+        end
+        table.sort(npc)
+        AK.log("Diagnose: FieldManager NPC-Funktionen: %s", table.concat(npc, " "))
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Start
+---------------------------------------------------------------------------------------------------
+
+function AK.onMissionLoaded()
+    if AK.isInitialized then
+        return
+    end
+    AK.isInitialized = true
+    AK.wrapMissionClasses()
+    if g_server ~= nil then
+        AK.loadSettings()
+        local ok, err = pcall(AK.load)
+        if not ok then
+            AK.log("FEHLER beim Laden der Ketten: %s", tostring(err))
+        end
+        if g_messageCenter ~= nil and MessageType ~= nil and MessageType.HOUR_CHANGED ~= nil then
+            g_messageCenter:subscribe(MessageType.HOUR_CHANGED, function()
+                local okH, errH = pcall(AK.onHourChanged)
+                if not okH then
+                    AK.log("Fehler (Stunde): %s", tostring(errH))
+                end
+            end, AK)
+        else
+            AK.log("Warnung: MessageType.HOUR_CHANGED fehlt - Folge-Schritte werden nur alle paar Sekunden geprueft")
+        end
+        pcall(AK.logDiagnosis)
+        addConsoleCommand("akStatus", "Auftragsketten: alle Ketten anzeigen", "consoleStatus", AK)
+        addConsoleCommand("akOffer", "Auftragsketten: neues Angebot erzeugen (multi|prep|season|bale)", "consoleOffer", AK)
+    else
+        AK.settings = nil
+        AK.client.joinTime = g_time or 0
+    end
+end
+
+function AK:consoleStatus()
+    local lines = {string.format("%d Ketten", #AK.chainOrder)}
+    for _, id in ipairs(AK.chainOrder) do
+        local c = AK.chains[id]
+        if c ~= nil then
+            local steps = {}
+            for _, st in ipairs(c.steps) do
+                table.insert(steps, string.format("%s@%s=%s", tostring(st.type or table.concat(st.types or {}, "/")), tostring(st.fieldId), st.state))
+            end
+            table.insert(lines, string.format("#%d %s %s Hof %d Schritt %d Warten %dh: %s", c.id, c.kind, c.status,
+                c.farmId or 0, c.current or 0, c.waitHours or 0, table.concat(steps, ", ")))
+        end
+    end
+    local text = table.concat(lines, "\n")
+    print(text)
+    return text
+end
+
+function AK:consoleOffer(kind)
+    kind = kind or AK.KIND_MULTI
+    local ok, c = pcall(AK.generateOffer, kind)
+    if not ok then
+        return "Fehler: " .. tostring(c)
+    end
+    if c == nil then
+        return "Kein passendes Feld gefunden fuer " .. tostring(kind)
+    end
+    return "Neues Angebot: Kette " .. tostring(c.id)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Regular update
+---------------------------------------------------------------------------------------------------
+
+local listener = {}
+
+function listener:loadMap(name)
+end
+
+function listener:deleteMap()
+    AK.chains = {}
+    AK.chainOrder = {}
+    AK.keyIndex = {}
+    AK.isInitialized = false
+end
+
+function listener:update(dt)
+    if not AK.isInitialized then
+        return
+    end
+    if g_server ~= nil then
+        local t = AK.timers
+        t.maintain = t.maintain - dt
+        t.autoStart = t.autoStart - dt
+        t.offers = t.offers - dt
+        t.broadcast = t.broadcast - dt
+        if t.maintain <= 0 then
+            t.maintain = 2000
+            local ok, err = pcall(AK.maintain)
+            if not ok then
+                AK.log("Fehler (Pruefung): %s", tostring(err))
+            end
+        end
+        if t.autoStart <= 0 then
+            t.autoStart = 1000
+            local ok, err = pcall(AK.autoStartParts)
+            if not ok then
+                AK.log("Fehler (Teil-Start): %s", tostring(err))
+            end
+        end
+        if t.offers <= 0 then
+            t.offers = math.max(10, AK.cfg("offerIntervalSec")) * 1000
+            local ok, err = pcall(AK.fillOffers)
+            if not ok then
+                AK.log("Fehler (Angebote): %s", tostring(err))
+            end
+        end
+        if AK.dirty and t.broadcast <= 0 then
+            t.broadcast = 500
+            AK.broadcastState()
+        end
+    elseif g_client ~= nil then
+        -- ask the server for the chains if nothing arrived after joining
+        local c = AK.client
+        if not c.received and c.joinTime ~= nil and (g_time or 0) - c.joinTime > 10000
+            and (g_time or 0) - c.lastRequest > 30000 then
+            c.lastRequest = g_time or 0
+            if g_client.getServerConnection ~= nil and g_client:getServerConnection() ~= nil then
+                g_client:getServerConnection():sendEvent(AKRequestStateEvent.new())
+            end
+        end
+    end
+end
+
+addModEventListener(listener)
+
+---------------------------------------------------------------------------------------------------
+-- Hooks
+---------------------------------------------------------------------------------------------------
+
+local function hookOverwrite(tbl, name, func, label)
+    if tbl ~= nil and tbl[name] ~= nil then
+        tbl[name] = Utils.overwrittenFunction(tbl[name], func)
+        return true
+    end
+    AK.log("Warnung: %s fehlt", label)
+    return false
+end
+
+local function hookAppend(tbl, name, func, label)
+    if tbl ~= nil and tbl[name] ~= nil then
+        tbl[name] = Utils.appendedFunction(tbl[name], func)
+        return true
+    end
+    AK.log("Warnung: %s fehlt", label)
+    return false
+end
+
+hookAppend(Mission00, "loadMission00Finished", function(mission, ...)
+    local ok, err = pcall(AK.onMissionLoaded)
+    if not ok then
+        AK.log("FEHLER beim Start: %s", tostring(err))
+    end
+end, "Mission00.loadMission00Finished")
+
+hookAppend(FSBaseMission, "onConnectionFinishedLoading", function(mission, connection, ...)
+    if g_server ~= nil and connection ~= nil and AK.isInitialized then
+        connection:sendEvent(AKStateEvent.new())
+    end
+end, "FSBaseMission.onConnectionFinishedLoading")
+
+hookAppend(FSCareerMissionInfo, "saveToXMLFile", function(missionInfo, ...)
+    if g_server ~= nil and AK.isInitialized then
+        local ok, err = pcall(AK.save)
+        if not ok then
+            AK.log("FEHLER beim Speichern: %s", tostring(err))
+        end
+    end
+end, "FSCareerMissionInfo.saveToXMLFile")
+
+-- server: who may start a chain contract, the shop spawn place check, chain bookkeeping
+hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission, farmId, spawnVehicles, ...)
+    if g_server == nil or not AK.isInitialized or mission == nil then
+        return superFunc(self, mission, farmId, spawnVehicles, ...)
+    end
+    local chain, index = AK.getEntry(mission)
+    if chain ~= nil then
+        if chain.farmId ~= nil and chain.farmId ~= 0 and chain.farmId ~= farmId then
+            return MissionStartState.NO_PERMISSION or MissionStartState.CANNOT_BE_STARTED_NOW
+        end
+        if chain.status == "offer" and AK.countActiveChains(farmId) >= AK.cfg("maxActiveChainsPerFarm") then
+            AK.notify(farmId, "ak_notify_limit", tostring(AK.cfg("maxActiveChainsPerFarm")))
+            return MissionStartState.LIMIT_REACHED or MissionStartState.CANNOT_BE_STARTED_NOW
+        end
+    end
+    if spawnVehicles and AK.cfg("leaseCheckServer") and mission.isSpawnSpaceAvailable ~= nil and mission.vehiclesToLoad ~= nil then
+        local ok, free = pcall(mission.isSpawnSpaceAvailable, mission)
+        if ok and free == false then
+            AK.log("Start mit Leihgeraeten abgelehnt: Ausgabeplatz belegt (%s, Hof %s)", tostring(AK.getMissionKey(mission)), tostring(farmId))
+            AK.notify(farmId, "ak_notify_spaceBlocked")
+            return MissionStartState.CANNOT_BE_STARTED_NOW
+        end
+    end
+    local state = superFunc(self, mission, farmId, spawnVehicles, ...)
+    if chain ~= nil and state == MissionStartState.OK then
+        local ok, err = pcall(AK.onStepStarted, chain, index, farmId)
+        if not ok then
+            AK.log("Fehler beim Start eines Ketten-Schritts: %s", tostring(err))
+        end
+    end
+    return state
+end, "MissionManager.startMission")
+
+-- server and client: a multi field contract counts as one contract for the farm limit
+hookOverwrite(MissionManager, "hasFarmReachedMissionLimit", function(self, superFunc, farmId, ...)
+    if not AK.isInitialized then
+        return superFunc(self, farmId, ...)
+    end
+    if AK.autoStarting then
+        return false
+    end
+    local total = 0
+    local seen = {}
+    for _, m in ipairs(self.missions) do
+        if m.farmId == farmId and m.getWasStarted ~= nil and m:getWasStarted() then
+            local chain = AK.getEntry(m)
+            if chain ~= nil and chain.kind == AK.KIND_MULTI then
+                if not seen[chain.id] then
+                    seen[chain.id] = true
+                    total = total + 1
+                end
+            else
+                total = total + 1
+            end
+        end
+    end
+    return total >= (MissionManager.MAX_MISSIONS_PER_FARM or 3)
+end, "MissionManager.hasFarmReachedMissionLimit")
+
+-- server: size mix of the normal offers
+hookOverwrite(MissionManager, "registerMission", function(self, superFunc, mission, missionType, ...)
+    local r = superFunc(self, mission, missionType, ...)
+    if g_server ~= nil and AK.isInitialized and not AK.forcing and AK.cfg("enabled") then
+        local ok, err = pcall(AK.checkQuota, mission)
+        if not ok then
+            AK.log("Fehler (Groessen-Mix): %s", tostring(err))
+        end
+    end
+    return r
+end, "MissionManager.registerMission")
+
+-- server: a step of a chain is finished
+hookAppend(AbstractMission, "finish", function(mission, finishState, ...)
+    if g_server ~= nil and AK.isInitialized then
+        local ok, err = pcall(AK.onMissionFinished, mission, finishState)
+        if not ok then
+            AK.log("Fehler (Auftrag fertig): %s", tostring(err))
+        end
+    end
+end, "AbstractMission.finish")
+
+-- server: fields of a running chain are not given to other contracts
+if FieldManager ~= nil and FieldManager.getFieldForMission ~= nil then
+    FieldManager.getFieldForMission = Utils.overwrittenFunction(FieldManager.getFieldForMission, function(self, superFunc, ...)
+        local field = superFunc(self, ...)
+        if field ~= nil and AK.isInitialized and not AK.forcing and field.getId ~= nil and AK.isReservedField(field:getId()) then
+            return nil
+        end
+        return field
+    end)
+else
+    AK.log("Warnung: FieldManager.getFieldForMission fehlt - Ketten-Felder sind nicht reserviert")
+end
+
+-- client: question before leasing vehicles
+hookOverwrite(InGameMenuContractsFrame, "startContract", AK.startContractHook, "InGameMenuContractsFrame.startContract")

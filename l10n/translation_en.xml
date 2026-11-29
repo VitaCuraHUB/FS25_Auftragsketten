@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<l10n>
+    <texts>
+        <text name="ak_tag_small" text="[Small]"/>
+        <text name="ak_tag_medium" text="[Medium]"/>
+        <text name="ak_tag_large" text="[Large]"/>
+        <text name="ak_tag_chain" text="[Chain %d/%d]"/>
+        <text name="ak_tag_multi" text="[Big contract %d/%d]"/>
+
+        <text name="ak_size_small" text="Small"/>
+        <text name="ak_size_medium" text="Medium"/>
+        <text name="ak_size_large" text="Large"/>
+
+        <text name="ak_name_multi" text="Big contract %s (%d fields)"/>
+        <text name="ak_name_prep" text="Prepare field %s"/>
+        <text name="ak_name_season" text="Season on field %s"/>
+        <text name="ak_name_bale" text="Grass harvest on field %s"/>
+
+        <text name="ak_type_harvestMission" text="Harvest"/>
+        <text name="ak_type_plowMission" text="Plow"/>
+        <text name="ak_type_cultivateMission" text="Cultivate"/>
+        <text name="ak_type_sowMission" text="Sow"/>
+        <text name="ak_type_fertilizeMission" text="Fertilize"/>
+        <text name="ak_type_herbicideMission" text="Spray"/>
+        <text name="ak_type_weedMission" text="Weed"/>
+        <text name="ak_type_hoeMission" text="Hoe"/>
+        <text name="ak_type_stonePickMission" text="Pick stones"/>
+        <text name="ak_type_mowMission" text="Mow"/>
+        <text name="ak_type_tedderMission" text="Ted"/>
+        <text name="ak_type_baleMission" text="Bale"/>
+        <text name="ak_type_baleWrapMission" text="Wrap"/>
+        <text name="ak_optional" text="(if needed)"/>
+        <text name="ak_doneMark" text="(done)"/>
+
+        <text name="ak_details_size" text="Size"/>
+        <text name="ak_details_chain" text="Contract chain"/>
+        <text name="ak_details_fields" text="Fields"/>
+        <text name="ak_details_multiHint" text="How it works"/>
+        <text name="ak_details_multiHintValue" text="Accept one field - the server starts the others"/>
+        <text name="ak_details_step" text="Step"/>
+        <text name="ak_details_stepValue" text="%d of %d"/>
+        <text name="ak_details_steps" text="Steps"/>
+        <text name="ak_details_bonus" text="Chain bonus"/>
+        <text name="ak_details_bonusValue" text="%d %% of all steps"/>
+        <text name="ak_details_bonusEstimate" text="so far approx. %s"/>
+
+        <text name="ak_lease_title" text="Lease vehicles?"/>
+        <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>
+        <text name="ak_lease_spaceFree" text="Check: the spawn place seems to be free."/>
+        <text name="ak_lease_spaceBlocked" text="Warning: the spawn place is blocked! Please move vehicles away first."/>
+        <text name="ak_lease_multi" text="Big contract: vehicles come once, the server starts the other fields without leased vehicles."/>
+        <text name="ak_lease_yes" text="Yes, lease"/>
+        <text name="ak_lease_no" text="No"/>
+
+        <text name="ak_notify_accepted" text="Contract chain accepted: %s (%s steps)"/>
+        <text name="ak_notify_partDone" text="%s: field done, %s left"/>
+        <text name="ak_notify_stepDone" text="%s: step done! Please collect it in the contracts menu - the next step follows when the field is ready"/>
+        <text name="ak_notify_nextReady" text="%s: step %s of %s ready (field %s) - accept it in the contracts menu"/>
+        <text name="ak_notify_done" text="%s done! Chain bonus: %s"/>
+        <text name="ak_notify_ended" text="%s ended (next step could not be offered). Bonus for the finished steps: %s"/>
+        <text name="ak_notify_failed" text="%s failed - no chain bonus"/>
+        <text name="ak_notify_spaceBlocked" text="Leasing not possible: the spawn place at the shop is blocked. Move vehicles away and accept again."/>
+        <text name="ak_notify_limit" text="At most %s contract chains at the same time - please finish one first."/>
+    </texts>
+</l10n>

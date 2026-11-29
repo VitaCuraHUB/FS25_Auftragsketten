@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<l10n>
+    <texts>
+        <text name="ak_tag_small" text="[Klein]"/>
+        <text name="ak_tag_medium" text="[Mittel]"/>
+        <text name="ak_tag_large" text="[Groß]"/>
+        <text name="ak_tag_chain" text="[Kette %d/%d]"/>
+        <text name="ak_tag_multi" text="[Großauftrag %d/%d]"/>
+
+        <text name="ak_size_small" text="Klein"/>
+        <text name="ak_size_medium" text="Mittel"/>
+        <text name="ak_size_large" text="Groß"/>
+
+        <text name="ak_name_multi" text="Großauftrag %s (%d Felder)"/>
+        <text name="ak_name_prep" text="Feld %s herrichten"/>
+        <text name="ak_name_season" text="Saison auf Feld %s"/>
+        <text name="ak_name_bale" text="Grasernte auf Feld %s"/>
+
+        <text name="ak_type_harvestMission" text="Ernten"/>
+        <text name="ak_type_plowMission" text="Pflügen"/>
+        <text name="ak_type_cultivateMission" text="Grubbern"/>
+        <text name="ak_type_sowMission" text="Säen"/>
+        <text name="ak_type_fertilizeMission" text="Düngen"/>
+        <text name="ak_type_herbicideMission" text="Spritzen"/>
+        <text name="ak_type_weedMission" text="Striegeln"/>
+        <text name="ak_type_hoeMission" text="Hacken"/>
+        <text name="ak_type_stonePickMission" text="Steine sammeln"/>
+        <text name="ak_type_mowMission" text="Mähen"/>
+        <text name="ak_type_tedderMission" text="Wenden"/>
+        <text name="ak_type_baleMission" text="Pressen"/>
+        <text name="ak_type_baleWrapMission" text="Wickeln"/>
+        <text name="ak_optional" text="(falls nötig)"/>
+        <text name="ak_doneMark" text="(erledigt)"/>
+
+        <text name="ak_details_size" text="Größe"/>
+        <text name="ak_details_chain" text="Auftragskette"/>
+        <text name="ak_details_fields" text="Felder"/>
+        <text name="ak_details_multiHint" text="So geht's"/>
+        <text name="ak_details_multiHintValue" text="Ein Feld annehmen - die anderen startet der Server dazu"/>
+        <text name="ak_details_step" text="Schritt"/>
+        <text name="ak_details_stepValue" text="%d von %d"/>
+        <text name="ak_details_steps" text="Ablauf"/>
+        <text name="ak_details_bonus" text="Kettenbonus"/>
+        <text name="ak_details_bonusValue" text="%d %% aller Schritte"/>
+        <text name="ak_details_bonusEstimate" text="bisher ca. %s"/>
+
+        <text name="ak_lease_title" text="Leihgeräte mieten?"/>
+        <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>
+        <text name="ak_lease_spaceFree" text="Prüfung: Der Ausgabeplatz scheint frei zu sein."/>
+        <text name="ak_lease_spaceBlocked" text="Achtung: Der Ausgabeplatz ist belegt! Bitte erst Fahrzeuge wegfahren."/>
+        <text name="ak_lease_multi" text="Großauftrag: Die Leihgeräte kommen einmal, die anderen Felder startet der Server ohne Leihgeräte."/>
+        <text name="ak_lease_yes" text="Ja, mieten"/>
+        <text name="ak_lease_no" text="Nein"/>
+
+        <text name="ak_notify_accepted" text="Auftragskette angenommen: %s (%s Schritte)"/>
+        <text name="ak_notify_partDone" text="%s: Feld fertig, noch %s offen"/>
+        <text name="ak_notify_stepDone" text="%s: Schritt geschafft! Bitte im Auftragsmenü abrechnen - danach kommt der nächste Schritt, sobald das Feld so weit ist"/>
+        <text name="ak_notify_nextReady" text="%s: Schritt %s von %s bereit (Feld %s) - im Auftragsmenü annehmen"/>
+        <text name="ak_notify_done" text="%s geschafft! Kettenbonus: %s"/>
+        <text name="ak_notify_ended" text="%s beendet (nächster Schritt kam nicht zustande). Bonus für die erledigten Schritte: %s"/>
+        <text name="ak_notify_failed" text="%s gescheitert - kein Kettenbonus"/>
+        <text name="ak_notify_spaceBlocked" text="Leihgeräte nicht möglich: Der Ausgabeplatz am Shop ist belegt. Bitte Fahrzeuge wegfahren und noch einmal annehmen."/>
+        <text name="ak_notify_limit" text="Höchstens %s Auftragsketten gleichzeitig - bitte erst eine abschließen."/>
+    </texts>
+</l10n>

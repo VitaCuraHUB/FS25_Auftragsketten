@@ -1,0 +1,68 @@
+# FS25_Auftragsketten – Contract Chains (Farming Simulator 25)
+
+Bigger contracts with several steps, built from the game's **own** contracts. Every step is a
+normal game contract (same reward per hectare, same progress bar, same saving and multiplayer
+code). The mod links them, starts follow-up steps and pays a **chain bonus** when the whole chain
+is done.
+
+> Status: **work in progress (0.1.0)** – not yet tested in game. Use at your own risk; back up your
+> savegame.
+
+## What you get
+
+| Kind | Example | How it works |
+|---|---|---|
+| Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–3 neighbouring fields with the same kind of work. Accept one field, the server starts the others for your farm. Counts as one contract for the farm limit |
+| Prepare a field | stones (if needed) → plow/cultivate → sow | the next step is offered to your farm as soon as the previous one is collected |
+| Season | sow → fertilize (if needed) → weeds (if needed) → harvest | the harvest step comes when the crop is ripe (several in-game days) |
+| Grass | mow → ted (if needed) → bale → wrap (if needed) | no storing, no loading |
+
+- **Reward:** each step pays the normal game reward. Finishing the whole chain pays
+  `bonusPercent` (default 25 %) of the sum of all step rewards on top, rounded to 100.
+  If the game cannot offer a next step (e.g. the field was bought), the chain ends and the bonus
+  is paid for the finished steps. If you fail, cancel or let a step time out: no bonus.
+- **Tags in the contracts menu:** `[Small]`, `[Medium]`, `[Large]` (the game's own field size
+  classes; contracts without a field by reward), `[Chain 2/3]`, `[Big contract 1/3]`. The details
+  show size, steps and the expected bonus.
+- **Balanced offers:** the normal offers are kept at a size mix (default 37.5 % small, 37.5 %
+  medium, 25 % large); chains come on top (default 2 big contracts + 1 of each chain kind).
+- **Leasing vehicles:** before accepting with leased vehicles you get a question
+  ("make sure the spawn place at the shop is free – lease vehicles?") including a check of the
+  spawn place. The server also refuses a lease start when the spawn place is full (otherwise the
+  game deletes the vehicles and fails the contract).
+
+## Installation
+
+**Players (one line):** open PowerShell and paste
+
+```powershell
+irm https://raw.githubusercontent.com/VitaCuraHUB/FS25_Auftragsketten/main/install.ps1 | iex
+```
+
+**Manually:** put `FS25_Auftragsketten.zip` into the mods folder of the **server and every player**
+(same file for all) and activate it for the savegame.
+
+## Settings (server)
+
+On first start the server writes `modSettings/FS25_Auftragsketten/auftragsketten.xml` into its
+profile folder. Values are read at server start.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bonusPercent` | 25 | chain bonus in % of the sum of the step rewards |
+| `leaseConfirm` / `leaseCheckServer` | true / true | question before leasing / server refuses when the spawn place is full |
+| `offerMulti`, `offerPrep`, `offerSeason`, `offerBale` | 2, 1, 1, 1 | offered chains at the same time |
+| `maxActiveChainsPerFarm` | 2 | running chains per farm |
+| `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 3, 800 | fields per big contract, max distance (m) |
+| `multiTypes` | harvest plow cultivate sow fertilize herbicide mow bale | kinds of work for big contracts |
+| `waitOptionalHours`, `waitPrepHours`, `waitBaleHours`, `waitSeasonHours` | 12, 48, 48, 240 | in-game hours to wait for a next step |
+| `shareSmall`, `shareMedium`, `shareLarge` | 0.375, 0.375, 0.25 | size mix of the normal offers |
+| `quotaMinOffers`, `quotaSlack` | 6, 1 | mix applies from this many offers; tolerance |
+| `nonFieldMediumReward`, `nonFieldLargeReward` | 8000, 20000 | size of contracts without a field by reward |
+| `debug` | false | more log lines |
+
+Console (server): `akStatus` lists all chains, `akOffer multi|prep|season|bale` creates an offer.
+
+## License
+
+MIT – see `LICENSE`.

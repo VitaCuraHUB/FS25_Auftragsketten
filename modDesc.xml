@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<modDesc descVersion="114">
+    <author>FS25_Auftragsketten contributors</author>
+    <version>0.1.0.0</version>
+    <title>
+        <en>Contract Chains</en>
+        <de>Auftragsketten</de>
+    </title>
+    <description>
+        <en><![CDATA[Bigger contracts with several steps - built from the game's own contracts.
+
+- Big contracts over 2-3 neighbouring fields (one contract, one bonus)
+- Chains on one field: prepare a field (stones, plow/cultivate, sow), a whole season (sow, fertilize, weeds, harvest) or grass (mow, ted, bale, wrap)
+- Every step pays the normal game reward; finishing the whole chain pays a chain bonus (default 25 %)
+- Size tags in the contracts menu: [Small] [Medium] [Large] [Chain 2/3] and a balanced mix of sizes
+- Question before leasing vehicles, with a check of the shop spawn place
+
+All values come from the server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Multiplayer and dedicated server.]]></en>
+        <de><![CDATA[Groessere Auftraege mit mehreren Schritten - gebaut aus den Auftraegen des Spiels.
+
+- Grossauftraege ueber 2-3 benachbarte Felder (ein Auftrag, ein Bonus)
+- Ketten auf einem Feld: Feld herrichten (Steine, Pfluegen/Grubbern, Saeen), eine ganze Saison (Saeen, Duengen, Unkraut, Ernten) oder Gras (Maehen, Wenden, Pressen, Wickeln)
+- Jeder Schritt zahlt den normalen Spiel-Lohn; wer die ganze Kette schafft, bekommt einen Kettenbonus (Standard 25 %)
+- Groessen im Auftragsmenue: [Klein] [Mittel] [Gross] [Kette 2/3] und ein ausgewogener Groessen-Mix
+- Rueckfrage vor dem Mieten von Leihgeraeten, mit Pruefung des Ausgabeplatzes am Shop
+
+Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Mehrspieler und Dedicated Server.]]></de>
+    </description>
+    <iconFilename>icon_auftragsketten.dds</iconFilename>
+    <multiplayer supported="true"/>
+    <l10n filenamePrefix="l10n/translation"/>
+    <extraSourceFiles>
+        <sourceFile filename="scripts/Auftragsketten.lua"/>
+        <sourceFile filename="scripts/AKChains.lua"/>
+        <sourceFile filename="scripts/AKEvents.lua"/>
+        <sourceFile filename="scripts/AKUI.lua"/>
+        <sourceFile filename="scripts/AKMain.lua"/>
+    </extraSourceFiles>
+</modDesc>
