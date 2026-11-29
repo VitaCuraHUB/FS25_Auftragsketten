@@ -94,9 +94,8 @@ function AK:consoleStatus()
                 c.farmId or 0, c.current or 0, c.waitHours or 0, table.concat(steps, ", ")))
         end
     end
-    local text = table.concat(lines, "\n")
-    print(text)
-    return text
+    -- only returned: the console shows it, the log gets it with every save
+    return table.concat(lines, "\n")
 end
 
 function AK:consoleOffer(kind)
