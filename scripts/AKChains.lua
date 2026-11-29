@@ -83,17 +83,87 @@ function AK.isFieldFree(field, exceptChain)
     return not AK.isReservedField(field:getId(), exceptChain)
 end
 
+function AK.getAreaOfField(field)
+    if field ~= nil and field.getAreaHa ~= nil then
+        local ok, a = pcall(field.getAreaHa, field)
+        if ok and a ~= nil then
+            return a
+        end
+    end
+    return 0
+end
+
+---free fields that are big enough for chains and big contracts (small fields stay single contracts)
 function AK.getCandidateFields()
     local list = {}
     if g_fieldManager == nil then
         return list
     end
+    local minHa = AK.cfg("chainMinFieldHa") or 0
     for _, f in pairs(g_fieldManager.fields or {}) do
-        if AK.isFieldFree(f) then
+        if AK.isFieldFree(f) and AK.getAreaOfField(f) >= minHa then
             table.insert(list, f)
         end
     end
     return AK.shuffle(list)
+end
+
+---sum range (without bonus) of a tier
+function AK.getTierRange(tier)
+    if tier == "large" then
+        return AK.cfg("tierLargeSum"), AK.cfg("tierLargeMaxSum")
+    elseif tier == "medium" then
+        return AK.cfg("tierMediumSum"), AK.cfg("tierLargeSum")
+    end
+    return AK.cfg("chainMinSum"), AK.cfg("tierMediumSum")
+end
+
+---the tier that is missing most among the offered chains (by the wanted mix)
+function AK.pickTargetTier()
+    local cnt = {small = 0, medium = 0, large = 0}
+    local total = 0
+    for _, id in ipairs(AK.chainOrder) do
+        local c = AK.chains[id]
+        if c ~= nil and c.status == "offer" and cnt[c.tier or "small"] ~= nil then
+            cnt[c.tier or "small"] = cnt[c.tier or "small"] + 1
+            total = total + 1
+        end
+    end
+    local shares = {small = AK.cfg("tierShareSmall"), medium = AK.cfg("tierShareMedium"), large = AK.cfg("tierShareLarge")}
+    local best, bestGap = "small", -math.huge
+    for _, t in ipairs(AK.shuffle({"small", "medium", "large"})) do
+        local gap = shares[t] * (total + 1) - cnt[t]
+        if gap > bestGap then
+            best, bestGap = t, gap
+        end
+    end
+    return best
+end
+
+---fields sorted for a target sum: those whose estimate fits the tier first
+function AK.sortFieldsForTier(fields, estimate, tier)
+    local lo, hi = AK.getTierRange(tier)
+    local fit, rest = {}, {}
+    for _, f in ipairs(fields) do
+        local e = estimate(f)
+        if e >= lo and e < hi then
+            table.insert(fit, f)
+        else
+            table.insert(rest, {field = f, e = e})
+        end
+    end
+    -- the rest: nearest to the tier first
+    local function dist(e)
+        if e < lo then
+            return lo - e
+        end
+        return e - hi
+    end
+    table.sort(rest, function(a, b) return dist(a.e) < dist(b.e) end)
+    for _, r in ipairs(rest) do
+        table.insert(fit, r.field)
+    end
+    return fit
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -159,7 +229,8 @@ end
 -- New offers
 ---------------------------------------------------------------------------------------------------
 
-function AK.generateMulti()
+function AK.generateMulti(tier)
+    tier = tier or AK.pickTargetTier()
     local types = {}
     for _, t in ipairs(AK.splitWords(AK.cfg("multiTypes"))) do
         if g_missionManager:getMissionType(t) ~= nil then
@@ -170,10 +241,14 @@ function AK.generateMulti()
     local minF = AK.cfg("multiMinFields")
     local maxF = AK.cfg("multiMaxFields")
     local maxDist = AK.cfg("multiMaxDistance")
-    local fields = AK.getCandidateFields()
+    local lo, hi = AK.getTierRange(tier)
+    local all = AK.getCandidateFields()
 
     for _, t in ipairs(types) do
         local tries = 0
+        local rate = AK.getRate(t)
+        -- seeds: for a big tier the big fields first, else fields around half the target
+        local fields = AK.sortFieldsForTier(all, function(f) return AK.getAreaOfField(f) * rate * 2 end, tier)
         for _, seed in ipairs(fields) do
             if tries >= 12 then
                 break
@@ -183,7 +258,7 @@ function AK.generateMulti()
                 -- only try a seed that has enough free neighbours
                 local neighbours = {}
                 if sx ~= nil then
-                    for _, f in ipairs(fields) do
+                    for _, f in ipairs(all) do
                         if f ~= seed and AK.isFieldFree(f) then
                             local x, z = AK.getFieldPosition(f)
                             if x ~= nil then
@@ -201,27 +276,32 @@ function AK.generateMulti()
                     if first ~= nil then
                         table.sort(neighbours, function(a, b) return a.dist < b.dist end)
                         local parts = {first}
-                        local want = math.random(minF, maxF)
+                        local sum = AK.getMissionReward(first)
                         for _, nb in ipairs(neighbours) do
-                            if #parts >= want then
+                            if #parts >= maxF or (sum >= lo and #parts >= minF) then
                                 break
                             end
-                            if AK.isFieldFree(nb.field) then
+                            -- do not overshoot the tier (unless we still need fields)
+                            local guess = AK.getAreaOfField(nb.field) * rate
+                            if AK.isFieldFree(nb.field) and (#parts < minF or sum + guess < hi) then
                                 local m = AK.tryGenerateOnField(t, nb.field)
                                 if m ~= nil then
                                     table.insert(parts, m)
+                                    sum = sum + AK.getMissionReward(m)
                                 end
                             end
                         end
-                        if #parts >= minF then
+                        if #parts >= minF and sum >= AK.cfg("chainMinSum") then
                             local chain = {kind = AK.KIND_MULTI, farmId = 0, status = "offer",
                                 bonusPercent = AK.cfg("bonusPercent"), current = 1, waitHours = 0, bonus = 0, steps = {}}
                             for _, m in ipairs(parts) do
                                 table.insert(chain.steps, {type = t, types = {t}, fieldId = AK.getFieldId(m),
                                     optional = false, state = "offered", reward = 0})
                             end
+                            AK.setTier(chain)
                             AK.addChain(chain)
-                            AK.log("Neues Angebot: Grossauftrag %s, %d Felder (Kette %d)", t, #parts, chain.id)
+                            AK.log("Neues Angebot: Grossauftrag %s, %d Felder, ca. %d EUR, Stufe %s (Ziel %s), Bonus %d %% (Kette %d)",
+                                t, #parts, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
                             AK.markDirty()
                             return chain
                         end
@@ -236,12 +316,35 @@ function AK.generateMulti()
     return nil
 end
 
-function AK.generateSequential(kind)
+function AK.getMissionReward(m)
+    if m ~= nil and m.getReward ~= nil then
+        local ok, r = pcall(m.getReward, m)
+        if ok and r ~= nil then
+            return r
+        end
+    end
+    return 0
+end
+
+---expected sum of the required steps of a template on a field
+function AK.estimateTemplate(tpl, field)
+    local ha = AK.getAreaOfField(field)
+    local sum = 0
+    for _, st in ipairs(tpl) do
+        if not st.optional then
+            sum = sum + AK.getRate(st.types[1]) * ha
+        end
+    end
+    return sum
+end
+
+function AK.generateSequential(kind, tier)
     local tpl = AK.TEMPLATES[kind]
     if tpl == nil then
         return nil
     end
-    local fields = AK.getCandidateFields()
+    tier = tier or AK.pickTargetTier()
+    local fields = AK.sortFieldsForTier(AK.getCandidateFields(), function(f) return AK.estimateTemplate(tpl, f) end, tier)
     local tries = 0
     for _, field in ipairs(fields) do
         if tries >= 25 then
@@ -289,8 +392,14 @@ function AK.generateSequential(kind)
                     end
                     table.insert(chain.steps, st)
                 end
+                local sum = AK.setTier(chain)
+                if sum < AK.cfg("chainMinSum") then
+                    pcall(made.delete, made)
+                    break
+                end
                 AK.addChain(chain)
-                AK.log("Neues Angebot: Kette %s auf Feld %s, Start mit %s (Kette %d)", kind, tostring(field:getId()), madeType, chain.id)
+                AK.log("Neues Angebot: Kette %s auf Feld %s (%.1f ha), Start mit %s, ca. %d EUR, Stufe %s (Ziel %s), Bonus %d %% (Kette %d)",
+                    kind, tostring(field:getId()), AK.getAreaOfField(field), madeType, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
                 AK.markDirty()
                 return chain
             end
@@ -303,10 +412,11 @@ function AK.generateSequential(kind)
 end
 
 function AK.generateOffer(kind)
+    local tier = AK.pickTargetTier()
     if kind == AK.KIND_MULTI then
-        return AK.generateMulti()
+        return AK.generateMulti(tier)
     end
-    return AK.generateSequential(kind)
+    return AK.generateSequential(kind, tier)
 end
 
 function AK.getOfferTarget(kind)
@@ -326,6 +436,7 @@ function AK.fillOffers()
     if not AK.cfg("enabled") then
         return
     end
+    AK.learnRates()
     if #g_missionManager.missions >= (MissionManager.MAX_MISSIONS or 999) - 2 then
         return
     end
@@ -391,7 +502,7 @@ function AK.payBonus(chain)
             done = done + 1
         end
     end
-    local bonus = AK.round100(sum * (chain.bonusPercent or AK.cfg("bonusPercent")) / 100)
+    local bonus = AK.calcBonus(chain, sum)
     chain.bonus = bonus
     if bonus > 0 and chain.farmId ~= nil and chain.farmId > 0 then
         g_currentMission:addMoney(bonus, chain.farmId, MoneyType.MISSIONS, true, true)
@@ -587,6 +698,14 @@ function AK.maintain()
     local removeIds = {}
     for _, id in ipairs(AK.chainOrder) do
         local c = AK.chains[id]
+        if c ~= nil and (c.status == "offer" or c.status == "active") then
+            -- keep the expected sum for the players' display up to date
+            local est = math.floor(AK.estimateChainSum(c))
+            if math.abs(est - (c.estSum or 0)) >= 100 then
+                c.estSum = est
+                AK.markDirty()
+            end
+        end
         if c ~= nil then
             if c.status == "offer" then
                 local missing = false
@@ -783,6 +902,7 @@ function AK.save()
             setXMLInt(xml, k .. "#fieldId", c.fieldId or 0)
             setXMLString(xml, k .. "#status", c.status)
             setXMLInt(xml, k .. "#bonusPercent", c.bonusPercent or 0)
+            setXMLString(xml, k .. "#tier", c.tier or "small")
             setXMLInt(xml, k .. "#current", c.current or 1)
             setXMLInt(xml, k .. "#waitHours", c.waitHours or 0)
             setXMLInt(xml, k .. "#bonus", c.bonus or 0)
@@ -830,6 +950,7 @@ function AK.load()
             fieldId = getXMLInt(xml, k .. "#fieldId"),
             status = getXMLString(xml, k .. "#status") or "offer",
             bonusPercent = getXMLInt(xml, k .. "#bonusPercent") or AK.cfg("bonusPercent"),
+            tier = getXMLString(xml, k .. "#tier") or "small",
             current = getXMLInt(xml, k .. "#current") or 1,
             waitHours = getXMLInt(xml, k .. "#waitHours") or 0,
             bonus = getXMLInt(xml, k .. "#bonus") or 0,

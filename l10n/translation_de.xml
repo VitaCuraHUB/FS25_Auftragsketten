@@ -29,20 +29,25 @@
         <text name="ak_type_tedderMission" text="Wenden"/>
         <text name="ak_type_baleMission" text="Pressen"/>
         <text name="ak_type_baleWrapMission" text="Wickeln"/>
-        <text name="ak_optional" text="(falls nötig)"/>
-        <text name="ak_doneMark" text="(erledigt)"/>
+        <text name="ak_optional" text="(ggf.)"/>
+        <text name="ak_doneMark" text="(fertig)"/>
+        <text name="ak_nowMark" text="(jetzt)"/>
 
+        <!-- details column is narrow: values at most about 22 characters -->
         <text name="ak_details_size" text="Größe"/>
-        <text name="ak_details_chain" text="Auftragskette"/>
+        <text name="ak_details_kind_multi" text="Großauftrag"/>
+        <text name="ak_details_kind_chain" text="Kette"/>
+        <text name="ak_details_multiValue" text="%s, %d Felder"/>
+        <text name="ak_details_kindValue_prep" text="Feld herrichten"/>
+        <text name="ak_details_kindValue_season" text="Saison"/>
+        <text name="ak_details_kindValue_bale" text="Grasernte"/>
+        <text name="ak_details_tier" text="Stufe"/>
+        <text name="ak_details_approx" text="ca. %s"/>
         <text name="ak_details_fields" text="Felder"/>
-        <text name="ak_details_multiHint" text="So geht's"/>
-        <text name="ak_details_multiHintValue" text="Ein Feld annehmen - die anderen startet der Server dazu"/>
-        <text name="ak_details_step" text="Schritt"/>
-        <text name="ak_details_stepValue" text="%d von %d"/>
-        <text name="ak_details_steps" text="Ablauf"/>
-        <text name="ak_details_bonus" text="Kettenbonus"/>
-        <text name="ak_details_bonusValue" text="%d %% aller Schritte"/>
-        <text name="ak_details_bonusEstimate" text="bisher ca. %s"/>
+        <text name="ak_details_multiHint" text="Annehmen"/>
+        <text name="ak_details_multiHintValue" text="1 Feld = alle Felder"/>
+        <text name="ak_details_stepN" text="Schritt %d"/>
+        <text name="ak_details_bonusPct" text="Bonus %d %%"/>
 
         <text name="ak_lease_title" text="Leihgeräte mieten?"/>
         <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>

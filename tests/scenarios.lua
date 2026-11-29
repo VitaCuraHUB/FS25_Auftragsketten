@@ -51,7 +51,7 @@ local mm = missionOf(multi.steps[1])
 check(string.find(mm:getTitle(), "^%[Gro..?auftrag 1/") ~= nil, "Tag Grossauftrag im Titel: " .. tostring(mm:getTitle()))
 local det = mm:getDetails()
 local hasBonus = false
-for _, d in ipairs(det) do if d.title == "Kettenbonus" then hasBonus = true end end
+for _, d in ipairs(det) do if string.find(d.title, "^Bonus %d+ %%") then hasBonus = true end; check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.title .. " = " .. d.value) end
 check(hasBonus, "Details zeigen Kettenbonus")
 
 -- limit: multi chain counts once
@@ -72,7 +72,7 @@ check(other.status ~= MissionStatus.CREATED, "Teil 2 laeuft schon")
 local before = moneySum(farm)
 local rewardSum = 0
 for _, st in ipairs(multi.steps) do local m = missionOf(st); rewardSum = rewardSum + m:getReward(); finishAndDismiss(m) end
-local expectedBonus = AK.round100(rewardSum * 0.25)
+local expectedBonus = AK.calcBonus(multi, rewardSum)
 check(multi.status == "done", "Grossauftrag fertig")
 check(math.abs(moneySum(farm) - before - rewardSum - expectedBonus) < 1, string.format("Lohn %d + Bonus %d gezahlt (bekommen %d)", rewardSum, expectedBonus, moneySum(farm) - before))
 run(3000)
@@ -112,7 +112,7 @@ end
 check(prep.status == "done", "Kette Feld herrichten fertig (" .. prep.status .. ")")
 local stepRewards, last = 0, 0
 for _, st in ipairs(prep.steps) do if st.state == "done" then stepRewards = stepRewards + st.reward; last = st.reward end end
-check(math.abs(moneySum(farm) - b2 - last - AK.round100(stepRewards * 0.25)) < 1, "Bonus Feld herrichten")
+check(math.abs(moneySum(farm) - b2 - last - AK.calcBonus(prep, stepRewards)) < 1, "Bonus Feld herrichten")
 
 -- season chain on the now sown? no: create a plowed field for a season offer
 local sf = g_fieldManager:getFieldById(11); sf.state.plowed = true
@@ -163,8 +163,6 @@ if pc ~= nil then
     run(3000)
     -- make the next steps impossible: field gets grass
     local f = g_fieldManager:getFieldById(pc.fieldId)
-    local nx = missionOf(pc.steps[pc.current])
-    if nx ~= nil then g_missionManager:startMission(nx, 5, false); finishAndDismiss(nx); run(3000) end
     f.state.plowed = false; f.state.grass = true
     local sm = missionOf(pc.steps[pc.current])
     if sm ~= nil then sm:delete(); pc.steps[pc.current].state = "waiting" end
@@ -274,6 +272,64 @@ if rc ~= nil then
     rc = AK.chains[rc.id]
     check(rc ~= nil and rc.status ~= "failed", "Kette laeuft nach Neustart weiter")
 end
+
+-- 0.1.1: tiers, bonus per tier, limit, field size, settings migration
+check(AK.getTierForSum(10000) == "small" and AK.getTierForSum(25000) == "medium" and AK.getTierForSum(50000) == "large", "Stufen nach Summe")
+check(AK.getTierBonus("small") == 25 and AK.getTierBonus("medium") == 35 and AK.getTierBonus("large") == 50, "Bonus je Stufe 25/35/50")
+check(AK.calcBonus({bonusPercent = 50}, 200000) == 40000, "Bonus-Deckel 40.000")
+check(AK.calcBonus({bonusPercent = 35}, 30000) == 10500, "Bonus 35 % von 30.000")
+local tiny = Field.new(90, 5000, 5000, 1.2, false); tiny.state.ripe = true
+g_fieldManager.fields[90] = tiny
+local inList = false
+for _, f in ipairs(AK.getCandidateFields()) do if f == tiny then inList = true end end
+check(not inList, "Feld unter 2 ha kommt nicht in Ketten")
+g_fieldManager.fields[90] = nil
+-- fresh offers of all kinds: tier and bonus fit the expected sum
+local tierCount = {small = 0, medium = 0, large = 0}
+local made = 0
+for i = 1, 30 do
+    local kinds = {"multi", "prep", "season", "bale"}
+    local c = AK.generateOffer(kinds[(i % 4) + 1])
+    if c ~= nil then
+        made = made + 1
+        tierCount[c.tier] = tierCount[c.tier] + 1
+        check(c.estSum >= AK.cfg("chainMinSum"), "Kette hat Mindestsumme (" .. c.estSum .. ")")
+        check(c.tier == AK.getTierForSum(c.estSum) and c.bonusPercent == AK.getTierBonus(c.tier), "Stufe/Bonus passen zur Summe (" .. c.tier .. ")")
+        for _, st in ipairs(c.steps) do
+            check(AK.getFieldAreaHa(st.fieldId) >= 2, "nur Felder ab 2 ha")
+        end
+        if c.kind == "multi" then check(#c.steps >= 2 and #c.steps <= 4, "Grossauftrag 2-4 Felder") end
+        local m = nil
+        for _, st in ipairs(c.steps) do if st.state == "offered" then m = missionOf(st) end end
+        if m ~= nil then
+            for _, d in ipairs(m:getDetails()) do check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.title .. " = " .. d.value) end
+        end
+    end
+end
+realPrintFn(string.format("  Neue Angebote: %d (klein %d, mittel %d, gross %d)", made, tierCount.small, tierCount.medium, tierCount.large))
+check(made >= 4, "genug neue Angebote")
+check(tierCount.medium + tierCount.large >= 1, "auch mittlere/grosse Ketten")
+-- stream keeps tier and expected sum
+T.stream = {}
+local evT = AKStateEvent.new(); evT:writeStream(1, nil)
+local evR = AKStateEvent.emptyNew(); local got
+local origR = AK.onStateReceived; AK.onStateReceived = function(e) got = e end
+g_server = nil; evR:readStream(1, {getIsServer = function() return true end})
+g_server = {}; g_server.broadcastEvent = function(self, e) table.insert(T.broadcasts, e) end
+AK.onStateReceived = origR
+local okStream = got ~= nil and #T.stream == 0 and got.bonusMax == 40000
+for i, c in ipairs(got and got.chains or {}) do
+    local src = evT.chains[i]
+    if c.tier ~= (src.tier or "small") or c.estSum ~= math.floor(src.estSum or 0) then okStream = false end
+end
+check(okStream, "Netzwerk: Stufe, Summe und Deckel kommen an")
+-- settings file of 0.1.0 (no version, old defaults) gets the new defaults
+local sp = "/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"
+T.files[sp] = {["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.settings.multiMaxDistance"] = 800,
+    ["auftragsketten.settings.bonusPercent"] = 25}
+AK.loadSettings()
+check(AK.settings.multiMaxFields == 4 and AK.settings.multiMaxDistance == 1500, "alte Einstellungsdatei: neue Standardwerte")
+check(T.files[sp]["auftragsketten#settingsVersion"] == 2 and T.files[sp]["auftragsketten.settings.bonusLarge"] == 50, "Einstellungsdatei ergaenzt")
 
 local errors = 0
 for _, l in ipairs(T.log) do if string.find(l, "Fehler") or string.find(l, "FEHLER") then errors = errors + 1; realPrintFn("  LOG: " .. l) end end

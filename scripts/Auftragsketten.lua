@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.1.0"
+AK.VERSION = "0.1.1"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -44,7 +44,22 @@ AK.TEMPLATES = {
 -- defaults; the server writes them to modSettings/FS25_Auftragsketten/auftragsketten.xml once
 AK.DEFAULTS = {
     enabled = true,
-    bonusPercent = 25,              -- chain bonus in % of the sum of the step rewards
+    bonusPercent = 25,              -- chain bonus in % for chains saved by 0.1.0 (no tier)
+    -- chains and big contracts only on fields of at least this size (smaller fields stay single)
+    chainMinFieldHa = 2,
+    -- tiers by the expected sum of the normal step rewards (without bonus), in euro
+    chainMinSum = 8000,             -- below: no chain
+    tierMediumSum = 19000,          -- from here "medium"
+    tierLargeSum = 40000,           -- from here "large"
+    tierLargeMaxSum = 70000,        -- planning target for "large" (bigger only if nothing else fits)
+    bonusSmall = 25,                -- chain bonus in % per tier
+    bonusMedium = 35,
+    bonusLarge = 50,
+    bonusMax = 40000,               -- upper limit of one chain bonus in euro
+    -- wanted mix of the offered chains by tier
+    tierShareSmall = 0.4,
+    tierShareMedium = 0.35,
+    tierShareLarge = 0.25,
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
@@ -55,8 +70,8 @@ AK.DEFAULTS = {
     maxActiveChainsPerFarm = 2,
     -- multi field contracts
     multiMinFields = 2,
-    multiMaxFields = 3,
-    multiMaxDistance = 800,         -- m between the field markers
+    multiMaxFields = 4,
+    multiMaxDistance = 1500,        -- m between the field markers
     multiTypes = "harvestMission plowMission cultivateMission sowMission fertilizeMission herbicideMission mowMission baleMission",
     -- waiting for the next step (game hours)
     waitOptionalHours = 12,
@@ -157,13 +172,50 @@ function AK.getSettingsDir()
     return getUserProfileAppPath() .. "modSettings/" .. AK.MOD_NAME .. "/"
 end
 
+-- reward per ha of the game contracts (before the difficulty factor); only used to plan chains
+-- before the contracts exist. Real values from existing contracts replace them (AK.learnRates).
+AK.RATE_DEFAULTS = {
+    plowMission = 2800, cultivateMission = 2300, sowMission = 2000, harvestMission = 2500,
+    fertilizeMission = 1500, herbicideMission = 1500, weedMission = 1500, hoeMission = 1500,
+    stonePickMission = 2200, mowMission = 2000, tedderMission = 1200, baleMission = 2200,
+    baleWrapMission = 1500
+}
+AK.RATE_FACTOR = 1.1  -- difficulty "normal"
+AK.learnedRates = {}
+
+AK.SETTINGS_VERSION = 2
+
 local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
+    "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierLargeSum", "tierLargeMaxSum", "bonusSmall", "bonusMedium",
+    "bonusLarge", "bonusMax", "tierShareSmall", "tierShareMedium", "tierShareLarge",
     "maxActiveChainsPerFarm", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
 local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "debug"}
 local STRING_KEYS = {"multiTypes"}
+
+AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, tierShareSmall = true,
+    tierShareMedium = true, tierShareLarge = true, chainMinFieldHa = true}
+
+function AK.writeSettings(filename, s)
+    local xml = createXMLFile("AKSettings", filename, "auftragsketten")
+    if xml == nil or xml == 0 then
+        return
+    end
+    setXMLInt(xml, "auftragsketten#settingsVersion", AK.SETTINGS_VERSION)
+    for _, k in ipairs(NUMBER_KEYS) do
+        setXMLFloat(xml, "auftragsketten.settings." .. k, s[k])
+    end
+    for _, k in ipairs(BOOL_KEYS) do
+        setXMLBool(xml, "auftragsketten.settings." .. k, s[k])
+    end
+    for _, k in ipairs(STRING_KEYS) do
+        setXMLString(xml, "auftragsketten.settings." .. k, s[k])
+    end
+    saveXMLFile(xml)
+    delete(xml)
+end
 
 function AK.loadSettings()
     local s = {}
@@ -193,31 +245,30 @@ function AK.loadSettings()
                     s[k] = v
                 end
             end
+            local version = getXMLInt(xml, "auftragsketten#settingsVersion") or 1
             delete(xml)
             AK.log("Einstellungen geladen: %s", filename)
+            if version < AK.SETTINGS_VERSION then
+                -- file from 0.1.0: take the new defaults where the old defaults were still set
+                if s.multiMaxFields == 3 then
+                    s.multiMaxFields = AK.DEFAULTS.multiMaxFields
+                end
+                if s.multiMaxDistance == 800 then
+                    s.multiMaxDistance = AK.DEFAULTS.multiMaxDistance
+                end
+                AK.writeSettings(filename, s)
+                AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)
+            end
         end
     else
         createFolder(getUserProfileAppPath() .. "modSettings/")
         createFolder(dir)
-        local xml = createXMLFile("AKSettings", filename, "auftragsketten")
-        if xml ~= nil and xml ~= 0 then
-            for _, k in ipairs(NUMBER_KEYS) do
-                setXMLFloat(xml, "auftragsketten.settings." .. k, s[k])
-            end
-            for _, k in ipairs(BOOL_KEYS) do
-                setXMLBool(xml, "auftragsketten.settings." .. k, s[k])
-            end
-            for _, k in ipairs(STRING_KEYS) do
-                setXMLString(xml, "auftragsketten.settings." .. k, s[k])
-            end
-            saveXMLFile(xml)
-            delete(xml)
-            AK.log("Standard-Einstellungen geschrieben: %s", filename)
-        end
+        AK.writeSettings(filename, s)
+        AK.log("Standard-Einstellungen geschrieben: %s", filename)
     end
     -- whole numbers (the XML reader returns floats)
     for _, k in ipairs(NUMBER_KEYS) do
-        if string.sub(k, 1, 5) ~= "share" and type(s[k]) == "number" then
+        if AK.FLOAT_KEYS[k] == nil and type(s[k]) == "number" then
             s[k] = math.floor(s[k] + 0.5)
         end
     end
@@ -298,6 +349,120 @@ function AK.getAreaHa(mission)
         end
     end
     return 0
+end
+
+---------------------------------------------------------------------------------------------------
+-- Money: reward per ha, expected chain sum, tiers, bonus
+---------------------------------------------------------------------------------------------------
+
+---euro per ha of a contract type (learned from existing contracts, else the default)
+function AK.getRate(typeName)
+    if typeName == nil then
+        return 0
+    end
+    local r = AK.learnedRates[typeName]
+    if r ~= nil then
+        return r
+    end
+    return (AK.RATE_DEFAULTS[typeName] or 1500) * AK.RATE_FACTOR
+end
+
+---look at the existing field contracts and note their real reward per ha (logged once per type)
+function AK.learnRates()
+    if g_missionManager == nil then
+        return
+    end
+    for _, m in ipairs(g_missionManager.missions) do
+        local t = AK.getTypeName(m)
+        local ha = AK.getAreaHa(m)
+        if t ~= nil and ha >= 0.5 and m.getReward ~= nil then
+            local ok, r = pcall(m.getReward, m)
+            if ok and r ~= nil and r > 0 then
+                local rate = r / ha
+                if AK.learnedRates[t] == nil then
+                    AK.log("Lohn je ha: %s = %d (Feld %s, %.1f ha)", t, math.floor(rate), tostring(AK.getFieldId(m)), ha)
+                end
+                AK.learnedRates[t] = rate
+            end
+        end
+    end
+end
+
+function AK.getFieldAreaHa(fieldId)
+    local f = AK.getFieldById ~= nil and AK.getFieldById(fieldId) or nil
+    if f ~= nil and f.getAreaHa ~= nil then
+        local ok, a = pcall(f.getAreaHa, f)
+        if ok and a ~= nil then
+            return a
+        end
+    end
+    return 0
+end
+
+---expected normal reward of one step (done: paid; existing contract: its reward; later step: rate x ha)
+function AK.estimateStep(st)
+    if st.state == "done" then
+        return st.reward or 0
+    elseif st.state == "offered" or st.state == "active" then
+        local m = AK.findMission(st.type, st.fieldId)
+        if m ~= nil then
+            local ok, r = pcall(m.getReward, m)
+            if ok and r ~= nil then
+                return r
+            end
+        end
+        return 0
+    elseif (st.state == "pending" or st.state == "waiting") and not st.optional then
+        local t = st.type or (st.types ~= nil and st.types[1]) or nil
+        return AK.getRate(t) * AK.getFieldAreaHa(st.fieldId)
+    end
+    return 0
+end
+
+function AK.estimateChainSum(chain)
+    local sum = 0
+    for _, st in ipairs(chain.steps) do
+        sum = sum + AK.estimateStep(st)
+    end
+    return sum
+end
+
+function AK.getTierForSum(sum)
+    if sum >= AK.cfg("tierLargeSum") then
+        return "large"
+    elseif sum >= AK.cfg("tierMediumSum") then
+        return "medium"
+    end
+    return "small"
+end
+
+function AK.getTierBonus(tier)
+    if tier == "large" then
+        return AK.cfg("bonusLarge")
+    elseif tier == "medium" then
+        return AK.cfg("bonusMedium")
+    end
+    return AK.cfg("bonusSmall")
+end
+
+---bonus in euro for a reward sum (rounded to 100, limited by bonusMax)
+function AK.calcBonus(chain, sum)
+    local pct = chain.bonusPercent or AK.cfg("bonusPercent")
+    local b = AK.round100((sum or 0) * pct / 100)
+    local max = AK.cfg("bonusMax")
+    if max ~= nil and max > 0 and b > max then
+        b = max
+    end
+    return b
+end
+
+---fix tier and bonus of a new chain from its expected sum
+function AK.setTier(chain)
+    local sum = AK.estimateChainSum(chain)
+    chain.tier = AK.getTierForSum(sum)
+    chain.bonusPercent = AK.getTierBonus(chain.tier)
+    chain.estSum = math.floor(sum)
+    return sum
 end
 
 ---------------------------------------------------------------------------------------------------

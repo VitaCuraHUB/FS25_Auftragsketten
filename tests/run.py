@@ -22,5 +22,7 @@ with open(os.path.join(root, "l10n", "translation_de.xml"), encoding="utf-8") as
 modDesc = open(os.path.join(root, "modDesc.xml"), encoding="utf-8").read()
 for src in re.findall(r'<sourceFile filename="([^"]+)"', modDesc):
     run_file(os.path.join(root, src.replace("/", os.sep)))
-fails = run_file(os.path.join(root, "tests", "scenarios.lua"))
+g.dofileFn = lambda name: run_file(os.path.join(root, "tests", name))
+scenario = sys.argv[1] if len(sys.argv) > 1 else "scenarios"
+fails = run_file(os.path.join(root, "tests", scenario + ".lua"))
 sys.exit(1 if fails else 0)

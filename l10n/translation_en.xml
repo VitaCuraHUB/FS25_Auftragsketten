@@ -31,18 +31,23 @@
         <text name="ak_type_baleWrapMission" text="Wrap"/>
         <text name="ak_optional" text="(if needed)"/>
         <text name="ak_doneMark" text="(done)"/>
+        <text name="ak_nowMark" text="(now)"/>
 
+        <!-- details column is narrow: values at most about 22 characters -->
         <text name="ak_details_size" text="Size"/>
-        <text name="ak_details_chain" text="Contract chain"/>
+        <text name="ak_details_kind_multi" text="Big contract"/>
+        <text name="ak_details_kind_chain" text="Chain"/>
+        <text name="ak_details_multiValue" text="%s, %d fields"/>
+        <text name="ak_details_kindValue_prep" text="Prepare field"/>
+        <text name="ak_details_kindValue_season" text="Season"/>
+        <text name="ak_details_kindValue_bale" text="Grass"/>
+        <text name="ak_details_tier" text="Tier"/>
+        <text name="ak_details_approx" text="approx. %s"/>
         <text name="ak_details_fields" text="Fields"/>
-        <text name="ak_details_multiHint" text="How it works"/>
-        <text name="ak_details_multiHintValue" text="Accept one field - the server starts the others"/>
-        <text name="ak_details_step" text="Step"/>
-        <text name="ak_details_stepValue" text="%d of %d"/>
-        <text name="ak_details_steps" text="Steps"/>
-        <text name="ak_details_bonus" text="Chain bonus"/>
-        <text name="ak_details_bonusValue" text="%d %% of all steps"/>
-        <text name="ak_details_bonusEstimate" text="so far approx. %s"/>
+        <text name="ak_details_multiHint" text="Accept"/>
+        <text name="ak_details_multiHintValue" text="1 field = all fields"/>
+        <text name="ak_details_stepN" text="Step %d"/>
+        <text name="ak_details_bonusPct" text="Bonus %d %%"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>
         <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>
