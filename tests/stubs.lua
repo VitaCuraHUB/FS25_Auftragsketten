@@ -88,6 +88,7 @@ function Field:getAreaHa() return self.ha end
 function Field:getHasOwner() return self.owned end
 function Field:getIndicatorPosition() return self.x, self.z end
 function Field:setMission(m) self.currentMission = m end
+function Field:getFieldState() return {fruitTypeIndex = (self.state ~= nil and self.state.fruit) or 1} end
 
 FieldManager = {}
 function FieldManager:getFieldForMission()
@@ -126,20 +127,44 @@ function AbstractMission:register() end
 function AbstractMission:start(spawnVehicles)
     self.status = MissionStatus.RUNNING
     self.spawnedVehicles = spawnVehicles
+    if spawnVehicles and self.vehiclesToLoad ~= nil then
+        for _, info in ipairs(self.vehiclesToLoad) do
+            local v = {configFileName = info.filename, deleted = false}
+            function v:getIsBeingDeleted() return self.deleted end
+            function v:delete() self.deleted = true end
+            table.insert(self.vehicles, v)
+            T.leased = T.leased or {}
+            table.insert(T.leased, v)
+        end
+    end
     return true
+end
+function AbstractMission:removeAccess()
+    for _, v in ipairs(self.vehicles) do if not v:getIsBeingDeleted() then v:delete() end end
+    self.vehicles = {}
+end
+function AbstractMission:getVehicleCosts()
+    if self.vehiclesToLoad == nil then return 0 end
+    return #self.vehiclesToLoad * AbstractMission.VEHICLE_USE_COST
+end
+function AbstractMission:getActualVehicleCosts()
+    if self.spawnedVehicles then return self:getVehicleCosts() end
+    return 0
 end
 function AbstractMission:finish(finishState)
     self.status = MissionStatus.FINISHED
     self.finishState = finishState
+    if finishState ~= MissionFinishState.SUCCESS then self:removeAccess() end
 end
 function AbstractMission:getActualReward()
     if self.finishState == MissionFinishState.SUCCESS then return self:getReward() end
     return 0
 end
-function AbstractMission:getTotalReward() return self:getActualReward() end
+function AbstractMission:getTotalReward() return self:getActualReward() - self:getActualVehicleCosts() end
 function AbstractMission:dismiss()
     if self.status ~= MissionStatus.DISMISSED then
         self.status = MissionStatus.DISMISSED
+        if self.finishState == MissionFinishState.SUCCESS then self:removeAccess() end
         local change = self:getTotalReward()
         if change ~= 0 then g_currentMission:addMoney(change, self.farmId, MoneyType.MISSIONS, true, true) end
     end
@@ -340,6 +365,9 @@ addItem("seeder.xml", "Solitair", "SEEDERS", 70000, 3)
 addItem("baler.xml", "Comprima", "BALERSROUND", 52000, 1)
 addItem("harvester.xml", "Lexion 8900", "HARVESTERS", 700000, 4)
 addItem("cutter.xml", "Vario 1380", "CUTTERS", 90000, 4)
+addItem("spreader.xml", "ZA-TS", "FERTILIZERSPREADERS", 12000, 3)
+addItem("stonepicker.xml", "Stonepicker", "STONEPICKERS", 40000, 3)
+addItem("cutter2.xml", "Vario 770", "CUTTERS", 35000, 4)
 addItem("pallet.xml", "Seed pallet", "PALLETS", 900, 0)
 table.insert(T.storeItems, {xmlFilename = "hidden.xml", name = "Hidden", categoryNames = {"MOWERS"}, price = 20000, species = StoreSpecies.VEHICLE, showInStore = false})
 g_storeManager = {}

@@ -13,7 +13,7 @@ is done.
 
 | Kind | Example | How it works |
 |---|---|---|
-| Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–3 neighbouring fields with the same kind of work. Accept one field, the server starts the others for your farm. Counts as one contract for the farm limit |
+| Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–4 neighbouring fields (from 0.5 ha) with the same work and the same crop. Accept one field, the server starts the others for your farm. Leased vehicles come once and stay until the last field is collected; the lease costs are paid once. Counts as one contract for the farm limit |
 | Prepare a field | stones (if needed) → plow/cultivate → sow | the next step is offered to your farm as soon as the previous one is collected |
 | Season | sow → fertilize (if needed) → weeds (if needed) → harvest | the harvest step comes when the crop is ripe (several in-game days) |
 | Grass | mow → ted (if needed) → bale → wrap (if needed) | no storing, no loading |
@@ -73,9 +73,10 @@ profile folder. Values are read at server start.
 |---|---|---|
 | `bonusPercent` | 25 | chain bonus in % of the sum of the step rewards |
 | `leaseConfirm` / `leaseCheckServer` | true / true | question before leasing / server refuses when the spawn place is full |
-| `offerMulti`, `offerPrep`, `offerSeason`, `offerBale` | 2, 1, 1, 1 | offered chains at the same time |
+| `offerMulti`, `offerPrep`, `offerSeason`, `offerBale` | 4, 1, 1, 1 | offered chains at the same time |
 | `maxActiveChainsPerFarm` | 2 | running chains per farm |
-| `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 3, 800 | fields per big contract, max distance (m) |
+| `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 4, 1500 | fields per big contract, max distance (m) |
+| `chainMinFieldHa`, `multiMinFieldHa` | 2, 0.5 | minimum field size for chains / for big contracts |
 | `multiTypes` | harvest plow cultivate sow fertilize herbicide mow bale | kinds of work for big contracts |
 | `waitOptionalHours`, `waitPrepHours`, `waitBaleHours`, `waitSeasonHours` | 12, 48, 48, 240 | in-game hours to wait for a next step |
 | `shareSmall`, `shareMedium`, `shareLarge` | 0.375, 0.375, 0.25 | size mix of the normal offers |

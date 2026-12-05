@@ -63,7 +63,7 @@
         <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>
         <text name="ak_lease_spaceFree" text="Prüfung: Der Ausgabeplatz scheint frei zu sein."/>
         <text name="ak_lease_spaceBlocked" text="Achtung: Der Ausgabeplatz ist belegt! Bitte erst Fahrzeuge wegfahren."/>
-        <text name="ak_lease_multi" text="Großauftrag: Die Leihgeräte kommen einmal, die anderen Felder startet der Server ohne Leihgeräte."/>
+        <text name="ak_lease_multi" text="Großauftrag: Die Leihgeräte kommen einmal und bleiben bis zum letzten Feld (Leihkosten einmal, beim letzten Feld)."/>
         <text name="ak_lease_yes" text="Ja, mieten"/>
         <text name="ak_lease_no" text="Nein"/>
 

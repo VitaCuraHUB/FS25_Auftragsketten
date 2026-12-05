@@ -384,4 +384,15 @@ else
 end
 
 -- client: question before leasing vehicles
+-- server: a big contract leases once; the vehicles stay for the next running field instead of vanishing
+hookOverwrite(AbstractMission, "removeAccess", function(self, superFunc, ...)
+    if g_server ~= nil and AK.isInitialized then
+        local ok, err = pcall(AK.handOverLease, self)
+        if not ok then
+            AK.log("Fehler bei der Uebergabe der Leihgeraete: %s", tostring(err))
+        end
+    end
+    return superFunc(self, ...)
+end, "AbstractMission.removeAccess")
+
 hookOverwrite(InGameMenuContractsFrame, "startContract", AK.startContractHook, "InGameMenuContractsFrame.startContract")

@@ -24,7 +24,7 @@ end
 math.randomseed(7)
 for i = 1, 24 do
     local f = Field.new(i, ((i - 1) % 6) * 300, math.floor((i - 1) / 6) * 300, 3 + (i * 7) % 32, i == 24)
-    if i <= 6 then f.state.ripe = true end            -- harvest
+    if i <= 6 then f.state.ripe = true; f.state.fruit = (i % 2) + 1 end -- harvest, two crops
     if i >= 7 and i <= 10 then f.state.stones = true end
     if i >= 17 and i <= 20 then f.state.grass = true end
     g_fieldManager.fields[i] = f
@@ -42,6 +42,8 @@ AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge
 AK.settings.largeMaxOffers, AK.settings.largeCooldownHours = 99, 0
 AK.settings.tierLargeMaxSum = 1000000000
 AK.settings.tierMediumMaxSum = 1000000000
+-- the first scenarios check money and bonus: no vehicle rewards until the vehicle tests (loadSettings switches them on again)
+AK.settings.vehicleReward = false
 
 -- offers appear over time (one per interval)
 run(6 * 61000)
@@ -84,6 +86,44 @@ check(multi.status == "done", "Grossauftrag fertig")
 check(math.abs(moneySum(farm) - before - rewardSum - expectedBonus) < 1, string.format("Lohn %d + Bonus %d gezahlt (bekommen %d)", rewardSum, expectedBonus, moneySum(farm) - before))
 run(3000)
 check(AK.chains[multi.id] == nil, "fertige Kette aufgeraeumt")
+
+-- big contract with leased vehicles: leased once, the vehicles stay until the last field is collected
+for _ = 1, 8 do if #chainsOf("multi", "offer") >= 1 then break end; run(61000) end
+local lm = chainsOf("multi", "offer")[1]
+check(lm ~= nil, "weiterer Grossauftrag fuer den Leih-Test")
+if lm ~= nil then
+    local lfarm = 2
+    local first = missionOf(lm.steps[1])
+    check(g_missionManager:startMission(first, lfarm, true) == MissionStartState.OK, "Grossauftrag mit Leihgeraeten angenommen")
+    run(5000)
+    local nLeased = #first.vehicles
+    local leasedOthers = 0
+    for i = 2, #lm.steps do local m = missionOf(lm.steps[i]); if m ~= nil and #m.vehicles > 0 then leasedOthers = leasedOthers + 1 end end
+    check(nLeased > 0 and leasedOthers == 0, "Leihgeraete nur einmal (erstes Feld)")
+    local cost = first:getVehicleCosts()
+    local vs = first.vehicles
+    local b = moneySum(lfarm)
+    local r1 = first:getReward()
+    finishAndDismiss(first)
+    check(math.abs(moneySum(lfarm) - b - r1) < 1, "erstes Feld: voller Lohn, Leihkosten erst am Ende")
+    local alive = true
+    for _, v in ipairs(vs) do if v.deleted then alive = false end end
+    check(alive, "Leihgeraete bleiben nach dem Abrechnen des ersten Felds")
+    local holder = missionOf(lm.steps[2])
+    check(holder ~= nil and #holder.vehicles == nLeased and holder.spawnedVehicles, "Leihgeraete gehoeren jetzt Feld 2")
+    local b2 = moneySum(lfarm)
+    local rest = 0
+    for i = 2, #lm.steps do local m = missionOf(lm.steps[i]); rest = rest + m:getReward(); finishAndDismiss(m) end
+    local gone = true
+    for _, v in ipairs(vs) do if not v.deleted then gone = false end end
+    check(gone, "Leihgeraete weg nach dem letzten Feld")
+    local bonus = AK.calcBonus(lm, r1 + rest)
+    check(math.abs(moneySum(lfarm) - b2 - rest - bonus + cost) < 1, string.format("Leihkosten genau einmal abgezogen (%d)", cost))
+end
+-- same work on every field of a big contract: the crop counts for harvest
+local function fakeHarvest(fruit) return {type = {name = "harvestMission"}, field = {getFieldState = function() return {fruitTypeIndex = fruit} end}} end
+check(AK.getWorkKey(fakeHarvest(3)) ~= AK.getWorkKey(fakeHarvest(4)) and AK.getWorkKey(fakeHarvest(3)) == AK.getWorkKey(fakeHarvest(3)), "Ernte: Fruchtart unterscheidet die Arbeit")
+check(AK.cfg("multiMinFieldHa") == 0.5 and AK.cfg("offerMulti") == 4, "Grossauftraege ab 0,5 ha, 4 gleichzeitig")
 
 -- prep chain, large: (stones) -> plow/cultivate -> sow on 2 fields in a row, played group by group
 local function groupMissions(c)
@@ -343,7 +383,16 @@ for i = 1, 30 do
         for _, st in ipairs(c.steps) do
             check(AK.getFieldAreaHa(st.fieldId) >= 2, "nur Felder ab 2 ha")
         end
-        if c.kind == "multi" then check(#c.steps >= 2 and #c.steps <= 4, "Grossauftrag 2-4 Felder") end
+        if c.kind == "multi" then
+            check(#c.steps >= 2 and #c.steps <= 4, "Grossauftrag 2-4 Felder")
+            local fr = nil
+            local same = true
+            for _, st in ipairs(c.steps) do
+                local f = g_fieldManager.fields[st.fieldId]
+                if fr == nil then fr = f.state.fruit elseif f.state.fruit ~= fr then same = false end
+            end
+            check(same, "Grossauftrag: gleiche Frucht auf allen Feldern")
+        end
         local m = nil
         for _, st in ipairs(c.steps) do if st.state == "offered" then m = missionOf(st) end end
         if m ~= nil then
@@ -518,7 +567,7 @@ AK.vehiclePool = nil
 local pool = AK.getVehiclePool()
 local hiddenIn = false
 for _, v in ipairs(pool) do if v.item.xmlFilename == "hidden.xml" then hiddenIn = true end end
-check(#pool == 12 and not hiddenIn, "Fahrzeug-Pool aus dem Shop, versteckte nicht (" .. #pool .. ")")
+check(#pool == 15 and not hiddenIn, "Fahrzeug-Pool aus dem Shop, versteckte nicht (" .. #pool .. ")")
 local pv = AK.pickVehicle({"mowMission"}, 20000)
 check(pv ~= nil and pv.xml == "mower1.xml" and pv.name == "Krone EasyCut 320" and pv.price == 18000, "Maehen 20.000: Maehwerk 18.000 (" .. tostring(pv and pv.name) .. ")")
 check(AK.pickVehicle({"mowMission"}, 5000) == nil, "nichts Passendes unter 60 % - kein Fahrzeug")
@@ -564,6 +613,15 @@ AK.settings.vehicleMaxOffers = savedMax
 AK.vehicleStats = {}
 -- new contracts get a vehicle (share 100 % for the test), at most 2 offers
 AK.settings.vehicleShare = 1
+-- the small test map: free the fields of offered chains (4 big contracts at a time take most of them)
+AK.settings.offerMulti, AK.settings.offerPrep, AK.settings.offerSeason, AK.settings.offerBale = 0, 0, 0, 0
+for _, id in ipairs({unpack(AK.chainOrder)}) do
+    local c = AK.chains[id]
+    if c.status == "offer" then
+        for _, st in ipairs(c.steps) do local m = missionOf(st); if m ~= nil and st.state == "offered" then m:delete() end end
+        AK.removeChain(id)
+    end
+end
 for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
 for _ = 1, 30 do g_missionManager:generateMission(); g_missionManager:updateMissions() end
 local vOffers, vOk = 0, true

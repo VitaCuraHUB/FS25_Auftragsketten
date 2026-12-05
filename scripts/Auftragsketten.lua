@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.3.1"
+AK.VERSION = "0.3.2"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -47,6 +47,8 @@ AK.DEFAULTS = {
     bonusPercent = 25,              -- chain bonus in % for chains saved by 0.1.0 (no tier)
     -- chains and big contracts only on fields of at least this size (smaller fields stay single)
     chainMinFieldHa = 2,
+    -- big contracts (several fields, same work) also on small fields
+    multiMinFieldHa = 0.5,
     -- tiers by the expected sum of the normal step rewards (without bonus), in euro
     chainMinSum = 8000,             -- below: no chain
     tierMediumSum = 19000,          -- from here "medium"
@@ -83,7 +85,7 @@ AK.DEFAULTS = {
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
-    offerMulti = 2,
+    offerMulti = 4,
     offerPrep = 1,
     offerSeason = 1,
     offerBale = 1,
@@ -203,7 +205,7 @@ AK.RATE_DEFAULTS = {
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 5
+AK.SETTINGS_VERSION = 6
 
 local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
     "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
@@ -211,14 +213,14 @@ local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
     "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
-    "maxActiveChainsPerFarm", "multiMinFields", "multiMaxFields", "multiMaxDistance",
+    "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
 local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
 local STRING_KEYS = {"multiTypes"}
 
-AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true,
+AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true, multiMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
     rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true,
     vehicleShare = true, vehicleMinPriceShare = true, rewardFloorExp = true}
@@ -287,6 +289,10 @@ function AK.loadSettings()
                 end
                 if version < 3 and s.tierLargeMaxSum == 70000 then
                     s.tierLargeMaxSum = AK.DEFAULTS.tierLargeMaxSum
+                end
+                -- file up to 0.3.1: more big contracts where the old default was still set
+                if version < 6 and s.offerMulti == 2 then
+                    s.offerMulti = AK.DEFAULTS.offerMulti
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)

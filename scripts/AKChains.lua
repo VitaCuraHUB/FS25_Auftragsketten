@@ -97,12 +97,12 @@ function AK.getAreaOfField(field)
 end
 
 ---free fields that are big enough for chains and big contracts (small fields stay single contracts)
-function AK.getCandidateFields()
+function AK.getCandidateFields(minHa)
     local list = {}
     if g_fieldManager == nil then
         return list
     end
-    local minHa = AK.cfg("chainMinFieldHa") or 0
+    minHa = minHa or AK.cfg("chainMinFieldHa") or 0
     for _, f in pairs(g_fieldManager.fields or {}) do
         if AK.isFieldFree(f) and AK.getAreaOfField(f) >= minHa then
             table.insert(list, f)
@@ -282,7 +282,7 @@ function AK.generateMulti(tier)
     local maxF = AK.cfg("multiMaxFields")
     local maxDist = AK.cfg("multiMaxDistance")
     local lo, hi = AK.getTierRange(tier)
-    local all = AK.getCandidateFields()
+    local all = AK.getCandidateFields(AK.cfg("multiMinFieldHa"))
 
     for _, t in ipairs(types) do
         local tries = 0
@@ -313,6 +313,7 @@ function AK.generateMulti(tier)
                 if #neighbours >= minF - 1 then
                     tries = tries + 1
                     local first = AK.tryGenerateOnField(t, seed)
+                    local work = first ~= nil and AK.getWorkKey(first) or nil
                     if first ~= nil then
                         table.sort(neighbours, function(a, b) return a.dist < b.dist end)
                         local parts = {first}
@@ -325,6 +326,11 @@ function AK.generateMulti(tier)
                             local guess = AK.estimateTypeReward(t, AK.getAreaOfField(nb.field))
                             if AK.isFieldFree(nb.field) and (#parts < minF or sum + guess < hi) then
                                 local m = AK.tryGenerateOnField(t, nb.field)
+                                -- same work on every field (same crop, same leased vehicles)
+                                if m ~= nil and AK.getWorkKey(m) ~= work then
+                                    pcall(m.delete, m)
+                                    m = nil
+                                end
                                 if m ~= nil then
                                     table.insert(parts, m)
                                     sum = sum + AK.getMissionReward(m)
@@ -359,6 +365,66 @@ function AK.generateMulti(tier)
         end
     end
     return nil
+end
+
+---what the work needs: vehicle variant of the game and crop (harvest); fields of one big contract must match
+function AK.getWorkKey(m)
+    local parts = {}
+    if m.getVehicleVariant ~= nil then
+        local ok, v = pcall(m.getVehicleVariant, m)
+        if ok and v ~= nil then
+            table.insert(parts, tostring(v))
+        end
+    end
+    local fruit = m.fruitTypeIndex or m.fruitType
+    if fruit == nil and AK.getTypeName(m) == "harvestMission" and m.field ~= nil and m.field.getFieldState ~= nil then
+        local ok, fs = pcall(m.field.getFieldState, m.field)
+        if ok and fs ~= nil then
+            fruit = fs.fruitTypeIndex
+        end
+    end
+    if fruit ~= nil then
+        table.insert(parts, "f" .. tostring(fruit))
+    end
+    return table.concat(parts, "/")
+end
+
+---leased vehicles of a big contract are leased once: when a field is collected (or fails) while another
+---field of the same contract still runs, the vehicles and the lease costs move on to that field
+function AK.handOverLease(m)
+    if m.vehicles == nil or #m.vehicles == 0 or not m.spawnedVehicles then
+        return false
+    end
+    local chain, index = AK.getEntry(m)
+    if chain == nil or index == nil then
+        return false
+    end
+    local group = AK.getGroup(chain, index)
+    local work = AK.getWorkKey(m)
+    for i, st in ipairs(chain.steps) do
+        if i ~= index and (chain.kind == AK.KIND_MULTI or AK.getGroup(chain, i) == group) then
+            local other = AK.findMission(st.type, st.fieldId)
+            if other ~= nil and other ~= m and other.farmId == m.farmId and other.status == MissionStatus.RUNNING
+                and not other.spawnedVehicles and (other.vehicles == nil or #other.vehicles == 0)
+                and AK.getWorkKey(other) == work then
+                other.vehicles = {}
+                for _, v in ipairs(m.vehicles) do
+                    table.insert(other.vehicles, v)
+                end
+                other.vehiclesToLoad = m.vehiclesToLoad
+                other.vehicleGroupIdentifier = m.vehicleGroupIdentifier
+                other.spawnedVehicles = true
+                m.vehicles = {}
+                m.spawnedVehicles = false
+                if g_messageCenter ~= nil and MessageType ~= nil and MessageType.VEHICLE_RESET ~= nil and other.onVehicleReset ~= nil then
+                    pcall(g_messageCenter.subscribe, g_messageCenter, MessageType.VEHICLE_RESET, other.onVehicleReset, other)
+                end
+                AK.log("Leihgeraete gehen weiter an Feld %s (Kette %d)", tostring(st.fieldId), chain.id)
+                return true
+            end
+        end
+    end
+    return false
 end
 
 function AK.getMissionReward(m)

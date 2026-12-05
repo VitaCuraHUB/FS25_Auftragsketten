@@ -63,7 +63,7 @@
         <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>
         <text name="ak_lease_spaceFree" text="Check: the spawn place seems to be free."/>
         <text name="ak_lease_spaceBlocked" text="Warning: the spawn place is blocked! Please move vehicles away first."/>
-        <text name="ak_lease_multi" text="Big contract: vehicles come once, the server starts the other fields without leased vehicles."/>
+        <text name="ak_lease_multi" text="Big contract: leased vehicles come once and stay until the last field (lease costs once, with the last field)."/>
         <text name="ak_lease_yes" text="Yes, lease"/>
         <text name="ak_lease_no" text="No"/>
 
