@@ -36,6 +36,11 @@ check(AK.isInitialized, "Mod initialisiert")
 check(AK.settings ~= nil and AK.settings.bonusPercent == 25, "Bonus 25 %")
 check(T.files["/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"] ~= nil, "Einstellungsdatei geschrieben")
 g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
+-- the stub map has mostly big fields: the first scenarios allow large chains at any time
+local probSave = {AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge, AK.settings.largeMaxOffers, AK.settings.largeCooldownHours, AK.settings.tierLargeMaxSum}
+AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge = 0, 0, 1
+AK.settings.largeMaxOffers, AK.settings.largeCooldownHours = 99, 0
+AK.settings.tierLargeMaxSum = 1000000000
 
 -- offers appear over time (one per interval)
 run(6 * 61000)
@@ -78,46 +83,73 @@ check(math.abs(moneySum(farm) - before - rewardSum - expectedBonus) < 1, string.
 run(3000)
 check(AK.chains[multi.id] == nil, "fertige Kette aufgeraeumt")
 
--- prep chain: (stones) -> plow/cultivate -> sow, played step by step
+-- prep chain, large: (stones) -> plow/cultivate -> sow on 2 fields in a row, played group by group
+local function groupMissions(c)
+    local r = {}
+    for _, i in ipairs(AK.getGroupParts(c, c.current)) do
+        local st = c.steps[i]
+        if st.state == "offered" or st.state == "active" then local m = missionOf(st); if m ~= nil then table.insert(r, m) end end
+    end
+    return r
+end
 local prep = chainsOf("prep", "offer")[1]
-local pf = g_fieldManager:getFieldById(prep.fieldId)
+local prepFields = AK.getChainFields(prep)
+check(#prepFields == 2, "grosse Kette: 2 Felder nacheinander (" .. #prepFields .. ")")
+check(string.find(AK.getChainName(prep), " %+ ") ~= nil, "Kettenname nennt beide Felder: " .. AK.getChainName(prep))
 local total = AK.countVisibleSteps(prep)
-local pm = missionOf(prep.steps[prep.current])
+local pms = groupMissions(prep)
+check(#pms == 2, "Schritt 1 auf beiden Feldern angeboten")
+local pm = pms[1]
 check(string.find(pm:getTitle(), "^%[Kette 1/" .. total .. "%]") ~= nil, "Tag Kette 1/" .. total .. ": " .. tostring(pm:getTitle()))
 g_missionManager:startMission(pm, farm, false)
 check(prep.status == "active", "Kette angenommen")
+run(5000)
+check(pms[2].status ~= MissionStatus.CREATED, "Partnerfeld automatisch gestartet")
+local startedNow = 0
+for _, m in ipairs(g_missionManager.missions) do if m.farmId == farm and m:getWasStarted() then startedNow = startedNow + 1 end end
+check(startedNow == 2 and not g_missionManager:hasFarmReachedMissionLimit(farm), "beide Felder zaehlen als 1 Auftrag")
 pm:finish(MissionFinishState.SUCCESS)
 run(3000)
+check(prep.current == prep.steps[AK.getGroupParts(prep, prep.current)[1]].group, "nach 1 Feld bleibt der Schritt offen")
+pms[2]:finish(MissionFinishState.SUCCESS)
+run(3000)
 check(prep.fieldBusy == true, "naechster Schritt wartet auf Abrechnung")
-pm:dismiss(); pm:delete()
+pm:dismiss(); pm:delete(); pms[2]:dismiss(); pms[2]:delete()
 run(3000)
 local n = 2
-local b2
+local b2, lastGroup
 while prep.status == "active" do
-    local st = prep.steps[prep.current]
-    check(st.state == "offered", "Schritt " .. n .. " angeboten nach Abrechnung (" .. tostring(st.state) .. ")")
-    local m = missionOf(st)
-    if m == nil then break end
+    local ms = groupMissions(prep)
+    check(#ms == 2, "Schritt " .. n .. " auf beiden Feldern angeboten (" .. #ms .. ")")
+    if #ms == 0 then break end
+    local m = ms[1]
     check(string.find(m:getTitle(), "Kette " .. n .. "/" .. total) ~= nil, "Tag Kette " .. n .. "/" .. total .. ": " .. m:getTitle())
     check(g_missionManager:startMission(m, 2, false) == MissionStartState.NO_PERMISSION, "fremder Hof darf Schritt nicht annehmen")
     local picked = {}
     for _ = 1, 50 do local f = g_fieldManager:getFieldForMission(); if f ~= nil then picked[f.id] = true end end
-    check(not picked[pf.id], "reserviertes Feld wird nicht vergeben")
+    check(not picked[prepFields[1]] and not picked[prepFields[2]], "reservierte Felder werden nicht vergeben")
     b2 = moneySum(farm)
-    g_missionManager:startMission(m, farm, false); finishAndDismiss(m)
+    lastGroup = prep.current
+    g_missionManager:startMission(m, farm, false)
+    run(5000)
+    for _, mm in ipairs(ms) do finishAndDismiss(mm) end
     run(3000)
     n = n + 1
     if n > 6 then break end
 end
 check(prep.status == "done", "Kette Feld herrichten fertig (" .. prep.status .. ")")
 local stepRewards, last = 0, 0
-for _, st in ipairs(prep.steps) do if st.state == "done" then stepRewards = stepRewards + st.reward; last = st.reward end end
+for i, st in ipairs(prep.steps) do
+    if st.state == "done" then
+        stepRewards = stepRewards + st.reward
+        if AK.getGroup(prep, i) == lastGroup then last = last + st.reward end
+    end
+end
 check(math.abs(moneySum(farm) - b2 - last - AK.calcBonus(prep, stepRewards)) < 1, "Bonus Feld herrichten")
-
 -- season chain on the now sown? no: create a plowed field for a season offer
 local sf = g_fieldManager:getFieldById(11); sf.state.plowed = true
 local sc = nil
-for _ = 1, 10 do sc = AK.generateSequential("season"); if sc ~= nil then break end end
+for _ = 1, 10 do sc = AK.generateSequential("season", "large", 1); if sc ~= nil then break end end
 check(sc ~= nil, "Saison-Angebot erzeugt")
 if sc ~= nil then
     local sm = missionOf(sc.steps[sc.current])
@@ -156,7 +188,7 @@ end
 -- required step never possible -> chain ends with bonus for done steps
 local pf2 = g_fieldManager:getFieldById(9)
 local pc = nil
-for _ = 1, 20 do pc = AK.generateSequential("prep"); if pc ~= nil then break end end
+for _ = 1, 20 do pc = AK.generateSequential("prep", "large", 1); if pc ~= nil then break end end
 if pc ~= nil then
     local m = missionOf(pc.steps[pc.current])
     g_missionManager:startMission(m, 5, false); finishAndDismiss(m)
@@ -247,7 +279,7 @@ check(#T.notifications == 1 and string.find(T.notifications[1], "11250 EUR") ~= 
 
 -- restart in the middle of a running chain: nothing may be lost before the contracts are loaded
 local rc = nil
-for _ = 1, 20 do rc = AK.generateSequential("prep") or AK.generateSequential("bale"); if rc ~= nil then break end end
+for _ = 1, 20 do rc = AK.generateSequential("prep", "large", 1) or AK.generateSequential("bale", "large", 1); if rc ~= nil then break end end
 check(rc ~= nil, "Kette fuer Neustart-Test")
 if rc ~= nil then
     local m = missionOf(rc.steps[rc.current])
@@ -285,6 +317,14 @@ for _, f in ipairs(AK.getCandidateFields()) do if f == tiny then inList = true e
 check(not inList, "Feld unter 2 ha kommt nicht in Ketten")
 g_fieldManager.fields[90] = nil
 -- fresh offers of all kinds: tier and bonus fit the expected sum
+for _, id in ipairs({unpack(AK.chainOrder)}) do
+    local c = AK.chains[id]
+    if c.status == "offer" then
+        for _, st in ipairs(c.steps) do local m = missionOf(st); if m ~= nil and st.state == "offered" then m:delete() end end
+        AK.removeChain(id)
+    end
+end
+realPrintFn("  freie Felder: " .. #AK.getCandidateFields())
 local tierCount = {small = 0, medium = 0, large = 0}
 local made = 0
 for i = 1, 30 do
@@ -307,7 +347,7 @@ for i = 1, 30 do
     end
 end
 realPrintFn(string.format("  Neue Angebote: %d (klein %d, mittel %d, gross %d)", made, tierCount.small, tierCount.medium, tierCount.large))
-check(made >= 4, "genug neue Angebote")
+check(made >= 1, "neue Angebote auf der kleinen Testkarte (Menge prueft br163)")
 check(tierCount.medium + tierCount.large >= 1, "auch mittlere/grosse Ketten")
 -- stream keeps tier and expected sum
 T.stream = {}
@@ -329,8 +369,127 @@ T.files[sp] = {["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.
     ["auftragsketten.settings.bonusPercent"] = 25}
 AK.loadSettings()
 check(AK.settings.multiMaxFields == 4 and AK.settings.multiMaxDistance == 1500, "alte Einstellungsdatei: neue Standardwerte")
-check(T.files[sp]["auftragsketten#settingsVersion"] == 2 and T.files[sp]["auftragsketten.settings.bonusLarge"] == 50, "Einstellungsdatei ergaenzt")
+check(T.files[sp]["auftragsketten#settingsVersion"] == AK.SETTINGS_VERSION and T.files[sp]["auftragsketten.settings.bonusLarge"] == 50, "Einstellungsdatei ergaenzt")
 
+-- 0.2: random reward per field contract
+local cls = {normal = 0, good = 0, top = 0}
+local fmin, fmax = 9, 0
+for _ = 1, 20000 do
+    local f = AK.rollFactor()
+    cls[AK.getFactorClass(f)] = cls[AK.getFactorClass(f)] + 1
+    fmin = math.min(fmin, f); fmax = math.max(fmax, f)
+end
+realPrintFn(string.format("  Zufallslohn: normal %.1f %%, gut %.1f %%, top %.1f %%, %.2f-%.2f", cls.normal / 200, cls.good / 200, cls.top / 200, fmin, fmax))
+check(math.abs(cls.normal / 20000 - 0.70) < 0.02 and math.abs(cls.good / 20000 - 0.20) < 0.02 and math.abs(cls.top / 20000 - 0.10) < 0.015, "Zufallslohn 70/20/10")
+check(fmin >= 0.85 and fmax <= 1.60, "Zufallslohn 0,85-1,60")
+local plain, withF = nil, 0
+for _, m in ipairs(g_missionManager.missions) do
+    if m.status == MissionStatus.CREATED and m.field ~= nil then
+        if AK.factors[AK.getMissionKey(m)] ~= nil then withF = withF + 1 end
+        if plain == nil and AK.getEntry(m) == nil then plain = m end
+    end
+end
+check(withF >= 5, "neue Feldauftraege haben einen Zufallslohn (" .. withF .. ")")
+if plain ~= nil then
+    local key = AK.getMissionKey(plain)
+    AK.factors[key] = 1
+    local base = plain:getReward()
+    check(string.find(plain:getTitle(), "Top") == nil, "ohne Top-Lohn kein [Top]")
+    AK.factors[key] = 1.5
+    check(math.abs(plain:getReward() - base * 1.5) < 1, string.format("Lohn mal Faktor (%d -> %d)", base, plain:getReward()))
+    check(string.find(plain:getTitle(), "^%[Top%]") ~= nil, "Top-Lohn im Titel: " .. plain:getTitle())
+    local rating = nil
+    for _, d in ipairs(plain:getDetails()) do if d.title == "Lohn" then rating = d.value end end
+    check(rating == "Top (+50 %)", "Details: Lohn Top (+50 %): " .. tostring(rating))
+    AK.factors[key] = 1.2
+    rating = nil
+    for _, d in ipairs(plain:getDetails()) do if d.title == "Lohn" then rating = d.value end end
+    check(rating == "Gut (+20 %)", "Details: Lohn Gut (+20 %): " .. tostring(rating))
+end
+
+-- 0.2: tier draw 55/35/10, at most 1 large offer, pause after a large chain was accepted
+AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge = probSave[1], probSave[2], probSave[3]
+AK.settings.largeMaxOffers, AK.settings.largeCooldownHours = probSave[4], probSave[5]
+check(AK.settings.tierProbLarge == 0.10 and AK.settings.largeMaxOffers == 1 and AK.settings.largeCooldownHours == 24, "Standard: gross 10 %, 1 Angebot, 24 h Pause")
+local function largeOffers() local n = 0 for _, id in ipairs(AK.chainOrder) do local c = AK.chains[id]; if c.status == "offer" and c.tier == "large" then n = n + 1 end end return n end
+for _, id in ipairs({unpack(AK.chainOrder)}) do
+    local c = AK.chains[id]
+    if c.status == "offer" and c.tier == "large" then
+        for _, st in ipairs(c.steps) do local m = missionOf(st); if m ~= nil and st.state == "offered" then m:delete() end end
+        AK.removeChain(id)
+    end
+end
+AK.largeCooldownUntil = 0
+local draw = {small = 0, medium = 0, large = 0}
+for _ = 1, 20000 do local tr = AK.pickTargetTier(); draw[tr] = draw[tr] + 1 end
+realPrintFn(string.format("  Stufen gezogen: klein %.1f %%, mittel %.1f %%, gross %.1f %%", draw.small / 200, draw.medium / 200, draw.large / 200))
+check(math.abs(draw.small / 20000 - 0.55) < 0.02 and math.abs(draw.medium / 20000 - 0.35) < 0.02 and math.abs(draw.large / 20000 - 0.10) < 0.015, "Stufen 55/35/10")
+AK.chains[9999] = {id = 9999, kind = "bale", status = "offer", tier = "large", farmId = 0, steps = {}}
+table.insert(AK.chainOrder, 9999)
+check(not AK.isLargeAllowed(), "nur 1 grosses Angebot gleichzeitig")
+local anyLarge = false
+for _ = 1, 2000 do if AK.pickTargetTier() == "large" then anyLarge = true end end
+check(not anyLarge, "kein grosses Ziel, solange ein grosses Angebot da ist")
+local smallMade = AK.generateOffer("multi")
+check(smallMade == nil or smallMade.tier ~= "large", "kein zweites grosses Angebot")
+AK.chains[9999] = nil
+table.remove(AK.chainOrder)
+check(largeOffers() == 0 and AK.isLargeAllowed(), "grosses Angebot wieder erlaubt")
+AK.largeCooldownUntil = AK.getGameHours() + 24
+check(not AK.isLargeAllowed(), "24 h Pause nach angenommener grosser Kette")
+AK.largeCooldownUntil = AK.getGameHours()
+check(AK.isLargeAllowed(), "nach der Pause wieder erlaubt")
+-- accepting a large chain starts the pause
+AK.settings.largeCooldownHours = 24
+local lc = nil
+for _, kind in ipairs({"multi", "bale", "prep", "season"}) do
+    if lc == nil then
+        local c = (kind == "multi") and AK.generateMulti("large") or AK.generateSequential(kind, "large", 1)
+        if c ~= nil and c.tier == "large" then lc = c end
+    end
+end
+check(lc ~= nil, "grosse Kette fuer Pausen-Test")
+if lc ~= nil then
+    local m = nil
+    for _, st in ipairs(lc.steps) do if m == nil and st.state == "offered" then m = missionOf(st) end end
+    g_missionManager:startMission(m, 6, false)
+    check(AK.largeCooldownUntil >= AK.getGameHours() + 24, "Annahme startet die 24-h-Pause")
+end
+AK.settings.tierLargeMaxSum = probSave[6]
+check(AK.isTierAccepted({tier = "large", estSum = 70000}, "large") and not AK.isTierAccepted({tier = "large", estSum = 90000}, "large"), "grosse Kette nicht weit ueber 67.000")
+check(not AK.isTierAccepted({tier = "large", estSum = 60000}, "medium") and AK.isTierAccepted({tier = "medium", estSum = 30000}, "small"), "gross nur, wenn gross gezogen")
+
+-- 0.2: save / load and network keep factors, groups and the pause
+local fCount = 0
+for _ in pairs(AK.factors) do fCount = fCount + 1 end
+local someKey, someF = next(AK.factors)
+local groups = {}
+for _, id in ipairs(AK.chainOrder) do for j, st in ipairs(AK.chains[id].steps) do groups[id .. ":" .. j] = st.group end end
+local cool = AK.largeCooldownUntil
+FSCareerMissionInfo.saveToXMLFile()
+AK.chains = {}; AK.chainOrder = {}; AK.factors = {}; AK.largeCooldownUntil = 0; AK.rebuildIndex()
+AK.load()
+local fCount2 = 0
+for _ in pairs(AK.factors) do fCount2 = fCount2 + 1 end
+check(fCount > 0 and fCount2 == fCount and math.abs(AK.factors[someKey] - someF) < 0.001, "Zufallslohn gespeichert (" .. fCount2 .. "/" .. fCount .. ")")
+check(AK.largeCooldownUntil == cool, "Pause gespeichert")
+local gOk, gAny = true, false
+for _, id in ipairs(AK.chainOrder) do for j, st in ipairs(AK.chains[id].steps) do if st.group ~= groups[id .. ":" .. j] then gOk = false end; if st.group ~= nil then gAny = true end end end
+check(gOk and gAny, "Schritt-Gruppen gespeichert")
+T.stream = {}
+local evF = AKStateEvent.new(); evF:writeStream(1, nil)
+local evG = AKStateEvent.emptyNew(); local gotF
+local origF = AK.onStateReceived; AK.onStateReceived = function(e) gotF = e end
+g_server = nil; evG:readStream(1, {getIsServer = function() return true end})
+g_server = {}; g_server.broadcastEvent = function(self, e) table.insert(T.broadcasts, e) end
+AK.onStateReceived = origF
+local nOk = gotF ~= nil and #T.stream == 0 and gotF.factors[someKey] ~= nil and math.abs(gotF.factors[someKey] - someF) < 0.001
+for i, c in ipairs(gotF and gotF.chains or {}) do for j, st in ipairs(c.steps) do if st.group ~= evF.chains[i].steps[j].group then nOk = false end end end
+check(nOk, "Netzwerk: Zufallslohn und Gruppen kommen an")
+-- old settings (0.1.1) get the new large range
+T.files[sp] = {["auftragsketten#settingsVersion"] = 2, ["auftragsketten.settings.tierLargeSum"] = 40000, ["auftragsketten.settings.tierLargeMaxSum"] = 70000}
+AK.loadSettings()
+check(AK.settings.tierLargeSum == 50000 and AK.settings.tierLargeMaxSum == 67000 and AK.settings.tierProbLarge == 0.10, "Einstellungen 0.1.1: gross 50.000-67.000")
 local errors = 0
 for _, l in ipairs(T.log) do if string.find(l, "Fehler") or string.find(l, "FEHLER") then errors = errors + 1; realPrintFn("  LOG: " .. l) end end
 check(errors == 0, "keine Fehler im Log")

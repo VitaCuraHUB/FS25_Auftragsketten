@@ -277,10 +277,12 @@ hookOverwrite(MissionManager, "hasFarmReachedMissionLimit", function(self, super
     local seen = {}
     for _, m in ipairs(self.missions) do
         if m.farmId == farmId and m.getWasStarted ~= nil and m:getWasStarted() then
-            local chain = AK.getEntry(m)
-            if chain ~= nil and chain.kind == AK.KIND_MULTI then
-                if not seen[chain.id] then
-                    seen[chain.id] = true
+            local chain, index = AK.getEntry(m)
+            if chain ~= nil and index ~= nil then
+                -- all parts of one step group (big contract, 2 fields in a row) count once
+                local gk = tostring(chain.id) .. ":" .. tostring(AK.getGroup(chain, index))
+                if not seen[gk] then
+                    seen[gk] = true
                     total = total + 1
                 end
             else
@@ -294,6 +296,15 @@ end, "MissionManager.hasFarmReachedMissionLimit")
 -- server: size mix of the normal offers
 hookOverwrite(MissionManager, "registerMission", function(self, superFunc, mission, missionType, ...)
     local r = superFunc(self, mission, missionType, ...)
+    -- random reward for every new field contract (also chain steps, created while forcing)
+    if g_server ~= nil and AK.isInitialized and AK.cfg("enabled") then
+        local ok, err = pcall(AK.assignFactor, mission)
+        if not ok then
+            AK.log("Fehler (Zufallslohn): %s", tostring(err))
+        else
+            AK.markDirty()
+        end
+    end
     if g_server ~= nil and AK.isInitialized and not AK.forcing and AK.cfg("enabled") then
         local ok, err = pcall(AK.checkQuota, mission)
         if not ok then

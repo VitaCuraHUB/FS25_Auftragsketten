@@ -6,6 +6,10 @@
         <text name="ak_tag_large" text="[Large]"/>
         <text name="ak_tag_chain" text="[Chain %d/%d]"/>
         <text name="ak_tag_multi" text="[Big contract %d/%d]"/>
+        <text name="ak_tag_top" text="[Top]"/>
+        <text name="ak_rating_normal" text="Normal"/>
+        <text name="ak_rating_good" text="Good"/>
+        <text name="ak_rating_top" text="Top"/>
 
         <text name="ak_size_small" text="Small"/>
         <text name="ak_size_medium" text="Medium"/>
@@ -48,6 +52,8 @@
         <text name="ak_details_multiHintValue" text="1 field = all fields"/>
         <text name="ak_details_stepN" text="Step %d"/>
         <text name="ak_details_bonusPct" text="Bonus %d %%"/>
+        <text name="ak_details_rating" text="Reward"/>
+        <text name="ak_details_pairHintValue" text="1 field = both fields"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>
         <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>

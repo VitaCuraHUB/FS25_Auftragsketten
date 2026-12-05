@@ -25,6 +25,7 @@ g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
 local stats = {small = {}, medium = {}, large = {}}
 local kinds = {"multi", "prep", "season", "bale"}
 local perKind = {}
+pairs2 = 0
 for round = 1, 60 do
     local kind = kinds[(round % 4) + 1]
     local c = AK.generateOffer(kind)
@@ -32,6 +33,7 @@ for round = 1, 60 do
         local total = c.estSum + AK.calcBonus(c, c.estSum)
         table.insert(stats[c.tier], total)
         perKind[kind] = (perKind[kind] or 0) + 1
+        if c.kind ~= "multi" and #AK.getChainFields(c) > 1 then pairs2 = pairs2 + 1 end
         check(c.estSum >= AK.cfg("chainMinSum"), "Mindestsumme")
     end
     -- like in the game: about 5 chain offers at the same time, the oldest one expires
@@ -55,9 +57,12 @@ realPrintFn("  Stufe mittel: " .. range(stats.medium))
 realPrintFn("  Stufe gross:  " .. range(stats.large))
 realPrintFn(string.format("  je Art: Grossauftrag %d, herrichten %d, Saison %d, Gras %d",
     perKind.multi or 0, perKind.prep or 0, perKind.season or 0, perKind.bale or 0))
+for _, k in ipairs(kinds) do check((perKind[k] or 0) >= 8, "genug Angebote: " .. k) end
+realPrintFn("  Ketten mit 2 Feldern nacheinander: " .. pairs2)
 check(#stats.small > 0 and #stats.medium > 0 and #stats.large > 0, "alle drei Stufen kommen vor")
 local n = #stats.small + #stats.medium + #stats.large
-check(n > 0 and #stats.large / n <= 0.5, "grosse Ketten nicht in der Mehrheit")
+check(n > 0 and #stats.large / n <= 0.25, "grosse Ketten selten")
+for _, v in ipairs(stats.large) do check(v <= 110000, "grosse Kette hoechstens ca. 100.000 EUR (" .. v .. ")") end
 
 realPrintFn(string.format("Ergebnis: %d ok, %d Fehler", passes, fails))
 return fails

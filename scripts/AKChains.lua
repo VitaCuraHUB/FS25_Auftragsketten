@@ -49,9 +49,12 @@ function AK.isReservedField(fieldId, exceptChain)
     end
     for _, id in ipairs(AK.chainOrder) do
         local c = AK.chains[id]
-        if c ~= nil and c ~= exceptChain and c.kind ~= AK.KIND_MULTI and c.fieldId == fieldId
-            and (c.status == "offer" or c.status == "active") then
-            return true
+        if c ~= nil and c ~= exceptChain and c.kind ~= AK.KIND_MULTI and (c.status == "offer" or c.status == "active") then
+            for _, id2 in ipairs(AK.getChainFields(c)) do
+                if id2 == fieldId then
+                    return true
+                end
+            end
         end
     end
     return false
@@ -113,33 +116,61 @@ function AK.getTierRange(tier)
     if tier == "large" then
         return AK.cfg("tierLargeSum"), AK.cfg("tierLargeMaxSum")
     elseif tier == "medium" then
-        return AK.cfg("tierMediumSum"), AK.cfg("tierLargeSum")
+        return AK.cfg("tierMediumSum"), AK.cfg("tierMediumMaxSum")
     end
     return AK.cfg("chainMinSum"), AK.cfg("tierMediumSum")
 end
 
----the tier that is missing most among the offered chains (by the wanted mix)
-function AK.pickTargetTier()
-    local cnt = {small = 0, medium = 0, large = 0}
-    local total = 0
-    for _, id in ipairs(AK.chainOrder) do
-        local c = AK.chains[id]
-        if c ~= nil and c.status == "offer" and cnt[c.tier or "small"] ~= nil then
-            cnt[c.tier or "small"] = cnt[c.tier or "small"] + 1
-            total = total + 1
-        end
+---game hours since the start of the savegame (for the pause after a large chain)
+function AK.getGameHours()
+    local env = g_currentMission ~= nil and g_currentMission.environment or nil
+    if env == nil then
+        return 0
     end
-    local shares = {small = AK.cfg("tierShareSmall"), medium = AK.cfg("tierShareMedium"), large = AK.cfg("tierShareLarge")}
-    local best, bestGap = "small", -math.huge
-    for _, t in ipairs(AK.shuffle({"small", "medium", "large"})) do
-        local gap = shares[t] * (total + 1) - cnt[t]
-        if gap > bestGap then
-            best, bestGap = t, gap
-        end
-    end
-    return best
+    return (env.currentDay or 0) * 24 + math.floor((env.dayTime or 0) / 3600000)
 end
 
+---may a new large chain be offered now? (at most largeMaxOffers at once, pause after one was accepted)
+function AK.isLargeAllowed()
+    local n = 0
+    for _, id in ipairs(AK.chainOrder) do
+        local c = AK.chains[id]
+        if c ~= nil and c.status == "offer" and c.tier == "large" then
+            n = n + 1
+        end
+    end
+    if n >= AK.cfg("largeMaxOffers") then
+        return false
+    end
+    return AK.getGameHours() >= (AK.largeCooldownUntil or 0)
+end
+
+---every new chain offer draws its tier (large ones stay rare)
+function AK.pickTargetTier()
+    local p = {small = AK.cfg("tierProbSmall"), medium = AK.cfg("tierProbMedium"), large = AK.cfg("tierProbLarge")}
+    if not AK.isLargeAllowed() then
+        p.large = 0
+    end
+    local total = p.small + p.medium + p.large
+    if total <= 0 then
+        return "small"
+    end
+    local r = math.random() * total
+    if r < p.small then
+        return "small"
+    elseif r < p.small + p.medium then
+        return "medium"
+    end
+    return "large"
+end
+
+---large only when large was drawn (stays rare), and never far above the large range
+function AK.isTierAccepted(chain, target)
+    if chain.tier ~= "large" then
+        return true
+    end
+    return target == "large" and (chain.estSum or 0) <= AK.cfg("tierLargeMaxSum") * 1.2
+end
 ---fields sorted for a target sum: those whose estimate fits the tier first
 function AK.sortFieldsForTier(fields, estimate, tier)
     local lo, hi = AK.getTierRange(tier)
@@ -291,14 +322,18 @@ function AK.generateMulti(tier)
                                 end
                             end
                         end
+                        local chain = nil
                         if #parts >= minF and sum >= AK.cfg("chainMinSum") then
-                            local chain = {kind = AK.KIND_MULTI, farmId = 0, status = "offer",
+                            chain = {kind = AK.KIND_MULTI, farmId = 0, status = "offer",
                                 bonusPercent = AK.cfg("bonusPercent"), current = 1, waitHours = 0, bonus = 0, steps = {}}
                             for _, m in ipairs(parts) do
                                 table.insert(chain.steps, {type = t, types = {t}, fieldId = AK.getFieldId(m),
                                     optional = false, state = "offered", reward = 0})
                             end
                             AK.setTier(chain)
+                        end
+                        -- large only when large was drawn (stays rare)
+                        if chain ~= nil and AK.isTierAccepted(chain, tier) then
                             AK.addChain(chain)
                             AK.log("Neues Angebot: Grossauftrag %s, %d Felder, ca. %d EUR, Stufe %s (Ziel %s), Bonus %d %% (Kette %d)",
                                 t, #parts, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
@@ -338,75 +373,141 @@ function AK.estimateTemplate(tpl, field)
     return sum
 end
 
-function AK.generateSequential(kind, tier)
+---first contract of a template on a field, starting at the first step that the field allows
+---returns mission, type, step index
+function AK.tryTemplateStart(tpl, field, onlyIndex, onlyType)
+    for i = 1, #tpl do
+        if onlyIndex == nil or i == onlyIndex then
+            local types = {}
+            if onlyType ~= nil then
+                types = {onlyType}
+            else
+                for _, t in ipairs(tpl[i].types) do
+                    if g_missionManager:getMissionType(t) ~= nil then
+                        table.insert(types, t)
+                    end
+                end
+                AK.shuffle(types)
+            end
+            for _, t in ipairs(types) do
+                local m = AK.tryGenerateOnField(t, field)
+                if m ~= nil then
+                    return m, t, i
+                end
+            end
+            if onlyIndex == nil and not tpl[i].optional then
+                return nil
+            end
+        end
+    end
+    return nil
+end
+
+---a large target may use 2 neighbouring fields ("2 Felder nacheinander"): every step on both fields
+function AK.findPartnerField(seed, fields)
+    local sx, sz = AK.getFieldPosition(seed)
+    if sx == nil then
+        return {}
+    end
+    local list = {}
+    for _, f in ipairs(fields) do
+        if f ~= seed and AK.isFieldFree(f) then
+            local x, z = AK.getFieldPosition(f)
+            if x ~= nil then
+                local d = math.sqrt((x - sx) ^ 2 + (z - sz) ^ 2)
+                if d <= AK.cfg("multiMaxDistance") then
+                    table.insert(list, {field = f, dist = d})
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.dist < b.dist end)
+    return list
+end
+
+function AK.generateSequential(kind, tier, wantFields)
     local tpl = AK.TEMPLATES[kind]
     if tpl == nil then
         return nil
     end
     tier = tier or AK.pickTargetTier()
-    local fields = AK.sortFieldsForTier(AK.getCandidateFields(), function(f) return AK.estimateTemplate(tpl, f) end, tier)
+    wantFields = wantFields or ((tier == "large") and 2 or 1)
+    local all = AK.getCandidateFields()
+    local fields = AK.sortFieldsForTier(all, function(f) return AK.estimateTemplate(tpl, f) * wantFields end, tier)
     local tries = 0
     for _, field in ipairs(fields) do
         if tries >= 25 then
             break
         end
         tries = tries + 1
-        for i = 1, #tpl do
-            local made, madeType = nil, nil
-            local types = {}
-            for _, t in ipairs(tpl[i].types) do
-                if g_missionManager:getMissionType(t) ~= nil then
-                    table.insert(types, t)
-                end
-            end
-            for _, t in ipairs(AK.shuffle(types)) do
-                made = AK.tryGenerateOnField(t, field)
-                if made ~= nil then
-                    madeType = t
-                    break
-                end
-            end
-            if made ~= nil then
-                -- a chain needs at least 2 real steps left
-                local left = 0
-                for j = i, #tpl do
-                    if not tpl[j].optional or j == i then
-                        left = left + 1
+        local made, madeType, i = AK.tryTemplateStart(tpl, field)
+        if made ~= nil then
+            local partsMade = {{field = field, mission = made}}
+            -- second field: same step, same contract type
+            if wantFields > 1 then
+                for _, nb in ipairs(AK.findPartnerField(field, all)) do
+                    if #partsMade >= wantFields then
+                        break
+                    end
+                    local m2 = AK.tryTemplateStart(tpl, nb.field, i, madeType)
+                    if m2 ~= nil then
+                        table.insert(partsMade, {field = nb.field, mission = m2})
                     end
                 end
-                if left < 2 then
-                    pcall(made.delete, made)
-                    break
+            end
+            -- a chain needs at least 2 real steps left, and the wanted number of fields
+            local left = 0
+            for j = i, #tpl do
+                if not tpl[j].optional or j == i then
+                    left = left + 1
                 end
-                local chain = {kind = kind, farmId = 0, status = "offer", fieldId = field:getId(),
+            end
+            local ok = left >= 2 and #partsMade >= wantFields
+            local chain = nil
+            if ok then
+                chain = {kind = kind, farmId = 0, status = "offer", fieldId = field:getId(),
                     bonusPercent = AK.cfg("bonusPercent"), current = i, waitHours = 0, bonus = 0, steps = {}}
                 for j = 1, #tpl do
-                    local st = {types = tpl[j].types, fieldId = field:getId(), optional = tpl[j].optional == true, reward = 0}
-                    if j < i then
-                        st.state = "skipped"
-                    elseif j == i then
-                        st.state = "offered"
-                        st.type = madeType
-                    else
-                        st.state = "pending"
+                    for _, p in ipairs(partsMade) do
+                        local st = {types = tpl[j].types, fieldId = p.field:getId(), group = j,
+                            optional = tpl[j].optional == true, reward = 0}
+                        if j < i then
+                            st.state = "skipped"
+                        elseif j == i then
+                            st.state = "offered"
+                            st.type = madeType
+                        else
+                            st.state = "pending"
+                        end
+                        table.insert(chain.steps, st)
                     end
-                    table.insert(chain.steps, st)
                 end
                 local sum = AK.setTier(chain)
-                if sum < AK.cfg("chainMinSum") then
-                    pcall(made.delete, made)
-                    break
+                if sum < AK.cfg("chainMinSum") or not AK.isTierAccepted(chain, tier) then
+                    ok = false
                 end
+            end
+            if ok then
                 AK.addChain(chain)
+                local names = {}
+                local ha = 0
+                for _, p in ipairs(partsMade) do
+                    table.insert(names, tostring(p.field:getId()))
+                    ha = ha + AK.getAreaOfField(p.field)
+                end
                 AK.log("Neues Angebot: Kette %s auf Feld %s (%.1f ha), Start mit %s, ca. %d EUR, Stufe %s (Ziel %s), Bonus %d %% (Kette %d)",
-                    kind, tostring(field:getId()), AK.getAreaOfField(field), madeType, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
+                    kind, table.concat(names, "+"), ha, madeType, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
                 AK.markDirty()
                 return chain
             end
-            if not tpl[i].optional then
-                break
+            for _, p in ipairs(partsMade) do
+                pcall(p.mission.delete, p.mission)
             end
         end
+    end
+    -- no pair found: a single big field will do
+    if wantFields > 1 then
+        return AK.generateSequential(kind, tier, 1)
     end
     return nil
 end
@@ -487,6 +588,10 @@ function AK.onStepStarted(chain, index, farmId)
     if chain.status == "offer" then
         chain.status = "active"
         chain.farmId = farmId
+        if chain.tier == "large" then
+            -- large chains stay rare: a pause before the next large offer
+            AK.largeCooldownUntil = AK.getGameHours() + AK.cfg("largeCooldownHours")
+        end
         AK.notify(farmId, "ak_notify_accepted", AK.getChainName(chain), tostring(AK.countVisibleSteps(chain)))
         AK.log("Kette %d angenommen von Hof %d", chain.id, farmId)
     end
@@ -581,15 +686,76 @@ function AK.onMissionFinished(mission, finishState)
         AK.finishChain(chain, "failed")
         return
     end
-    -- sequential: next step
-    if index >= #chain.steps then
+    -- sequential: the step (group) is done when all its parts (1 or 2 fields) are done
+    local g = AK.getGroup(chain, index)
+    if AK.countOpenParts(chain, g) > 0 then
+        AK.notify(chain.farmId, "ak_notify_partDone", AK.getChainName(chain), tostring(AK.countOpenParts(chain, g)))
+        return
+    end
+    AK.groupFinished(chain, g, true)
+end
+
+---parts of a group that are not finished yet
+function AK.countOpenParts(chain, g)
+    local n = 0
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local s = chain.steps[i].state
+        if s == "offered" or s == "active" or s == "waiting" or s == "pending" then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+function AK.countWaitingParts(chain, g)
+    local n = 0
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local s = chain.steps[i].state
+        if s == "waiting" or s == "pending" then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+---a part of the group is (or was) a contract
+function AK.isGroupStarted(chain, g)
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local s = chain.steps[i].state
+        if s == "offered" or s == "active" or s == "done" then
+            return true
+        end
+    end
+    return false
+end
+
+function AK.isGroupOptional(chain, g)
+    local parts = AK.getGroupParts(chain, g)
+    return parts[1] ~= nil and chain.steps[parts[1]].optional == true
+end
+
+function AK.setGroupWaiting(chain, g, state)
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local st = chain.steps[i]
+        if st.state == "pending" or st.state == "waiting" then
+            st.state = state
+        end
+    end
+end
+
+---group g is over: next group or the end of the chain
+function AK.groupFinished(chain, g, notify)
+    if g >= AK.getGroupCount(chain) then
         AK.finishChain(chain, "done")
         return
     end
-    chain.current = index + 1
-    chain.steps[chain.current].state = "waiting"
+    chain.current = g + 1
+    AK.setGroupWaiting(chain, chain.current, "waiting")
     chain.waitHours = 0
-    AK.notify(chain.farmId, "ak_notify_stepDone", AK.getChainName(chain))
+    AK.markDirty()
+    if notify then
+        AK.notify(chain.farmId, "ak_notify_stepDone", AK.getChainName(chain))
+    end
     AK.advance(chain)
 end
 
@@ -598,55 +764,94 @@ function AK.advance(chain)
     if chain.status ~= "active" or chain.kind == AK.KIND_MULTI then
         return false
     end
-    local field = AK.getFieldById(chain.fieldId)
-    if field == nil then
-        AK.finishChain(chain, "ended")
-        return false
-    end
-    if AK.isFieldOwned(field) then
-        AK.log("Kette %d: Feld %s wurde gekauft - Kette endet", chain.id, tostring(chain.fieldId))
-        AK.finishChain(chain, "ended")
-        return false
-    end
-    -- a normal offer on our field that nobody took is removed to make room
-    local cm = field.currentMission
-    if cm ~= nil then
-        local c2 = AK.getEntry(cm)
-        if c2 == nil and cm.status == MissionStatus.CREATED then
-            AK.debug("Kette %d: entferne fremdes Angebot auf Feld %s", chain.id, tostring(chain.fieldId))
-            pcall(cm.delete, cm)
-        else
-            -- usually our own finished step that is not paid out yet: try again when the field is free
-            chain.fieldBusy = true
+    for _, fid in ipairs(AK.getChainFields(chain)) do
+        local field = AK.getFieldById(fid)
+        if field == nil or AK.isFieldOwned(field) then
+            AK.log("Kette %d: Feld %s wurde gekauft - Kette endet", chain.id, tostring(fid))
+            AK.finishChain(chain, "ended")
             return false
         end
     end
     chain.fieldBusy = false
-
-    for i = chain.current, #chain.steps do
-        local st = chain.steps[i]
-        if st.state == "waiting" or st.state == "pending" then
-            for _, t in ipairs(st.types or {}) do
-                local m = AK.tryGenerateOnField(t, field)
-                if m ~= nil then
-                    for j = chain.current, i - 1 do
-                        chain.steps[j].state = "skipped"
+    local groups = AK.getGroupCount(chain)
+    local started = AK.isGroupStarted(chain, chain.current)
+    for g = chain.current, groups do
+        -- a running step only gets its missing parts; later steps wait for it
+        if g > chain.current and started then
+            return false
+        end
+        local madeType = nil
+        for _, i in ipairs(AK.getGroupParts(chain, g)) do
+            if chain.steps[i].type ~= nil then
+                madeType = chain.steps[i].type
+            end
+        end
+        local madeAny = false
+        for _, i in ipairs(AK.getGroupParts(chain, g)) do
+            local st = chain.steps[i]
+            if st.state == "waiting" or st.state == "pending" then
+                local field = AK.getFieldById(st.fieldId)
+                local busy = false
+                local cm = field.currentMission
+                if cm ~= nil then
+                    local c2 = AK.getEntry(cm)
+                    if c2 == nil and cm.status == MissionStatus.CREATED then
+                        -- a normal offer on our field that nobody took is removed to make room
+                        AK.debug("Kette %d: entferne fremdes Angebot auf Feld %s", chain.id, tostring(st.fieldId))
+                        pcall(cm.delete, cm)
+                    else
+                        -- usually our own finished step that is not paid out yet: try again when the field is free
+                        busy = true
+                        chain.fieldBusy = true
                     end
-                    st.type = t
-                    st.state = "offered"
-                    chain.current = i
-                    chain.waitHours = 0
-                    AK.rebuildIndex()
-                    AK.markDirty()
-                    AK.notify(chain.farmId, "ak_notify_nextReady", AK.getChainName(chain),
-                        tostring(AK.getVisibleStepNumber(chain, i)), tostring(AK.countVisibleSteps(chain)), tostring(chain.fieldId))
-                    AK.log("Kette %d: naechster Schritt %s auf Feld %s", chain.id, t, tostring(chain.fieldId))
-                    return true
+                end
+                if not busy then
+                    local types = {}
+                    if madeType ~= nil then
+                        table.insert(types, madeType)
+                    end
+                    for _, t in ipairs(st.types or {}) do
+                        if t ~= madeType then
+                            table.insert(types, t)
+                        end
+                    end
+                    for _, t in ipairs(types) do
+                        if AK.tryGenerateOnField(t, field) ~= nil then
+                            st.type = t
+                            st.state = "offered"
+                            madeType = madeType or t
+                            madeAny = true
+                            break
+                        end
+                    end
                 end
             end
-            if not st.optional then
-                return false
+        end
+        if madeAny then
+            for gg = chain.current, g - 1 do
+                AK.setGroupWaiting(chain, gg, "skipped")
             end
+            local newGroup = (g ~= chain.current) or not started
+            chain.current = g
+            if newGroup then
+                chain.waitHours = 0
+                local fields = {}
+                for _, i in ipairs(AK.getGroupParts(chain, g)) do
+                    if chain.steps[i].state == "offered" then
+                        table.insert(fields, tostring(chain.steps[i].fieldId))
+                    end
+                end
+                local first = AK.getGroupParts(chain, g)[1]
+                AK.notify(chain.farmId, "ak_notify_nextReady", AK.getChainName(chain),
+                    tostring(AK.getVisibleStepNumber(chain, first)), tostring(AK.countVisibleSteps(chain)), table.concat(fields, ", "))
+                AK.log("Kette %d: naechster Schritt %s auf Feld %s", chain.id, tostring(madeType), table.concat(fields, ", "))
+            end
+            AK.rebuildIndex()
+            AK.markDirty()
+            return true
+        end
+        if started or chain.fieldBusy or not AK.isGroupOptional(chain, g) then
+            return false
         end
     end
     return false
@@ -668,22 +873,26 @@ function AK.onHourChanged()
     for _, id in ipairs(AK.chainOrder) do
         local c = AK.chains[id]
         if c ~= nil and c.status == "active" and c.kind ~= AK.KIND_MULTI then
-            local st = c.steps[c.current]
-            if st ~= nil and st.state == "waiting" and not c.fieldBusy then
+            local g = c.current
+            if AK.countWaitingParts(c, g) > 0 and not c.fieldBusy then
                 c.waitHours = (c.waitHours or 0) + 1
-                if not AK.advance(c) and c.status == "active" then
-                    if st.optional and c.waitHours >= AK.cfg("waitOptionalHours") then
-                        st.state = "skipped"
-                        if c.current >= #c.steps then
-                            AK.finishChain(c, "done")
-                        else
-                            c.current = c.current + 1
-                            c.steps[c.current].state = "waiting"
-                            c.waitHours = 0
+                if not AK.advance(c) and c.status == "active" and AK.countWaitingParts(c, g) > 0 then
+                    local opt = AK.isGroupOptional(c, g)
+                    local limit = opt and AK.cfg("waitOptionalHours") or AK.getWaitLimit(c)
+                    if AK.isGroupStarted(c, g) then
+                        -- one field of the step came, the other one does not: go on without it
+                        if c.waitHours >= limit then
+                            AK.log("Kette %d: Teil kam nicht zustande (%d Std.) - weiter ohne", c.id, c.waitHours)
+                            AK.setGroupWaiting(c, g, "skipped")
                             AK.markDirty()
-                            AK.advance(c)
+                            if AK.countOpenParts(c, g) == 0 then
+                                AK.groupFinished(c, g, false)
+                            end
                         end
-                    elseif not st.optional and c.waitHours >= AK.getWaitLimit(c) then
+                    elseif opt and c.waitHours >= limit then
+                        AK.setGroupWaiting(c, g, "skipped")
+                        AK.groupFinished(c, g, false)
+                    elseif not opt and c.waitHours >= limit then
                         AK.log("Kette %d: Schritt kam nicht zustande (%d Std. gewartet) - Kette endet mit Bonus", c.id, c.waitHours)
                         AK.finishChain(c, "ended")
                     end
@@ -720,15 +929,29 @@ function AK.maintain()
                     table.insert(removeIds, id)
                 end
             elseif c.status == "active" then
-                -- the finished step was paid out: the field is free again, try the next step now
-                if c.fieldBusy and c.kind ~= AK.KIND_MULTI then
-                    local field = AK.getFieldById(c.fieldId)
-                    if field ~= nil and field.currentMission == nil then
+                -- the finished step was paid out (field free again) or a part of the step is missing: try again
+                if c.kind ~= AK.KIND_MULTI and AK.countWaitingParts(c, c.current) > 0 then
+                    c.retryIn = (c.retryIn or 0) - 2000
+                    local due = c.retryIn <= 0
+                    if c.fieldBusy then
+                        due = true
+                        for _, i in ipairs(AK.getGroupParts(c, c.current)) do
+                            local f = AK.getFieldById(c.steps[i].fieldId)
+                            if f ~= nil and f.currentMission ~= nil and AK.getEntry(f.currentMission) ~= nil
+                                and f.currentMission.status ~= MissionStatus.CREATED then
+                                due = false
+                            end
+                        end
+                    elseif not AK.isGroupStarted(c, c.current) then
+                        due = false -- nothing running: the hourly check does it
+                    end
+                    if due then
+                        c.retryIn = 30000
                         AK.advance(c)
                     end
                 end
                 for _, st in ipairs(c.steps) do
-                    if (st.state == "offered" or st.state == "active") and AK.findMission(st.type, st.fieldId) == nil then
+                    if c.status == "active" and (st.state == "offered" or st.state == "active") and AK.findMission(st.type, st.fieldId) == nil then
                         if c.kind == AK.KIND_MULTI then
                             st.state = "skipped"
                             AK.markDirty()
@@ -771,14 +994,54 @@ function AK.maintain()
         AK.removeChain(id)
         AK.markDirty()
     end
+    AK.cleanFactors()
 end
 
----multi field contracts: start the remaining parts for the owner, one after the other
+---factors of contracts that are gone are not needed any more
+function AK.cleanFactors()
+    local exists = {}
+    for _, m in ipairs(g_missionManager.missions) do
+        local key = AK.getMissionKey(m)
+        if key ~= nil then
+            exists[key] = true
+        end
+    end
+    for key, _ in pairs(AK.factors) do
+        if not exists[key] then
+            AK.factors[key] = nil
+        end
+    end
+end
+
+---parts that the server starts for the owner: the other fields of a multi field contract, and the
+---second field of a step of a chain over 2 fields (once the first one was accepted)
+function AK.getAutoStartParts(c)
+    local list = {}
+    if c.kind == AK.KIND_MULTI then
+        for i, _ in ipairs(c.steps) do
+            table.insert(list, i)
+        end
+        return list
+    end
+    local parts = AK.getGroupParts(c, c.current)
+    local running = false
+    for _, i in ipairs(parts) do
+        if c.steps[i].state == "active" or c.steps[i].state == "done" then
+            running = true
+        end
+    end
+    if running then
+        return parts
+    end
+    return list
+end
+
 function AK.autoStartParts()
     for _, id in ipairs(AK.chainOrder) do
         local c = AK.chains[id]
-        if c ~= nil and c.kind == AK.KIND_MULTI and c.status == "active" then
-            for _, st in ipairs(c.steps) do
+        if c ~= nil and c.status == "active" then
+            for _, i in ipairs(AK.getAutoStartParts(c)) do
+                local st = c.steps[i]
                 if st.state == "offered" then
                     local m = AK.findMission(st.type, st.fieldId)
                     if m ~= nil and m.status == MissionStatus.CREATED then
@@ -864,7 +1127,12 @@ function AK.getChainName(chain)
         local t = chain.steps[1] ~= nil and chain.steps[1].type or ""
         return AK.text("ak_name_multi", AK.getStepTypeTitle(t), #chain.steps)
     end
-    return AK.text("ak_name_" .. chain.kind, tostring(chain.fieldId or "?"))
+    local fields = AK.getChainFields(chain)
+    local names = {}
+    for _, id in ipairs(fields) do
+        table.insert(names, tostring(id))
+    end
+    return AK.text("ak_name_" .. chain.kind, #names > 0 and table.concat(names, " + ") or "?")
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -891,6 +1159,14 @@ function AK.save()
     end
     setXMLInt(xml, "auftragsketten#version", 1)
     setXMLInt(xml, "auftragsketten#nextId", AK.nextId)
+    setXMLFloat(xml, "auftragsketten#largeCooldownUntil", AK.largeCooldownUntil or 0)
+    local fi = 0
+    for key, f in pairs(AK.factors) do
+        local fk = string.format("auftragsketten.factor(%d)", fi)
+        setXMLString(xml, fk .. "#key", key)
+        setXMLFloat(xml, fk .. "#f", f)
+        fi = fi + 1
+    end
     local i = 0
     for _, id in ipairs(AK.chainOrder) do
         local c = AK.chains[id]
@@ -911,6 +1187,7 @@ function AK.save()
                 setXMLString(xml, sk .. "#type", st.type or "")
                 setXMLString(xml, sk .. "#types", table.concat(st.types or {}, " "))
                 setXMLInt(xml, sk .. "#fieldId", st.fieldId or 0)
+                setXMLInt(xml, sk .. "#group", st.group or 0)
                 setXMLBool(xml, sk .. "#optional", st.optional == true)
                 setXMLString(xml, sk .. "#state", st.state)
                 setXMLFloat(xml, sk .. "#reward", st.reward or 0)
@@ -969,8 +1246,13 @@ function AK.load()
             if t == "" then
                 t = nil
             end
+            local grp = getXMLInt(xml, sk .. "#group")
+            if grp == 0 then
+                grp = nil
+            end
             table.insert(c.steps, {
                 type = t,
+                group = grp,
                 types = AK.splitWords(getXMLString(xml, sk .. "#types")),
                 fieldId = getXMLInt(xml, sk .. "#fieldId"),
                 optional = getXMLBool(xml, sk .. "#optional") == true,
@@ -985,6 +1267,21 @@ function AK.load()
         i = i + 1
     end
     AK.nextId = math.max(AK.nextId, getXMLInt(xml, "auftragsketten#nextId") or 1)
+    AK.largeCooldownUntil = getXMLFloat(xml, "auftragsketten#largeCooldownUntil") or 0
+    AK.factors = {}
+    local fi = 0
+    while true do
+        local fk = string.format("auftragsketten.factor(%d)", fi)
+        if not hasXMLProperty(xml, fk) then
+            break
+        end
+        local key = getXMLString(xml, fk .. "#key")
+        local f = getXMLFloat(xml, fk .. "#f")
+        if key ~= nil and f ~= nil and f > 0 then
+            AK.factors[key] = f
+        end
+        fi = fi + 1
+    end
     delete(xml)
     AK.log("%d Ketten aus dem Spielstand geladen", #AK.chainOrder)
 end

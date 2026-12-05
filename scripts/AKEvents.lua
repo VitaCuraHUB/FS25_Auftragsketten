@@ -31,6 +31,7 @@ function AKStateEvent.new()
     self.nonFieldMediumReward = AK.cfg("nonFieldMediumReward")
     self.nonFieldLargeReward = AK.cfg("nonFieldLargeReward")
     self.bonusMax = AK.cfg("bonusMax")
+    self.factors = AK.factors
     return self
 end
 
@@ -60,7 +61,17 @@ function AKStateEvent:writeStream(streamId, connection)
             streamWriteBool(streamId, st.optional == true)
             streamWriteString(streamId, st.state)
             streamWriteFloat32(streamId, st.reward or 0)
+            streamWriteUInt8(streamId, math.max(0, math.min(255, st.group or 0)))
         end
+    end
+    local keys = {}
+    for key, _ in pairs(self.factors or {}) do
+        table.insert(keys, key)
+    end
+    streamWriteUInt16(streamId, #keys)
+    for _, key in ipairs(keys) do
+        streamWriteString(streamId, key)
+        streamWriteFloat32(streamId, self.factors[key])
     end
 end
 
@@ -99,9 +110,19 @@ function AKStateEvent:readStream(streamId, connection)
             st.optional = streamReadBool(streamId)
             st.state = streamReadString(streamId)
             st.reward = streamReadFloat32(streamId)
+            st.group = streamReadUInt8(streamId)
+            if st.group == 0 then
+                st.group = nil
+            end
             table.insert(c.steps, st)
         end
         table.insert(self.chains, c)
+    end
+    self.factors = {}
+    local nf = streamReadUInt16(streamId)
+    for _ = 1, nf do
+        local key = streamReadString(streamId)
+        self.factors[key] = streamReadFloat32(streamId)
     end
     self:run(connection)
 end

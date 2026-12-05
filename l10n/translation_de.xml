@@ -6,6 +6,10 @@
         <text name="ak_tag_large" text="[Groß]"/>
         <text name="ak_tag_chain" text="[Kette %d/%d]"/>
         <text name="ak_tag_multi" text="[Großauftrag %d/%d]"/>
+        <text name="ak_tag_top" text="[Top]"/>
+        <text name="ak_rating_normal" text="Normal"/>
+        <text name="ak_rating_good" text="Gut"/>
+        <text name="ak_rating_top" text="Top"/>
 
         <text name="ak_size_small" text="Klein"/>
         <text name="ak_size_medium" text="Mittel"/>
@@ -48,6 +52,8 @@
         <text name="ak_details_multiHintValue" text="1 Feld = alle Felder"/>
         <text name="ak_details_stepN" text="Schritt %d"/>
         <text name="ak_details_bonusPct" text="Bonus %d %%"/>
+        <text name="ak_details_rating" text="Lohn"/>
+        <text name="ak_details_pairHintValue" text="1 Feld = beide Felder"/>
 
         <text name="ak_lease_title" text="Leihgeräte mieten?"/>
         <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>

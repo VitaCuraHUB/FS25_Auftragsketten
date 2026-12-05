@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.1.1"
+AK.VERSION = "0.2.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -50,16 +50,24 @@ AK.DEFAULTS = {
     -- tiers by the expected sum of the normal step rewards (without bonus), in euro
     chainMinSum = 8000,             -- below: no chain
     tierMediumSum = 19000,          -- from here "medium"
-    tierLargeSum = 40000,           -- from here "large"
-    tierLargeMaxSum = 70000,        -- planning target for "large" (bigger only if nothing else fits)
+    tierMediumMaxSum = 35000,       -- planning target for "medium"
+    tierLargeSum = 50000,           -- from here "large" (with 50 % bonus: 75,000 and more)
+    tierLargeMaxSum = 67000,        -- planning target for "large" (about 100,000 with bonus)
     bonusSmall = 25,                -- chain bonus in % per tier
     bonusMedium = 35,
     bonusLarge = 50,
     bonusMax = 40000,               -- upper limit of one chain bonus in euro
-    -- wanted mix of the offered chains by tier
-    tierShareSmall = 0.4,
-    tierShareMedium = 0.35,
-    tierShareLarge = 0.25,
+    -- every new chain offer draws its tier: large ones stay rare
+    tierProbSmall = 0.55,
+    tierProbMedium = 0.35,
+    tierProbLarge = 0.10,
+    largeMaxOffers = 1,             -- large chain offers at the same time
+    largeCooldownHours = 24,        -- after a large chain was accepted: game hours until the next large offer
+    -- random reward per field contract: drawn once, the same for everybody
+    randomReward = true,
+    rndNormalShare = 0.70, rndNormalMin = 0.85, rndNormalMax = 1.15,
+    rndGoodShare = 0.20, rndGoodMin = 1.15, rndGoodMax = 1.35,
+    rndTopMin = 1.35, rndTopMax = 1.60, -- the rest (10 %): "[Top]"
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
@@ -183,20 +191,23 @@ AK.RATE_DEFAULTS = {
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 2
+AK.SETTINGS_VERSION = 3
 
 local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
-    "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierLargeSum", "tierLargeMaxSum", "bonusSmall", "bonusMedium",
-    "bonusLarge", "bonusMax", "tierShareSmall", "tierShareMedium", "tierShareLarge",
+    "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
+    "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
+    "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
+    "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
     "maxActiveChainsPerFarm", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
-local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "debug"}
+local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "debug"}
 local STRING_KEYS = {"multiTypes"}
 
-AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, tierShareSmall = true,
-    tierShareMedium = true, tierShareLarge = true, chainMinFieldHa = true}
+AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true,
+    tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
+    rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true}
 
 function AK.writeSettings(filename, s)
     local xml = createXMLFile("AKSettings", filename, "auftragsketten")
@@ -255,6 +266,13 @@ function AK.loadSettings()
                 end
                 if s.multiMaxDistance == 800 then
                     s.multiMaxDistance = AK.DEFAULTS.multiMaxDistance
+                end
+                -- file from 0.1.1: new tier limits where the old defaults were still set
+                if version < 3 and s.tierLargeSum == 40000 then
+                    s.tierLargeSum = AK.DEFAULTS.tierLargeSum
+                end
+                if version < 3 and s.tierLargeMaxSum == 70000 then
+                    s.tierLargeMaxSum = AK.DEFAULTS.tierLargeMaxSum
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)
@@ -498,10 +516,63 @@ function AK.getEntry(mission)
     return e.chain, e.index
 end
 
+---step group of a step: sequential chains over 2 fields have one part per field in each group;
+---a multi field contract counts its parts (each part its own number)
+function AK.getGroup(chain, i)
+    local st = chain.steps[i]
+    if chain.kind == AK.KIND_MULTI or st == nil then
+        return i
+    end
+    return st.group or i
+end
+
+---indices of the steps (parts) of a group
+function AK.getGroupParts(chain, g)
+    local list = {}
+    for i, _ in ipairs(chain.steps) do
+        if AK.getGroup(chain, i) == g then
+            table.insert(list, i)
+        end
+    end
+    return list
+end
+
+function AK.getGroupCount(chain)
+    local n = 0
+    for i, _ in ipairs(chain.steps) do
+        n = math.max(n, AK.getGroup(chain, i))
+    end
+    return n
+end
+
+function AK.isGroupSkipped(chain, g)
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        if chain.steps[i].state ~= "skipped" then
+            return false
+        end
+    end
+    return true
+end
+
+---the fields of a chain (sequential: 1 or 2; multi: all parts)
+function AK.getChainFields(chain)
+    local list, seen = {}, {}
+    for _, st in ipairs(chain.steps) do
+        if st.fieldId ~= nil and not seen[st.fieldId] then
+            seen[st.fieldId] = true
+            table.insert(list, st.fieldId)
+        end
+    end
+    if #list == 0 and chain.fieldId ~= nil then
+        table.insert(list, chain.fieldId)
+    end
+    return list
+end
+
 function AK.countVisibleSteps(chain)
     local n = 0
-    for _, st in ipairs(chain.steps) do
-        if st.state ~= "skipped" then
+    for g = 1, AK.getGroupCount(chain) do
+        if not AK.isGroupSkipped(chain, g) then
             n = n + 1
         end
     end
@@ -509,16 +580,66 @@ function AK.countVisibleSteps(chain)
 end
 
 function AK.getVisibleStepNumber(chain, index)
+    local target = AK.getGroup(chain, index)
     local n = 0
-    for i, st in ipairs(chain.steps) do
-        if st.state ~= "skipped" then
+    for g = 1, AK.getGroupCount(chain) do
+        if not AK.isGroupSkipped(chain, g) then
             n = n + 1
         end
-        if i == index then
+        if g == target then
             return n
         end
     end
     return n
+end
+
+---------------------------------------------------------------------------------------------------
+-- Random reward per field contract (drawn once by the server, sent to everybody, saved)
+---------------------------------------------------------------------------------------------------
+
+AK.factors = {}  -- "type:field" -> factor
+
+function AK.rollFactor()
+    local r = math.random()
+    local lo, hi
+    if r < AK.cfg("rndNormalShare") then
+        lo, hi = AK.cfg("rndNormalMin"), AK.cfg("rndNormalMax")
+    elseif r < AK.cfg("rndNormalShare") + AK.cfg("rndGoodShare") then
+        lo, hi = AK.cfg("rndGoodMin"), AK.cfg("rndGoodMax")
+    else
+        lo, hi = AK.cfg("rndTopMin"), AK.cfg("rndTopMax")
+    end
+    -- two decimals are enough and keep save file and network small
+    return math.floor((lo + math.random() * (hi - lo)) * 100 + 0.5) / 100
+end
+
+function AK.getFactor(mission)
+    if mission == nil or mission.field == nil then
+        return 1
+    end
+    local key = AK.getMissionKey(mission)
+    return (key ~= nil and AK.factors[key]) or 1
+end
+
+---server: a new field contract gets its factor
+function AK.assignFactor(mission)
+    if not AK.cfg("randomReward") or mission == nil or mission.field == nil then
+        return
+    end
+    local key = AK.getMissionKey(mission)
+    if key ~= nil then
+        AK.factors[key] = AK.rollFactor()
+    end
+end
+
+---"normal" / "good" / "top"
+function AK.getFactorClass(f)
+    if f >= AK.cfg("rndTopMin") then
+        return "top"
+    elseif f >= AK.cfg("rndGoodMin") then
+        return "good"
+    end
+    return "normal"
 end
 
 function AK.removeChain(id)

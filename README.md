@@ -25,6 +25,13 @@ is done.
 - **Tags in the contracts menu:** `[Small]`, `[Medium]`, `[Large]` (the game's own field size
   classes; contracts without a field by reward), `[Chain 2/3]`, `[Big contract 1/3]`. The details
   show size, steps and the expected bonus.
+- **Random reward (0.2):** every field contract (chain steps and normal contracts) gets a random
+  factor: 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`). The details show
+  "Reward: Top (+48 %)".
+- **Chain tiers (0.2):** each new chain offer draws its tier: small 55 %, medium 35 %, large 10 %
+  (sums 8,000–19,000 / 19,000–35,000 / 50,000–67,000 without bonus; bonus 25/35/50 %, max 40,000).
+  At most 1 large offer at a time and a 24 in-game hour pause after one was accepted. A large
+  chain may run on **2 neighbouring fields in a row** (accept one field, both start).
 - **Balanced offers:** the normal offers are kept at a size mix (default 37.5 % small, 37.5 %
   medium, 25 % large); chains come on top (default 2 big contracts + 1 of each chain kind).
 - **Leasing vehicles:** before accepting with leased vehicles you get a question
@@ -60,6 +67,9 @@ profile folder. Values are read at server start.
 | `shareSmall`, `shareMedium`, `shareLarge` | 0.375, 0.375, 0.25 | size mix of the normal offers |
 | `quotaMinOffers`, `quotaSlack` | 6, 1 | mix applies from this many offers; tolerance |
 | `nonFieldMediumReward`, `nonFieldLargeReward` | 8000, 20000 | size of contracts without a field by reward |
+| `randomReward` | true | random reward factor on field contracts |
+| `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | tier draw for new chain offers |
+| `largeMaxOffers`, `largeCooldownHours` | 1, 24 | large offers at the same time; pause after accepting one |
 | `debug` | false | more log lines |
 
 Console (server): `akStatus` lists all chains, `akOffer multi|prep|season|bale` creates an offer.

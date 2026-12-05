@@ -24,6 +24,7 @@ function AK.onStateReceived(ev)
     s.nonFieldLargeReward = ev.nonFieldLargeReward
     s.bonusMax = ev.bonusMax
     AK.settings = s
+    AK.factors = ev.factors or {}
     AK.chains = {}
     AK.chainOrder = {}
     for _, c in ipairs(ev.chains) do
@@ -77,20 +78,26 @@ end
 ---------------------------------------------------------------------------------------------------
 
 function AK.getTag(mission)
+    local tag = nil
     local chain, index = AK.getEntry(mission)
     if chain ~= nil then
         local n = AK.getVisibleStepNumber(chain, index)
         local total = AK.countVisibleSteps(chain)
         if chain.kind == AK.KIND_MULTI then
-            return AK.text("ak_tag_multi", n, total)
+            tag = AK.text("ak_tag_multi", n, total)
+        else
+            tag = AK.text("ak_tag_chain", n, total)
         end
-        return AK.text("ak_tag_chain", n, total)
+    else
+        local size = AK.getSizeClass(mission)
+        if size ~= nil then
+            tag = AK.text("ak_tag_" .. size)
+        end
     end
-    local size = AK.getSizeClass(mission)
-    if size ~= nil then
-        return AK.text("ak_tag_" .. size)
+    if AK.getFactorClass(AK.getFactor(mission)) == "top" then
+        tag = AK.text("ak_tag_top") .. (tag ~= nil and (" " .. tag) or "")
     end
-    return nil
+    return tag
 end
 
 AK.wrappedTitle = {}
@@ -124,13 +131,29 @@ end
 ---one short line per step: "Grubbern (fertig)", "Saeen (jetzt)", "Duengen (falls noetig)"
 function AK.getStepLines(chain, index)
     local lines = {}
-    for i, st in ipairs(chain.steps) do
-        if st.state ~= "skipped" then
+    local current = AK.getGroup(chain, index)
+    for g = 1, AK.getGroupCount(chain) do
+        if not AK.isGroupSkipped(chain, g) then
+            local parts = AK.getGroupParts(chain, g)
+            local st = chain.steps[parts[1]]
+            for _, i in ipairs(parts) do
+                if chain.steps[i].type ~= nil then
+                    st = chain.steps[i]
+                    break
+                end
+            end
+            local allDone = true
+            for _, i in ipairs(parts) do
+                local s = chain.steps[i].state
+                if s ~= "done" and s ~= "skipped" then
+                    allDone = false
+                end
+            end
             local t = st.type or (st.types ~= nil and st.types[1]) or ""
             local name = AK.getStepTypeTitle(t)
-            if st.state == "done" then
+            if allDone then
                 name = name .. " " .. AK.text("ak_doneMark")
-            elseif i == index then
+            elseif g == current then
                 name = name .. " " .. AK.text("ak_nowMark")
             elseif st.optional and st.type == nil then
                 name = name .. " " .. AK.text("ak_optional")
@@ -139,6 +162,20 @@ function AK.getStepLines(chain, index)
         end
     end
     return lines
+end
+
+function AK.formatFields(fieldIds)
+    local ha = 0
+    local names = {}
+    for _, id in ipairs(fieldIds) do
+        ha = ha + AK.getFieldAreaHa(id)
+        table.insert(names, tostring(id))
+    end
+    local v = table.concat(names, ", ")
+    if ha > 0 and g_i18n ~= nil and g_i18n.formatArea ~= nil then
+        v = v .. " (" .. g_i18n:formatArea(ha, 1) .. ")"
+    end
+    return v
 end
 
 ---expected normal sum of the chain: the server sends it; fall back to our own estimate
@@ -169,6 +206,13 @@ function AK.addDetails(mission, details)
         end
         table.insert(details, {title = AK.text("ak_details_size"), value = v})
     end
+    local f = AK.getFactor(mission)
+    if f ~= 1 then
+        local pct = math.floor((f - 1) * 100 + 0.5)
+        local sign = pct >= 0 and "+" or ""
+        table.insert(details, {title = AK.text("ak_details_rating"),
+            value = AK.text("ak_rating_" .. AK.getFactorClass(f)) .. " (" .. sign .. pct .. " %)"})
+    end
     local chain, index = AK.getEntry(mission)
     if chain == nil then
         return
@@ -186,19 +230,14 @@ function AK.addDetails(mission, details)
     table.insert(details, {title = AK.text("ak_details_tier"),
         value = AK.text("ak_size_" .. (chain.tier or "small")) .. ", " .. AK.text("ak_details_approx", AK.formatMoney(AK.round100(sum + bonus)))})
     if chain.kind == AK.KIND_MULTI then
-        local ha = 0
-        local fields = {}
-        for _, st in ipairs(chain.steps) do
-            ha = ha + AK.getFieldAreaHa(st.fieldId)
-            table.insert(fields, tostring(st.fieldId))
-        end
-        local v = table.concat(fields, ", ")
-        if ha > 0 and g_i18n ~= nil and g_i18n.formatArea ~= nil then
-            v = v .. " (" .. g_i18n:formatArea(ha, 1) .. ")"
-        end
-        table.insert(details, {title = AK.text("ak_details_fields"), value = v})
+        table.insert(details, {title = AK.text("ak_details_fields"), value = AK.formatFields(AK.getChainFields(chain))})
         table.insert(details, {title = AK.text("ak_details_multiHint"), value = AK.text("ak_details_multiHintValue")})
     else
+        local fields = AK.getChainFields(chain)
+        if #fields > 1 then
+            table.insert(details, {title = AK.text("ak_details_fields"), value = AK.formatFields(fields)})
+            table.insert(details, {title = AK.text("ak_details_multiHint"), value = AK.text("ak_details_pairHintValue")})
+        end
         for n, line in ipairs(AK.getStepLines(chain, index)) do
             table.insert(details, {title = AK.text("ak_details_stepN", n), value = line})
         end
@@ -231,6 +270,36 @@ local function wrapDetails(cls)
     end
 end
 
+AK.wrappedReward = {}
+
+---random reward: the outermost getReward multiplies with the contract's factor (server and clients
+---use the same factor, so the menu shows what is paid)
+local function wrapReward(cls)
+    if cls == nil or AK.wrappedReward[cls] or rawget(cls, "getReward") == nil then
+        return
+    end
+    AK.wrappedReward[cls] = true
+    local orig = cls.getReward
+    cls.getReward = function(self, ...)
+        if AK.inReward then
+            return orig(self, ...)
+        end
+        AK.inReward = true
+        local ok, r = pcall(orig, self, ...)
+        AK.inReward = false
+        if not ok then
+            error(r)
+        end
+        if type(r) == "number" then
+            local okF, f = pcall(AK.getFactor, self)
+            if okF and f ~= nil and f ~= 1 then
+                return r * f
+            end
+        end
+        return r
+    end
+end
+
 ---after all contract types are registered (also those of other mods)
 function AK.wrapMissionClasses()
     local classes = {AbstractMission, AbstractFieldMission}
@@ -242,6 +311,7 @@ function AK.wrapMissionClasses()
     for _, cls in ipairs(classes) do
         wrapTitle(cls)
         wrapDetails(cls)
+        wrapReward(cls)
     end
 end
 
