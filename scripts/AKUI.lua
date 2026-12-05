@@ -307,6 +307,13 @@ local function wrapReward(cls)
         if not ok then
             error(r)
         end
+        if type(r) == "number" and self.field ~= nil then
+            -- small fields: minimum reward (before the random factor)
+            local okA, ha = pcall(AK.getAreaHa, self)
+            if okA and ha ~= nil then
+                r = math.max(r, AK.getRewardFloor(ha))
+            end
+        end
         if type(r) == "number" then
             local okF, f = pcall(AK.getFactor, self)
             if okF and f ~= nil and f ~= 1 then

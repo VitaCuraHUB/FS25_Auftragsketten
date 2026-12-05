@@ -164,12 +164,21 @@ function AK.pickTargetTier()
     return "large"
 end
 
----large only when large was drawn (stays rare), and never far above the large range
+---large only when large was drawn (stays rare); medium and large never far above their planned range
+AK.TIER_RANK = {small = 1, medium = 2, large = 3}
+
 function AK.isTierAccepted(chain, target)
-    if chain.tier ~= "large" then
+    local sum = chain.estSum or 0
+    -- the drawn tier decides: never bigger than drawn (keeps the 55/35/10 mix)
+    if (AK.TIER_RANK[chain.tier] or 1) > (AK.TIER_RANK[target or "large"] or 3) then
+        return false
+    end
+    if chain.tier == "medium" then
+        return sum <= AK.cfg("tierMediumMaxSum") * 1.05
+    elseif chain.tier ~= "large" then
         return true
     end
-    return target == "large" and (chain.estSum or 0) <= AK.cfg("tierLargeMaxSum") * 1.2
+    return target == "large" and sum <= AK.cfg("tierLargeMaxSum") * 1.05
 end
 ---fields sorted for a target sum: those whose estimate fits the tier first
 function AK.sortFieldsForTier(fields, estimate, tier)
@@ -279,7 +288,7 @@ function AK.generateMulti(tier)
         local tries = 0
         local rate = AK.getRate(t)
         -- seeds: for a big tier the big fields first, else fields around half the target
-        local fields = AK.sortFieldsForTier(all, function(f) return AK.getAreaOfField(f) * rate * 2 end, tier)
+        local fields = AK.sortFieldsForTier(all, function(f) return AK.estimateTypeReward(t, AK.getAreaOfField(f)) * 2 end, tier)
         for _, seed in ipairs(fields) do
             if tries >= 12 then
                 break
@@ -313,7 +322,7 @@ function AK.generateMulti(tier)
                                 break
                             end
                             -- do not overshoot the tier (unless we still need fields)
-                            local guess = AK.getAreaOfField(nb.field) * rate
+                            local guess = AK.estimateTypeReward(t, AK.getAreaOfField(nb.field))
                             if AK.isFieldFree(nb.field) and (#parts < minF or sum + guess < hi) then
                                 local m = AK.tryGenerateOnField(t, nb.field)
                                 if m ~= nil then
@@ -368,7 +377,7 @@ function AK.estimateTemplate(tpl, field)
     local sum = 0
     for _, st in ipairs(tpl) do
         if not st.optional then
-            sum = sum + AK.getRate(st.types[1]) * ha
+            sum = sum + AK.estimateTypeReward(st.types[1], ha)
         end
     end
     return sum

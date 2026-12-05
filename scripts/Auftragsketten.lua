@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.3.0"
+AK.VERSION = "0.3.1"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -65,6 +65,10 @@ AK.DEFAULTS = {
     largeCooldownHours = 24,        -- after a large chain was accepted: game hours until the next large offer
     -- random reward per field contract: drawn once, the same for everybody
     randomReward = true,
+    -- minimum reward of a field contract (before the random factor): rewardFloor x ha^rewardFloorExp,
+    -- at least rewardFloor; small fields pay more, big fields keep the game reward
+    rewardFloor = 5000,
+    rewardFloorExp = 0.7,
     rndNormalShare = 0.70, rndNormalMin = 0.85, rndNormalMax = 1.15,
     rndGoodShare = 0.20, rndGoodMin = 1.15, rndGoodMax = 1.35,
     rndTopMin = 1.35, rndTopMax = 1.60, -- the rest (10 %): "[Top]"
@@ -199,14 +203,14 @@ AK.RATE_DEFAULTS = {
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 4
+AK.SETTINGS_VERSION = 5
 
 local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
     "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
-    "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
+    "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
@@ -217,7 +221,7 @@ local STRING_KEYS = {"multiTypes"}
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
     rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true,
-    vehicleShare = true, vehicleMinPriceShare = true}
+    vehicleShare = true, vehicleMinPriceShare = true, rewardFloorExp = true}
 
 function AK.writeSettings(filename, s)
     local xml = createXMLFile("AKSettings", filename, "auftragsketten")
@@ -383,6 +387,20 @@ end
 -- Money: reward per ha, expected chain sum, tiers, bonus
 ---------------------------------------------------------------------------------------------------
 
+---minimum reward of a field contract with this area (0 = off)
+function AK.getRewardFloor(ha)
+    local base = AK.cfg("rewardFloor") or 0
+    if base <= 0 or ha == nil or ha <= 0 then
+        return 0
+    end
+    return base * math.max(1, ha) ^ (AK.cfg("rewardFloorExp") or 0.7)
+end
+
+---expected reward (without random factor) of a contract type on a field of this area
+function AK.estimateTypeReward(typeName, ha)
+    return math.max(AK.getRate(typeName) * ha, AK.getRewardFloor(ha))
+end
+
 ---euro per ha of a contract type (learned from existing contracts, else the default)
 function AK.getRate(typeName)
     if typeName == nil then
@@ -404,7 +422,11 @@ function AK.learnRates()
         local t = AK.getTypeName(m)
         local ha = AK.getAreaHa(m)
         if t ~= nil and ha >= 0.5 and m.getReward ~= nil then
+            -- the game reward itself: without minimum and random factor
+            local was = AK.inReward
+            AK.inReward = true
             local ok, r = pcall(m.getReward, m)
+            AK.inReward = was
             if ok and r ~= nil and r > 0 then
                 local rate = r / ha
                 if AK.learnedRates[t] == nil then
@@ -442,7 +464,7 @@ function AK.estimateStep(st)
         return 0
     elseif (st.state == "pending" or st.state == "waiting") and not st.optional then
         local t = st.type or (st.types ~= nil and st.types[1]) or nil
-        return AK.getRate(t) * AK.getFieldAreaHa(st.fieldId)
+        return AK.estimateTypeReward(t, AK.getFieldAreaHa(st.fieldId))
     end
     return 0
 end

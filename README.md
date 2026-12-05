@@ -28,6 +28,10 @@ is done.
 - **Random reward (0.2):** every field contract (chain steps and normal contracts) gets a random
   factor: 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`). The details show
   "Reward: Top (+48 %)".
+- **Minimum reward (0.3.1):** every field contract pays at least `rewardFloor × area^rewardFloorExp`
+  before the random factor: 5,000 for 1 ha and below, about 8,100 for 2 ha, 13,200 for 4 ha.
+  From about 7 ha the normal game reward is higher and stays unchanged. Maps with many small
+  fields thus get contracts worth doing, and contracts from 10,000 on can carry a vehicle.
 - **Chain tiers (0.2):** each new chain offer draws its tier: small 55 %, medium 35 %, large 10 %
   (sums 8,000–19,000 / 19,000–35,000 / 50,000–67,000 without bonus; bonus 25/35/50 %, max 40,000).
   At most 1 large offer at a time and a 24 in-game hour pause after one was accepted. A large
@@ -78,7 +82,8 @@ profile folder. Values are read at server start.
 | `quotaMinOffers`, `quotaSlack` | 6, 1 | mix applies from this many offers; tolerance |
 | `nonFieldMediumReward`, `nonFieldLargeReward` | 8000, 20000 | size of contracts without a field by reward |
 | `randomReward` | true | random reward factor on field contracts |
-| `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | tier draw for new chain offers |
+| `rewardFloor`, `rewardFloorExp` | 5000, 0.7 | minimum reward of a field contract (1 ha), growth with the area; 0 = off |
+| `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | tier draw for new chain offers (a chain is never bigger than drawn) |
 | `largeMaxOffers`, `largeCooldownHours` | 1, 24 | large offers at the same time; pause after accepting one |
 | `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 10000 | vehicle reward on/off, share, minimum value |
 | `vehicleEven` | true | spread vehicles evenly over the kinds of work |

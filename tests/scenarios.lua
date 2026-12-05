@@ -37,10 +37,11 @@ check(AK.settings ~= nil and AK.settings.bonusPercent == 25, "Bonus 25 %")
 check(T.files["/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"] ~= nil, "Einstellungsdatei geschrieben")
 g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
 -- the stub map has mostly big fields: the first scenarios allow large chains at any time
-local probSave = {AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge, AK.settings.largeMaxOffers, AK.settings.largeCooldownHours, AK.settings.tierLargeMaxSum}
+local probSave = {AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge, AK.settings.largeMaxOffers, AK.settings.largeCooldownHours, AK.settings.tierLargeMaxSum, AK.settings.tierMediumMaxSum}
 AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge = 0, 0, 1
 AK.settings.largeMaxOffers, AK.settings.largeCooldownHours = 99, 0
 AK.settings.tierLargeMaxSum = 1000000000
+AK.settings.tierMediumMaxSum = 1000000000
 
 -- offers appear over time (one per interval)
 run(6 * 61000)
@@ -326,6 +327,9 @@ for _, id in ipairs({unpack(AK.chainOrder)}) do
     end
 end
 realPrintFn("  freie Felder: " .. #AK.getCandidateFields())
+-- the stub map has only big fields: here only the tier/bonus match is checked, the rank rule has its own tests
+local origTierAccepted = AK.isTierAccepted
+AK.isTierAccepted = function() return true end
 local tierCount = {small = 0, medium = 0, large = 0}
 local made = 0
 for i = 1, 30 do
@@ -350,6 +354,7 @@ end
 realPrintFn(string.format("  Neue Angebote: %d (klein %d, mittel %d, gross %d)", made, tierCount.small, tierCount.medium, tierCount.large))
 check(made >= 1, "neue Angebote auf der kleinen Testkarte (Menge prueft br163)")
 check(tierCount.medium + tierCount.large >= 1, "auch mittlere/grosse Ketten")
+AK.isTierAccepted = origTierAccepted
 -- stream keeps tier and expected sum
 T.stream = {}
 local evT = AKStateEvent.new(); evT:writeStream(1, nil)
@@ -457,8 +462,24 @@ if lc ~= nil then
     check(AK.largeCooldownUntil >= AK.getGameHours() + 24, "Annahme startet die 24-h-Pause")
 end
 AK.settings.tierLargeMaxSum = probSave[6]
+AK.settings.tierMediumMaxSum = probSave[7]
 check(AK.isTierAccepted({tier = "large", estSum = 70000}, "large") and not AK.isTierAccepted({tier = "large", estSum = 90000}, "large"), "grosse Kette nicht weit ueber 67.000")
-check(not AK.isTierAccepted({tier = "large", estSum = 60000}, "medium") and AK.isTierAccepted({tier = "medium", estSum = 30000}, "small"), "gross nur, wenn gross gezogen")
+check(not AK.isTierAccepted({tier = "large", estSum = 60000}, "medium") and not AK.isTierAccepted({tier = "medium", estSum = 30000}, "small") and AK.isTierAccepted({tier = "small", estSum = 15000}, "medium"), "nie groesser als gezogen")
+check(AK.isTierAccepted({tier = "medium", estSum = 36000}, "medium") and not AK.isTierAccepted({tier = "medium", estSum = 45000}, "medium"), "mittlere Kette nicht weit ueber 35.000")
+-- minimum reward: 5,000 at 1 ha and below, more with the area, big fields keep the game reward
+check(math.abs(AK.getRewardFloor(0.7) - 5000) < 1 and math.abs(AK.getRewardFloor(1) - 5000) < 1 and math.abs(AK.getRewardFloor(2) - 8123) < 2 and math.abs(AK.getRewardFloor(4) - 13195) < 2, string.format("Mindestlohn 5.000 / 8.123 / 13.195 (%d)", AK.getRewardFloor(2)))
+local floorOk, floorSeen, bigSeen = true, false, false
+for _, m in ipairs(g_missionManager.missions) do
+    if m.field ~= nil then
+        AK.inReward = true
+        local raw = m:getReward()
+        AK.inReward = false
+        local want = math.max(raw, AK.getRewardFloor(m.field:getAreaHa())) * AK.getFactor(m)
+        if math.abs(m:getReward() - want) > 1 then floorOk = false end
+        if AK.getRewardFloor(m.field:getAreaHa()) > raw then floorSeen = true else bigSeen = true end
+    end
+end
+check(floorOk and floorSeen and bigSeen, "Lohn = max(Spiel, Mindestlohn) x Zufall (kleine Felder angehoben, grosse unveraendert)")
 
 -- 0.2: save / load and network keep factors, groups and the pause
 local fCount = 0
