@@ -44,6 +44,7 @@ AK.settings.tierLargeMaxSum = 1000000000
 
 -- offers appear over time (one per interval)
 run(6 * 61000)
+for _ = 1, 8 do if #chainsOf("prep", "offer") == 1 and #chainsOf("bale", "offer") == 1 then break end; run(61000) end
 check(#chainsOf("multi", "offer") >= 1, "Grossauftrag-Angebot vorhanden")
 check(#chainsOf("prep", "offer") == 1, "Feld-herrichten-Angebot vorhanden")
 check(#chainsOf("bale", "offer") == 1, "Gras-Angebot vorhanden")
@@ -490,6 +491,118 @@ check(nOk, "Netzwerk: Zufallslohn und Gruppen kommen an")
 T.files[sp] = {["auftragsketten#settingsVersion"] = 2, ["auftragsketten.settings.tierLargeSum"] = 40000, ["auftragsketten.settings.tierLargeMaxSum"] = 70000}
 AK.loadSettings()
 check(AK.settings.tierLargeSum == 50000 and AK.settings.tierLargeMaxSum == 67000 and AK.settings.tierProbLarge == 0.10, "Einstellungen 0.1.1: gross 50.000-67.000")
+-- 0.3: vehicle as reward
+g_currentMission.environment = {currentDay = 10, dayTime = 0}
+AK.vehiclePool = nil
+local pool = AK.getVehiclePool()
+local hiddenIn = false
+for _, v in ipairs(pool) do if v.item.xmlFilename == "hidden.xml" then hiddenIn = true end end
+check(#pool == 12 and not hiddenIn, "Fahrzeug-Pool aus dem Shop, versteckte nicht (" .. #pool .. ")")
+local pv = AK.pickVehicle({"mowMission"}, 20000)
+check(pv ~= nil and pv.xml == "mower1.xml" and pv.name == "Krone EasyCut 320" and pv.price == 18000, "Maehen 20.000: Maehwerk 18.000 (" .. tostring(pv and pv.name) .. ")")
+check(AK.pickVehicle({"mowMission"}, 5000) == nil, "nichts Passendes unter 60 % - kein Fahrzeug")
+local pvh = AK.pickVehicle({"harvestMission"}, 120000)
+check(pvh ~= nil and pvh.xml == "cutter.xml", "Ernten 120.000: Schneidwerk (" .. tostring(pvh and pvh.name) .. ")")
+for _ = 1, 50 do local x = AK.pickVehicle({"plowMission", "sowMission"}, 80000); check(x ~= nil and x.price <= 80000 and x.price >= 48000 and (x.xml == "plow.xml" or x.xml == "seeder.xml"), "Kette Pfluegen/Saeen: passendes Geraet 60-100 %") end
+check(AK.cfg("vehicleShare") == 0.20 and AK.cfg("vehicleMinValue") == 10000 and AK.cfg("vehicleMaxOffers") == 2, "Standard: 20 %, ab 10.000, hoechstens 2")
+AK.vehicleRewards = {}
+local hits = 0
+for _ = 1, 20000 do if AK.rollVehicle(20000) then hits = hits + 1 end end
+check(math.abs(hits / 20000 - 0.20) < 0.015, string.format("Wurf Geld/Fahrzeug 80/20 (%.1f %%)", hits / 200))
+local low = 0
+for _ = 1, 2000 do if AK.rollVehicle(9000) then low = low + 1 end end
+check(low == 0, "unter 10.000 nie ein Fahrzeug")
+-- new contracts get a vehicle (share 100 % for the test), at most 2 offers
+AK.settings.vehicleShare = 1
+for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
+for _ = 1, 30 do g_missionManager:generateMission(); g_missionManager:updateMissions() end
+local vOffers, vOk = 0, true
+for _, m in ipairs(g_missionManager.missions) do
+    local v = AK.vehicleRewards[AK.getMissionKey(m) or ""]
+    if v ~= nil and m.status == MissionStatus.CREATED then
+        vOffers = vOffers + 1
+        local val = m:getReward()
+        if v.price > val or v.price < 0.6 * val then vOk = false end
+        local fits = false
+        local item = g_storeManager:getItemByXMLFilename(v.xml)
+        for _, c in ipairs(AK.splitWords(AK.VEHICLE_CATEGORIES[m.type.name])) do if item.categoryNames[1] == c then fits = true end end
+        if not fits then vOk = false end
+    end
+end
+realPrintFn("  Fahrzeug-Angebote: " .. vOffers)
+check(vOffers >= 1 and vOffers <= 2, "Fahrzeug-Angebote 1-2 (" .. vOffers .. ")")
+check(vOk, "Fahrzeug passt zur Auftragsart und kostet 60-100 % des Lohns")
+-- single contract: vehicle instead of the reward
+local vm = nil
+for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CREATED and AK.vehicleRewards[AK.getMissionKey(m) or ""] ~= nil then vm = m break end end
+check(vm ~= nil, "Auftrag mit Fahrzeug vorhanden")
+if vm ~= nil then
+    local v = AK.vehicleRewards[AK.getMissionKey(vm)]
+    check(string.find(vm:getTitle(), "^%[Fahrzeug%]") ~= nil, "Titel zeigt [Fahrzeug]: " .. vm:getTitle())
+    local dv, dw = nil, nil
+    for _, d in ipairs(vm:getDetails()) do if d.title == "Belohnung" then dv = d.value end; if d.title == "Fahrzeugwert" then dw = d.value end; check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.value) end
+    check(dv ~= nil and dw ~= nil, "Details zeigen Fahrzeug und Wert: " .. tostring(dv) .. " / " .. tostring(dw))
+    T.spawned = {}
+    local m7 = moneySum(7)
+    g_missionManager:startMission(vm, 7, false)
+    finishAndDismiss(vm)
+    check(moneySum(7) == m7, "kein Geld, wenn es ein Fahrzeug gibt")
+    check(#T.spawned == 1 and T.spawned[1].xml == v.xml and T.spawned[1].farmId == 7 and T.spawned[1].state == VehiclePropertyState.OWNED, "Fahrzeug gehoert dem Hof")
+    check(#AK.pendingVehicles == 0, "nichts mehr offen")
+end
+-- spawn place blocked: retry, after 24 h money instead
+T.spawned = {}
+T.spawnBlocked = true
+local m8 = moneySum(8)
+AK.giveVehicle(8, {xml = "plow.xml", name = "Lemken Servo 6", price = 30000}, 31000)
+check(#AK.pendingVehicles == 1 and #T.spawned == 0, "Platz belegt: Fahrzeug wartet")
+T.listener:update(3000)
+check(#AK.pendingVehicles == 1, "wartet weiter")
+-- save / load keeps a waiting vehicle
+FSCareerMissionInfo.saveToXMLFile()
+AK.pendingVehicles = {}
+AK.load()
+check(#AK.pendingVehicles == 1 and AK.pendingVehicles[1].money == 31000 and AK.pendingVehicles[1].farmId == 8, "wartendes Fahrzeug gespeichert")
+g_currentMission.environment.currentDay = 12
+AK.processVehicles()
+check(#AK.pendingVehicles == 0 and moneySum(8) - m8 == 31000 and #T.spawned == 0, "nach 24 h Geld statt Fahrzeug")
+T.spawnBlocked = false
+-- chain: vehicle replaces the bonus
+local fc = {id = 777, kind = "prep", farmId = 9, tier = "large", bonusPercent = 50, status = "done", steps = {{state = "done", reward = 40000}},
+    vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}}
+local m9 = moneySum(9)
+AK.payBonus(fc, true)
+check(moneySum(9) == m9 and #T.spawned == 1 and T.spawned[1].xml == "plow.xml", "Kette: Fahrzeug statt Bonus")
+AK.payBonus(fc, false)
+check(moneySum(9) - m9 == 20000, "Kette vorzeitig beendet: Geld-Bonus")
+local cc = nil
+for _, kind in ipairs({"prep", "bale", "season"}) do if cc == nil then cc = AK.generateSequential(kind, "medium", 1) end end
+if cc ~= nil then
+    local bonusEst = AK.calcBonus(cc, cc.estSum)
+    check(cc.vehicle == nil or (cc.vehicle.price <= bonusEst and cc.vehicle.price >= 0.6 * bonusEst), "Ketten-Fahrzeug hoechstens so viel wie der Bonus")
+end
+AK.settings.vehicleShare = probSave and 0.20 or 0.20
+-- network and save keep the vehicle rewards
+local vk, vv = next(AK.vehicleRewards)
+local chainV = nil
+for _, id in ipairs(AK.chainOrder) do if AK.chains[id].vehicle ~= nil then chainV = AK.chains[id] end end
+if chainV == nil and #AK.chainOrder > 0 then chainV = AK.chains[AK.chainOrder[1]]; chainV.vehicle = {xml = "seeder.xml", name = "Lemken Solitair", price = 70000} end
+T.stream = {}
+local evV = AKStateEvent.new(); evV:writeStream(1, nil)
+local evW = AKStateEvent.emptyNew(); local gotV
+local origV = AK.onStateReceived; AK.onStateReceived = function(e) gotV = e end
+g_server = nil; evW:readStream(1, {getIsServer = function() return true end})
+g_server = {}; g_server.broadcastEvent = function(self, e) table.insert(T.broadcasts, e) end
+AK.onStateReceived = origV
+local gotChainV = nil
+for _, c in ipairs(gotV and gotV.chains or {}) do if c.id == chainV.id then gotChainV = c.vehicle end end
+check(gotV ~= nil and #T.stream == 0 and (vk == nil or gotV.vehicleRewards[vk].name == vv.name) and gotChainV ~= nil and gotChainV.price == chainV.vehicle.price, "Netzwerk: Fahrzeug-Belohnungen kommen an")
+FSCareerMissionInfo.saveToXMLFile()
+local nBefore = 0 for _ in pairs(AK.vehicleRewards) do nBefore = nBefore + 1 end
+AK.vehicleRewards = {}; AK.chains = {}; AK.chainOrder = {}; AK.rebuildIndex()
+AK.load()
+local nAfter = 0 for _ in pairs(AK.vehicleRewards) do nAfter = nAfter + 1 end
+check(nAfter == nBefore and AK.chains[chainV.id] ~= nil and AK.chains[chainV.id].vehicle ~= nil and AK.chains[chainV.id].vehicle.xml == chainV.vehicle.xml, "Fahrzeug-Belohnungen gespeichert")
 local errors = 0
 for _, l in ipairs(T.log) do if string.find(l, "Fehler") or string.find(l, "FEHLER") then errors = errors + 1; realPrintFn("  LOG: " .. l) end end
 check(errors == 0, "keine Fehler im Log")

@@ -32,6 +32,7 @@ function AKStateEvent.new()
     self.nonFieldLargeReward = AK.cfg("nonFieldLargeReward")
     self.bonusMax = AK.cfg("bonusMax")
     self.factors = AK.factors
+    self.vehicleRewards = AK.vehicleRewards
     return self
 end
 
@@ -53,6 +54,7 @@ function AKStateEvent:writeStream(streamId, connection)
         streamWriteInt32(streamId, math.floor(c.estSum or 0))
         streamWriteUInt8(streamId, c.current or 1)
         streamWriteInt32(streamId, c.bonus or 0)
+        AK.writeVehicleStream(streamId, c.vehicle)
         streamWriteUInt8(streamId, #c.steps)
         for _, st in ipairs(c.steps) do
             streamWriteString(streamId, st.type or "")
@@ -72,6 +74,15 @@ function AKStateEvent:writeStream(streamId, connection)
     for _, key in ipairs(keys) do
         streamWriteString(streamId, key)
         streamWriteFloat32(streamId, self.factors[key])
+    end
+    local vkeys = {}
+    for key, _ in pairs(self.vehicleRewards or {}) do
+        table.insert(vkeys, key)
+    end
+    streamWriteUInt16(streamId, #vkeys)
+    for _, key in ipairs(vkeys) do
+        streamWriteString(streamId, key)
+        AK.writeVehicleStream(streamId, self.vehicleRewards[key])
     end
 end
 
@@ -98,6 +109,7 @@ function AKStateEvent:readStream(streamId, connection)
         c.estSum = streamReadInt32(streamId)
         c.current = streamReadUInt8(streamId)
         c.bonus = streamReadInt32(streamId)
+        c.vehicle = AK.readVehicleStream(streamId)
         local ns = streamReadUInt8(streamId)
         for _ = 1, ns do
             local st = {}
@@ -123,6 +135,12 @@ function AKStateEvent:readStream(streamId, connection)
     for _ = 1, nf do
         local key = streamReadString(streamId)
         self.factors[key] = streamReadFloat32(streamId)
+    end
+    self.vehicleRewards = {}
+    local nv = streamReadUInt16(streamId)
+    for _ = 1, nv do
+        local key = streamReadString(streamId)
+        self.vehicleRewards[key] = AK.readVehicleStream(streamId)
     end
     self:run(connection)
 end

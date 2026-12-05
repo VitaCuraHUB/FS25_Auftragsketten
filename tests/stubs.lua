@@ -132,10 +132,16 @@ function AbstractMission:finish(finishState)
     self.status = MissionStatus.FINISHED
     self.finishState = finishState
 end
+function AbstractMission:getActualReward()
+    if self.finishState == MissionFinishState.SUCCESS then return self:getReward() end
+    return 0
+end
+function AbstractMission:getTotalReward() return self:getActualReward() end
 function AbstractMission:dismiss()
-    self.status = MissionStatus.DISMISSED
-    if self.finishState == MissionFinishState.SUCCESS then
-        g_currentMission:addMoney(self:getReward(), self.farmId, MoneyType.MISSIONS, true, true)
+    if self.status ~= MissionStatus.DISMISSED then
+        self.status = MissionStatus.DISMISSED
+        local change = self:getTotalReward()
+        if change ~= 0 then g_currentMission:addMoney(change, self.farmId, MoneyType.MISSIONS, true, true) end
     end
 end
 function AbstractMission:delete()
@@ -315,3 +321,44 @@ function YesNoDialog.show(cb, target, text, title, yes, no) table.insert(T.dialo
 InGameMenuContractsFrame = {}
 function InGameMenuContractsFrame:startContract(wantsLease) T.startedWithLease = wantsLease; T.startContractCalls = (T.startContractCalls or 0) + 1 end
 function InGameMenuContractsFrame:getSelectedContract() return {mission = T.selectedMission} end
+
+-- shop and vehicle loading (vehicle reward)
+StoreSpecies = {VEHICLE = "vehicle"}
+StoreItemUtil = {}
+function StoreItemUtil.getIsVehicle(item) return item.species == StoreSpecies.VEHICLE end
+function StoreItemUtil.getDefaultPrice(item) return item.price end
+T.storeItems = {}
+local function addItem(xml, name, cat, price, brand) table.insert(T.storeItems, {xmlFilename = xml, name = name, categoryNames = {cat}, price = price, species = StoreSpecies.VEHICLE, showInStore = true, brandIndex = brand}) end
+addItem("mower1.xml", "EasyCut 320", "MOWERS", 18000, 1)
+addItem("mower2.xml", "EasyCut 960", "MOWERS", 60000, 1)
+addItem("tractorS.xml", "Vario 211", "TRACTORSS", 9000, 2)
+addItem("tractorM.xml", "Vario 516", "TRACTORSM", 120000, 2)
+addItem("tractorL.xml", "Vario 1050", "TRACTORSL", 400000, 2)
+addItem("plow.xml", "Servo 6", "PLOWS", 30000, 3)
+addItem("cultivator.xml", "Terrano 6", "CULTIVATORS", 45000, 3)
+addItem("seeder.xml", "Solitair", "SEEDERS", 70000, 3)
+addItem("baler.xml", "Comprima", "BALERSROUND", 52000, 1)
+addItem("harvester.xml", "Lexion 8900", "HARVESTERS", 700000, 4)
+addItem("cutter.xml", "Vario 1380", "CUTTERS", 90000, 4)
+addItem("pallet.xml", "Seed pallet", "PALLETS", 900, 0)
+table.insert(T.storeItems, {xmlFilename = "hidden.xml", name = "Hidden", categoryNames = {"MOWERS"}, price = 20000, species = StoreSpecies.VEHICLE, showInStore = false})
+g_storeManager = {}
+function g_storeManager:getItems() return T.storeItems end
+function g_storeManager:getItemByXMLFilename(x) for _, i in ipairs(T.storeItems) do if i.xmlFilename == x then return i end end return nil end
+g_brandManager = {brands = {[1] = {title = "Krone"}, [2] = {title = "Fendt"}, [3] = {title = "Lemken"}, [4] = {title = "Claas"}}}
+function g_brandManager:getBrandByIndex(i) return self.brands[i] end
+VehiclePropertyState = {OWNED = 1, LEASED = 2, MISSION = 3}
+VehicleLoadingState = {OK = 1, ERROR = 2}
+T.spawned = {}
+VehicleLoadingData = {}
+local VLD_mt = {__index = VehicleLoadingData}
+function VehicleLoadingData.new() return setmetatable({isValid = false}, VLD_mt) end
+function VehicleLoadingData:setStoreItem(item) self.storeItem = item; self.isValid = item ~= nil end
+function VehicleLoadingData:setLoadingPlace(places, used) return not T.spawnBlocked end
+function VehicleLoadingData:setPropertyState(s) self.propertyState = s end
+function VehicleLoadingData:setOwnerFarmId(f) self.ownerFarmId = f end
+function VehicleLoadingData:load(cb, target, args)
+    local v = {xml = self.storeItem.xmlFilename, farmId = self.ownerFarmId, state = self.propertyState, delete = function() end}
+    table.insert(T.spawned, v)
+    cb(target, {v}, T.loadFails and VehicleLoadingState.ERROR or VehicleLoadingState.OK, args)
+end

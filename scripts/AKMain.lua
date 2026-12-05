@@ -304,6 +304,13 @@ hookOverwrite(MissionManager, "registerMission", function(self, superFunc, missi
         else
             AK.markDirty()
         end
+        -- then money or vehicle (single contracts; chain steps are generated while forcing)
+        if not AK.forcing then
+            local okV, errV = pcall(AK.assignVehicle, mission)
+            if not okV then
+                AK.log("Fehler (Fahrzeug-Belohnung): %s", tostring(errV))
+            end
+        end
     end
     if g_server ~= nil and AK.isInitialized and not AK.forcing and AK.cfg("enabled") then
         local ok, err = pcall(AK.checkQuota, mission)
@@ -323,6 +330,40 @@ hookAppend(AbstractMission, "finish", function(mission, finishState, ...)
         end
     end
 end, "AbstractMission.finish")
+
+-- server: a single contract with a vehicle reward pays the vehicle instead of the reward
+-- (lease costs and other deductions stay as in the game)
+hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
+    if AK.vehiclePaying ~= nil and AK.vehiclePaying == self then
+        return 0
+    end
+    return superFunc(self, ...)
+end, "AbstractMission.getActualReward")
+
+hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
+    local v, key = nil, nil
+    if g_server ~= nil and AK.isInitialized and self.status ~= MissionStatus.DISMISSED
+        and self.finishState == MissionFinishState.SUCCESS and AK.getEntry(self) == nil then
+        key = AK.getMissionKey(self)
+        v = key ~= nil and AK.vehicleRewards[key] or nil
+    end
+    if v == nil or v.xml == nil then
+        return superFunc(self, ...)
+    end
+    local money = AK.getMissionReward(self)
+    AK.vehiclePaying = self
+    local ok, err = pcall(superFunc, self, ...)
+    AK.vehiclePaying = nil
+    AK.vehicleRewards[key] = nil
+    local okG, errG = pcall(AK.giveVehicle, self.farmId, v, money)
+    if not okG then
+        AK.log("Fehler (Fahrzeug-Belohnung): %s", tostring(errG))
+        g_currentMission:addMoney(money, self.farmId, MoneyType.MISSIONS, true, true)
+    end
+    if not ok then
+        error(err)
+    end
+end, "AbstractMission.dismiss")
 
 -- server: fields of a running chain are not given to other contracts
 if FieldManager ~= nil and FieldManager.getFieldForMission ~= nil then

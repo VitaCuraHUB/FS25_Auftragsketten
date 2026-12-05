@@ -7,6 +7,7 @@
         <text name="ak_tag_chain" text="[Kette %d/%d]"/>
         <text name="ak_tag_multi" text="[Großauftrag %d/%d]"/>
         <text name="ak_tag_top" text="[Top]"/>
+        <text name="ak_tag_vehicle" text="[Fahrzeug]"/>
         <text name="ak_rating_normal" text="Normal"/>
         <text name="ak_rating_good" text="Gut"/>
         <text name="ak_rating_top" text="Top"/>
@@ -54,6 +55,9 @@
         <text name="ak_details_bonusPct" text="Bonus %d %%"/>
         <text name="ak_details_rating" text="Lohn"/>
         <text name="ak_details_pairHintValue" text="1 Feld = beide Felder"/>
+        <text name="ak_details_vehicle" text="Belohnung"/>
+        <text name="ak_details_vehicleBonus" text="Bonus als"/>
+        <text name="ak_details_vehicleValue" text="Fahrzeugwert"/>
 
         <text name="ak_lease_title" text="Leihgeräte mieten?"/>
         <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>
@@ -71,6 +75,10 @@
         <text name="ak_notify_ended" text="%s beendet (nächster Schritt kam nicht zustande). Bonus für die erledigten Schritte: %s"/>
         <text name="ak_notify_failed" text="%s gescheitert - kein Kettenbonus"/>
         <text name="ak_notify_spaceBlocked" text="Leihgeräte nicht möglich: Der Ausgabeplatz am Shop ist belegt. Bitte Fahrzeuge wegfahren und noch einmal annehmen."/>
+        <text name="ak_notify_doneVehicle" text="%s geschafft! Bonus-Fahrzeug: %s"/>
+        <text name="ak_notify_vehicleReady" text="Belohnung: %s steht am Shop bereit!"/>
+        <text name="ak_notify_vehicleBlocked" text="Belohnung %s: Ausgabeplatz am Shop ist belegt - bitte Fahrzeuge wegfahren."/>
+        <text name="ak_notify_vehicleMoney" text="Belohnung %s nicht möglich - stattdessen %s ausgezahlt."/>
         <text name="ak_notify_limit" text="Höchstens %s Auftragsketten gleichzeitig - bitte erst eine abschließen."/>
     </texts>
 </l10n>

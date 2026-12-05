@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="114">
     <author>FS25_Auftragsketten contributors</author>
-    <version>0.2.0.0</version>
+    <version>0.3.0.0</version>
     <title>
         <en>Contract Chains</en>
         <de>Auftragsketten</de>
@@ -32,6 +32,7 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
     <extraSourceFiles>
         <sourceFile filename="scripts/Auftragsketten.lua"/>
         <sourceFile filename="scripts/AKChains.lua"/>
+        <sourceFile filename="scripts/AKVehicles.lua"/>
         <sourceFile filename="scripts/AKEvents.lua"/>
         <sourceFile filename="scripts/AKUI.lua"/>
         <sourceFile filename="scripts/AKMain.lua"/>

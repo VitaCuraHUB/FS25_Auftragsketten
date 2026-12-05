@@ -335,6 +335,7 @@ function AK.generateMulti(tier)
                         -- large only when large was drawn (stays rare)
                         if chain ~= nil and AK.isTierAccepted(chain, tier) then
                             AK.addChain(chain)
+                            AK.assignChainVehicle(chain)
                             AK.log("Neues Angebot: Grossauftrag %s, %d Felder, ca. %d EUR, Stufe %s (Ziel %s), Bonus %d %% (Kette %d)",
                                 t, #parts, chain.estSum, chain.tier, tier, chain.bonusPercent, chain.id)
                             AK.markDirty()
@@ -489,6 +490,7 @@ function AK.generateSequential(kind, tier, wantFields)
             end
             if ok then
                 AK.addChain(chain)
+                AK.assignChainVehicle(chain)
                 local names = {}
                 local ha = 0
                 for _, p in ipairs(partsMade) do
@@ -598,7 +600,7 @@ function AK.onStepStarted(chain, index, farmId)
     AK.markDirty()
 end
 
-function AK.payBonus(chain)
+function AK.payBonus(chain, complete)
     local sum = 0
     local done = 0
     for _, st in ipairs(chain.steps) do
@@ -610,7 +612,12 @@ function AK.payBonus(chain)
     local bonus = AK.calcBonus(chain, sum)
     chain.bonus = bonus
     if bonus > 0 and chain.farmId ~= nil and chain.farmId > 0 then
-        g_currentMission:addMoney(bonus, chain.farmId, MoneyType.MISSIONS, true, true)
+        if complete and chain.vehicle ~= nil and chain.vehicle.xml ~= nil then
+            -- the vehicle replaces the bonus (the bonus is the fallback)
+            AK.giveVehicle(chain.farmId, chain.vehicle, bonus)
+        else
+            g_currentMission:addMoney(bonus, chain.farmId, MoneyType.MISSIONS, true, true)
+        end
     end
     AK.log("Kette %d fertig: %d Schritte, Lohn %d, Bonus %d an Hof %d", chain.id, done, math.floor(sum), bonus, chain.farmId or 0)
     return bonus
@@ -631,8 +638,10 @@ end
 function AK.finishChain(chain, status)
     chain.status = status
     if status == "done" or status == "ended" then
-        local bonus = AK.payBonus(chain)
-        if status == "done" then
+        local bonus = AK.payBonus(chain, status == "done")
+        if status == "done" and chain.vehicle ~= nil and bonus > 0 then
+            AK.notify(chain.farmId, "ak_notify_doneVehicle", AK.getChainName(chain), chain.vehicle.name)
+        elseif status == "done" then
             AK.notify(chain.farmId, "ak_notify_done", AK.getChainName(chain), tostring(bonus))
         else
             AK.notify(chain.farmId, "ak_notify_ended", AK.getChainName(chain), tostring(bonus))
@@ -995,6 +1004,8 @@ function AK.maintain()
         AK.markDirty()
     end
     AK.cleanFactors()
+    AK.cleanVehicleRewards()
+    AK.processVehicles()
 end
 
 ---factors of contracts that are gone are not needed any more
@@ -1160,6 +1171,7 @@ function AK.save()
     setXMLInt(xml, "auftragsketten#version", 1)
     setXMLInt(xml, "auftragsketten#nextId", AK.nextId)
     setXMLFloat(xml, "auftragsketten#largeCooldownUntil", AK.largeCooldownUntil or 0)
+    AK.saveVehicles(xml)
     local fi = 0
     for key, f in pairs(AK.factors) do
         local fk = string.format("auftragsketten.factor(%d)", fi)
@@ -1182,6 +1194,9 @@ function AK.save()
             setXMLInt(xml, k .. "#current", c.current or 1)
             setXMLInt(xml, k .. "#waitHours", c.waitHours or 0)
             setXMLInt(xml, k .. "#bonus", c.bonus or 0)
+            if c.vehicle ~= nil and c.vehicle.xml ~= nil then
+                AK.saveVehicleData(xml, k .. ".vehicle", c.vehicle)
+            end
             for j, st in ipairs(c.steps) do
                 local sk = string.format("%s.step(%d)", k, j - 1)
                 setXMLString(xml, sk .. "#type", st.type or "")
@@ -1261,6 +1276,7 @@ function AK.load()
             })
             j = j + 1
         end
+        c.vehicle = AK.loadVehicleData(xml, k .. ".vehicle")
         if c.id ~= nil and c.kind ~= nil and #c.steps > 0 then
             AK.addChain(c)
         end
@@ -1268,6 +1284,7 @@ function AK.load()
     end
     AK.nextId = math.max(AK.nextId, getXMLInt(xml, "auftragsketten#nextId") or 1)
     AK.largeCooldownUntil = getXMLFloat(xml, "auftragsketten#largeCooldownUntil") or 0
+    AK.loadVehicles(xml)
     AK.factors = {}
     local fi = 0
     while true do

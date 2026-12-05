@@ -25,6 +25,7 @@ function AK.onStateReceived(ev)
     s.bonusMax = ev.bonusMax
     AK.settings = s
     AK.factors = ev.factors or {}
+    AK.vehicleRewards = ev.vehicleRewards or {}
     AK.chains = {}
     AK.chainOrder = {}
     for _, c in ipairs(ev.chains) do
@@ -46,7 +47,7 @@ end
 -- Messages
 ---------------------------------------------------------------------------------------------------
 
-local MONEY_ARG = {ak_notify_done = 2, ak_notify_ended = 2}
+local MONEY_ARG = {ak_notify_done = 2, ak_notify_ended = 2, ak_notify_vehicleMoney = 2}
 
 function AK.showNotification(farmId, key, args)
     if g_currentMission == nil or g_currentMission.addIngameNotification == nil then
@@ -65,7 +66,7 @@ function AK.showNotification(farmId, key, args)
     end
     local text = AK.text(key, a[1], a[2], a[3], a[4])
     local kind = FSBaseMission.INGAME_NOTIFICATION_OK
-    if key == "ak_notify_failed" or key == "ak_notify_spaceBlocked" or key == "ak_notify_limit" then
+    if key == "ak_notify_failed" or key == "ak_notify_spaceBlocked" or key == "ak_notify_limit" or key == "ak_notify_vehicleBlocked" then
         kind = FSBaseMission.INGAME_NOTIFICATION_CRITICAL
     elseif key == "ak_notify_nextReady" or key == "ak_notify_accepted" or key == "ak_notify_partDone" or key == "ak_notify_stepDone" then
         kind = FSBaseMission.INGAME_NOTIFICATION_INFO or FSBaseMission.INGAME_NOTIFICATION_OK
@@ -93,6 +94,9 @@ function AK.getTag(mission)
         if size ~= nil then
             tag = AK.text("ak_tag_" .. size)
         end
+    end
+    if AK.getVehicleReward(mission) ~= nil then
+        tag = AK.text("ak_tag_vehicle") .. (tag ~= nil and (" " .. tag) or "")
     end
     if AK.getFactorClass(AK.getFactor(mission)) == "top" then
         tag = AK.text("ak_tag_top") .. (tag ~= nil and (" " .. tag) or "")
@@ -186,6 +190,14 @@ function AK.getChainSum(chain)
     return AK.estimateChainSum(chain)
 end
 
+function AK.shortText(s, n)
+    s = tostring(s or "")
+    if string.len(s) > n then
+        return string.sub(s, 1, n - 2) .. ".."
+    end
+    return s
+end
+
 function AK.formatMoney(v)
     if g_i18n ~= nil and g_i18n.formatMoney ~= nil then
         return g_i18n:formatMoney(v, 0, true, true)
@@ -212,6 +224,11 @@ function AK.addDetails(mission, details)
         local sign = pct >= 0 and "+" or ""
         table.insert(details, {title = AK.text("ak_details_rating"),
             value = AK.text("ak_rating_" .. AK.getFactorClass(f)) .. " (" .. sign .. pct .. " %)"})
+    end
+    local vehicle, forBonus = AK.getVehicleReward(mission)
+    if vehicle ~= nil then
+        table.insert(details, {title = AK.text(forBonus and "ak_details_vehicleBonus" or "ak_details_vehicle"), value = AK.shortText(vehicle.name, 22)})
+        table.insert(details, {title = AK.text("ak_details_vehicleValue"), value = AK.text("ak_details_approx", AK.formatMoney(vehicle.price or 0))})
     end
     local chain, index = AK.getEntry(mission)
     if chain == nil then

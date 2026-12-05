@@ -7,6 +7,7 @@
         <text name="ak_tag_chain" text="[Chain %d/%d]"/>
         <text name="ak_tag_multi" text="[Big contract %d/%d]"/>
         <text name="ak_tag_top" text="[Top]"/>
+        <text name="ak_tag_vehicle" text="[Vehicle]"/>
         <text name="ak_rating_normal" text="Normal"/>
         <text name="ak_rating_good" text="Good"/>
         <text name="ak_rating_top" text="Top"/>
@@ -54,6 +55,9 @@
         <text name="ak_details_bonusPct" text="Bonus %d %%"/>
         <text name="ak_details_rating" text="Reward"/>
         <text name="ak_details_pairHintValue" text="1 field = both fields"/>
+        <text name="ak_details_vehicle" text="Reward"/>
+        <text name="ak_details_vehicleBonus" text="Bonus as"/>
+        <text name="ak_details_vehicleValue" text="Vehicle value"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>
         <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>
@@ -71,6 +75,10 @@
         <text name="ak_notify_ended" text="%s ended (next step could not be offered). Bonus for the finished steps: %s"/>
         <text name="ak_notify_failed" text="%s failed - no chain bonus"/>
         <text name="ak_notify_spaceBlocked" text="Leasing not possible: the spawn place at the shop is blocked. Move vehicles away and accept again."/>
+        <text name="ak_notify_doneVehicle" text="%s done! Bonus vehicle: %s"/>
+        <text name="ak_notify_vehicleReady" text="Reward: %s is waiting at the shop!"/>
+        <text name="ak_notify_vehicleBlocked" text="Reward %s: the spawn place at the shop is blocked - please move vehicles away."/>
+        <text name="ak_notify_vehicleMoney" text="Reward %s not possible - %s paid instead."/>
         <text name="ak_notify_limit" text="At most %s contract chains at the same time - please finish one first."/>
     </texts>
 </l10n>

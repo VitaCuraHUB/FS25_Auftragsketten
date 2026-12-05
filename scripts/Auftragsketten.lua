@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.2.0"
+AK.VERSION = "0.3.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -68,6 +68,13 @@ AK.DEFAULTS = {
     rndNormalShare = 0.70, rndNormalMin = 0.85, rndNormalMax = 1.15,
     rndGoodShare = 0.20, rndGoodMin = 1.15, rndGoodMax = 1.35,
     rndTopMin = 1.35, rndTopMax = 1.60, -- the rest (10 %): "[Top]"
+    -- vehicle as reward: after the euro value is set, a roll decides money or vehicle
+    vehicleReward = true,
+    vehicleShare = 0.20,            -- share of the contracts that pay a vehicle
+    vehicleMinValue = 10000,        -- no vehicle below this value (euro)
+    vehicleMinPriceShare = 0.60,    -- vehicle costs 60-100 % of the value
+    vehicleMaxOffers = 2,           -- vehicle offers at the same time
+    vehicleFallbackHours = 24,      -- spawn place full this long: money instead
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
@@ -191,23 +198,25 @@ AK.RATE_DEFAULTS = {
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 3
+AK.SETTINGS_VERSION = 4
 
 local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
     "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
+    "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
-local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "debug"}
+local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "debug"}
 local STRING_KEYS = {"multiTypes"}
 
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
-    rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true}
+    rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true,
+    vehicleShare = true, vehicleMinPriceShare = true}
 
 function AK.writeSettings(filename, s)
     local xml = createXMLFile("AKSettings", filename, "auftragsketten")

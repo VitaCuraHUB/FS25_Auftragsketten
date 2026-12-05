@@ -32,6 +32,13 @@ is done.
   (sums 8,000–19,000 / 19,000–35,000 / 50,000–67,000 without bonus; bonus 25/35/50 %, max 40,000).
   At most 1 large offer at a time and a 24 in-game hour pause after one was accepted. A large
   chain may run on **2 neighbouring fields in a row** (accept one field, both start).
+- **Vehicle as reward (0.3):** after the euro value is set, a roll decides money (80 %) or a
+  vehicle (20 %, from 10,000 on, at most 2 such offers at a time). The vehicle comes from the
+  server's shop (= the active mod package), fits the kind of work (mowing → mowers/tractors, …)
+  and costs 60–100 % of the value. Single contracts: vehicle instead of the reward. Chains: vehicle
+  instead of the chain bonus. Tagged `[Vehicle]`, details show the vehicle and its value. It is
+  spawned at the shop when the reward is collected; if the spawn place stays blocked for
+  24 in-game hours, the money is paid instead.
 - **Balanced offers:** the normal offers are kept at a size mix (default 37.5 % small, 37.5 %
   medium, 25 % large); chains come on top (default 2 big contracts + 1 of each chain kind).
 - **Leasing vehicles:** before accepting with leased vehicles you get a question
@@ -70,6 +77,8 @@ profile folder. Values are read at server start.
 | `randomReward` | true | random reward factor on field contracts |
 | `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | tier draw for new chain offers |
 | `largeMaxOffers`, `largeCooldownHours` | 1, 24 | large offers at the same time; pause after accepting one |
+| `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 10000 | vehicle reward on/off, share, minimum value |
+| `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price share of the value, offers at the same time, hours until money instead |
 | `debug` | false | more log lines |
 
 Console (server): `akStatus` lists all chains, `akOffer multi|prep|season|bale` creates an offer.
