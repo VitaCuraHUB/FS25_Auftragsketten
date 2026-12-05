@@ -75,10 +75,15 @@ function AK.onMissionLoaded()
         pcall(AK.logDiagnosis)
         addConsoleCommand("akStatus", "Auftragsketten: alle Ketten anzeigen", "consoleStatus", AK)
         addConsoleCommand("akOffer", "Auftragsketten: neues Angebot erzeugen (multi|prep|season|bale)", "consoleOffer", AK)
+        addConsoleCommand("akVehicles", "Auftragsketten: Fahrzeug-Zaehler je Auftragsart", "consoleVehicles", AK)
     else
         AK.settings = nil
         AK.client.joinTime = g_time or 0
     end
+end
+
+function AK:consoleVehicles()
+    return "Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): " .. AK.getVehicleCounter()
 end
 
 function AK:consoleStatus()

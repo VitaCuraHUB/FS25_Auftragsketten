@@ -75,6 +75,7 @@ AK.DEFAULTS = {
     vehicleMinPriceShare = 0.60,    -- vehicle costs 60-100 % of the value
     vehicleMaxOffers = 2,           -- vehicle offers at the same time
     vehicleFallbackHours = 24,      -- spawn place full this long: money instead
+    vehicleEven = true,             -- spread vehicles evenly over the kinds of work (each contract still drawn on its own)
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
@@ -210,7 +211,7 @@ local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
-local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "debug"}
+local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
 local STRING_KEYS = {"multiTypes"}
 
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true,

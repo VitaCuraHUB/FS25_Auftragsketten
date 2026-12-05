@@ -119,14 +119,67 @@ function AK.countVehicleOffers()
     return n
 end
 
-function AK.rollVehicle(value)
+-- counter per kind of work: contracts that could pay a vehicle / vehicle offers / vehicles delivered
+AK.vehicleStats = {}
+
+function AK.getVehicleStat(kind)
+    local s = AK.vehicleStats[kind]
+    if s == nil then
+        s = {offers = 0, vehicles = 0, given = 0}
+        AK.vehicleStats[kind] = s
+    end
+    return s
+end
+
+---chance for one contract: every contract is drawn on its own (no forced change), but kinds the
+---game offers often get a smaller chance and rare kinds a bigger one, so that on average the
+---vehicles spread evenly over all kinds of work; the total stays at vehicleShare
+function AK.getVehicleChance(kind)
+    local share = AK.cfg("vehicleShare")
+    if kind == nil or kind == "chain" or AK.cfg("vehicleEven") == false then
+        return share
+    end
+    local total, kinds = 0, 0
+    for k, s in pairs(AK.vehicleStats) do
+        if k ~= "chain" and s.offers > 0 then
+            total = total + s.offers
+            kinds = kinds + 1
+        end
+    end
+    local own = AK.getVehicleStat(kind).offers
+    if kinds == 0 or own == 0 then
+        return share
+    end
+    return math.min(1, share * (total / kinds) / own)
+end
+
+function AK.rollVehicle(value, kind)
     if not AK.cfg("vehicleReward") or value < AK.cfg("vehicleMinValue") then
         return false
+    end
+    if kind ~= nil then
+        AK.getVehicleStat(kind).offers = AK.getVehicleStat(kind).offers + 1
     end
     if AK.countVehicleOffers() >= AK.cfg("vehicleMaxOffers") then
         return false
     end
-    return math.random() < AK.cfg("vehicleShare")
+    return math.random() < AK.getVehicleChance(kind)
+end
+
+---"Maehen 2/14 (1), ..." : vehicle offers / contracts that could pay one (delivered)
+function AK.getVehicleCounter()
+    local kinds = {}
+    for k, _ in pairs(AK.vehicleStats) do
+        table.insert(kinds, k)
+    end
+    table.sort(kinds)
+    local parts = {}
+    for _, k in ipairs(kinds) do
+        local s = AK.vehicleStats[k]
+        local name = (k == "chain") and "Kette" or AK.getStepTypeTitle(k)
+        table.insert(parts, string.format("%s %d/%d (%d)", name, s.vehicles, s.offers, s.given))
+    end
+    return table.concat(parts, ", ")
 end
 
 ---server: new single field contract (not a chain step)
@@ -138,13 +191,16 @@ function AK.assignVehicle(mission)
     end
     AK.vehicleRewards[key] = nil
     local value = AK.getMissionReward(mission)
-    if not AK.rollVehicle(value) then
+    if not AK.rollVehicle(value, t) then
         return
     end
     local v = AK.pickVehicle({t}, value)
     if v ~= nil then
+        v.kind = t
         AK.vehicleRewards[key] = v
+        AK.getVehicleStat(t).vehicles = AK.getVehicleStat(t).vehicles + 1
         AK.log("Fahrzeug-Belohnung: %s statt %d EUR (%s, Wert %d EUR)", key, math.floor(value), v.name, v.price)
+        AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     end
 end
 
@@ -157,7 +213,7 @@ function AK.assignChainVehicle(chain)
     end
     local sum = chain.estSum or AK.estimateChainSum(chain)
     local value = AK.calcBonus(chain, sum)
-    if not AK.rollVehicle(value) then
+    if not AK.rollVehicle(value, "chain") then
         return
     end
     local types, seen = {}, {}
@@ -171,8 +227,11 @@ function AK.assignChainVehicle(chain)
     end
     local v = AK.pickVehicle(types, value)
     if v ~= nil then
+        v.kind = "chain"
         chain.vehicle = v
+        AK.getVehicleStat("chain").vehicles = AK.getVehicleStat("chain").vehicles + 1
         AK.log("Fahrzeug-Belohnung: Kette %d bekommt %s statt Bonus ca. %d EUR (Wert %d EUR)", chain.id, v.name, value, v.price)
+        AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     end
 end
 
@@ -209,7 +268,7 @@ function AK.giveVehicle(farmId, v, money)
     if farmId == nil or farmId <= 0 then
         return
     end
-    table.insert(AK.pendingVehicles, {farmId = farmId, xml = v.xml, name = v.name, price = v.price,
+    table.insert(AK.pendingVehicles, {farmId = farmId, xml = v.xml, name = v.name, price = v.price, kind = v.kind,
         money = math.floor(money or 0), since = AK.getGameHours(), noteAt = 0})
     AK.log("Fahrzeug-Belohnung faellig: %s fuer Hof %d (Ersatz %d EUR)", v.name, farmId, math.floor(money or 0))
     AK.processVehicles()
@@ -229,7 +288,11 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
     table.removeElement(AK.pendingVehicles, p)
     if state == VehicleLoadingState.OK then
         AK.notify(p.farmId, "ak_notify_vehicleReady", p.name)
+        if p.kind ~= nil and p.kind ~= "" then
+            AK.getVehicleStat(p.kind).given = AK.getVehicleStat(p.kind).given + 1
+        end
         AK.log("Fahrzeug-Belohnung geliefert: %s an Hof %d", p.name, p.farmId)
+        AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     else
         for _, v in ipairs(vehicles or {}) do
             pcall(v.delete, v)
@@ -284,6 +347,7 @@ local function saveV(xml, k, v)
     setXMLString(xml, k .. "#xml", v.xml or "")
     setXMLString(xml, k .. "#name", v.name or "")
     setXMLInt(xml, k .. "#price", v.price or 0)
+    setXMLString(xml, k .. "#kind", v.kind or "")
 end
 
 local function loadV(xml, k)
@@ -291,7 +355,11 @@ local function loadV(xml, k)
     if file == nil or file == "" then
         return nil
     end
-    return {xml = file, name = getXMLString(xml, k .. "#name") or "?", price = getXMLInt(xml, k .. "#price") or 0}
+    local kind = getXMLString(xml, k .. "#kind")
+    if kind == "" then
+        kind = nil
+    end
+    return {xml = file, name = getXMLString(xml, k .. "#name") or "?", price = getXMLInt(xml, k .. "#price") or 0, kind = kind}
 end
 
 AK.saveVehicleData = saveV
@@ -305,6 +373,15 @@ function AK.saveVehicles(xml)
         saveV(xml, k, v)
         i = i + 1
     end
+    local si = 0
+    for kind, s in pairs(AK.vehicleStats) do
+        local k = string.format("auftragsketten.vehicleStat(%d)", si)
+        setXMLString(xml, k .. "#kind", kind)
+        setXMLInt(xml, k .. "#offers", s.offers)
+        setXMLInt(xml, k .. "#vehicles", s.vehicles)
+        setXMLInt(xml, k .. "#given", s.given)
+        si = si + 1
+    end
     for j, p in ipairs(AK.pendingVehicles) do
         local k = string.format("auftragsketten.pendingVehicle(%d)", j - 1)
         saveV(xml, k, p)
@@ -317,7 +394,21 @@ end
 function AK.loadVehicles(xml)
     AK.vehicleRewards = {}
     AK.pendingVehicles = {}
+    AK.vehicleStats = {}
     local i = 0
+    while true do
+        local k = string.format("auftragsketten.vehicleStat(%d)", i)
+        if not hasXMLProperty(xml, k) then
+            break
+        end
+        local kind = getXMLString(xml, k .. "#kind")
+        if kind ~= nil and kind ~= "" then
+            AK.vehicleStats[kind] = {offers = getXMLInt(xml, k .. "#offers") or 0,
+                vehicles = getXMLInt(xml, k .. "#vehicles") or 0, given = getXMLInt(xml, k .. "#given") or 0}
+        end
+        i = i + 1
+    end
+    i = 0
     while true do
         local k = string.format("auftragsketten.vehicleReward(%d)", i)
         if not hasXMLProperty(xml, k) then

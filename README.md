@@ -39,6 +39,9 @@ is done.
   instead of the chain bonus. Tagged `[Vehicle]`, details show the vehicle and its value. It is
   spawned at the shop when the reward is collected; if the spawn place stays blocked for
   24 in-game hours, the money is paid instead.
+  Every contract is drawn on its own (the same kind may come several times in a row), but kinds
+  the game offers often get a smaller chance and rare kinds a bigger one, so the vehicles spread
+  evenly over all kinds of work. A counter per kind goes to the log (`akVehicles` on the console).
 - **Balanced offers:** the normal offers are kept at a size mix (default 37.5 % small, 37.5 %
   medium, 25 % large); chains come on top (default 2 big contracts + 1 of each chain kind).
 - **Leasing vehicles:** before accepting with leased vehicles you get a question
@@ -78,6 +81,7 @@ profile folder. Values are read at server start.
 | `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | tier draw for new chain offers |
 | `largeMaxOffers`, `largeCooldownHours` | 1, 24 | large offers at the same time; pause after accepting one |
 | `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 10000 | vehicle reward on/off, share, minimum value |
+| `vehicleEven` | true | spread vehicles evenly over the kinds of work |
 | `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price share of the value, offers at the same time, hours until money instead |
 | `debug` | false | more log lines |
 

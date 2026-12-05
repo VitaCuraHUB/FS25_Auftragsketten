@@ -512,6 +512,35 @@ check(math.abs(hits / 20000 - 0.20) < 0.015, string.format("Wurf Geld/Fahrzeug 8
 local low = 0
 for _ = 1, 2000 do if AK.rollVehicle(9000) then low = low + 1 end end
 check(low == 0, "unter 10.000 nie ein Fahrzeug")
+-- even spread: kinds offered often get a smaller chance, every contract is still drawn on its own
+AK.vehicleStats = {}
+local savedMax = AK.settings.vehicleMaxOffers
+AK.settings.vehicleMaxOffers = 1000
+local feed = {mowMission = 70, harvestMission = 20, plowMission = 10}
+local got = {mowMission = 0, harvestMission = 0, plowMission = 0}
+local seq, maxRun, run1, last = {}, 0, 0, nil
+for round = 1, 300 do
+    for kind, n in pairs(feed) do
+        for _ = 1, n do
+            if AK.rollVehicle(20000, kind) then
+                got[kind] = got[kind] + 1
+                AK.getVehicleStat(kind).vehicles = AK.getVehicleStat(kind).vehicles + 1
+                if kind == last then run1 = run1 + 1 else run1 = 1; last = kind end
+                maxRun = math.max(maxRun, run1)
+            end
+        end
+    end
+end
+local totalGot = got.mowMission + got.harvestMission + got.plowMission
+realPrintFn(string.format("  Fahrzeuge je Art bei 70/20/10 %% Auftraegen: Maehen %d, Ernten %d, Pfluegen %d (gesamt %.1f %%)",
+    got.mowMission, got.harvestMission, got.plowMission, totalGot / 300))
+check(math.abs(got.mowMission / totalGot - 1 / 3) < 0.05 and math.abs(got.plowMission / totalGot - 1 / 3) < 0.05, "Fahrzeuge gleichmaessig ueber die Auftragsarten")
+check(math.abs(totalGot / 30000 - 0.20) < 0.02, "insgesamt weiter ca. 20 %")
+check(maxRun >= 3, "gleiche Art mehrmals hintereinander bleibt moeglich (laengste Folge " .. maxRun .. ")")
+local counter = AK.getVehicleCounter()
+check(string.find(counter, "Mähen " .. got.mowMission .. "/21000", 1, true) ~= nil, "Zaehler: " .. counter)
+AK.settings.vehicleMaxOffers = savedMax
+AK.vehicleStats = {}
 -- new contracts get a vehicle (share 100 % for the test), at most 2 offers
 AK.settings.vehicleShare = 1
 for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
@@ -602,7 +631,15 @@ local nBefore = 0 for _ in pairs(AK.vehicleRewards) do nBefore = nBefore + 1 end
 AK.vehicleRewards = {}; AK.chains = {}; AK.chainOrder = {}; AK.rebuildIndex()
 AK.load()
 local nAfter = 0 for _ in pairs(AK.vehicleRewards) do nAfter = nAfter + 1 end
-check(nAfter == nBefore and AK.chains[chainV.id] ~= nil and AK.chains[chainV.id].vehicle ~= nil and AK.chains[chainV.id].vehicle.xml == chainV.vehicle.xml, "Fahrzeug-Belohnungen gespeichert")
+local statsOk = AK.vehicleStats.mowMission == nil or AK.vehicleStats.mowMission.offers > 0
+check(statsOk and nAfter == nBefore and AK.chains[chainV.id] ~= nil and AK.chains[chainV.id].vehicle ~= nil and AK.chains[chainV.id].vehicle.xml == chainV.vehicle.xml, "Fahrzeug-Belohnungen gespeichert")
+AK.vehicleStats = {mowMission = {offers = 14, vehicles = 3, given = 2}, chain = {offers = 5, vehicles = 1, given = 0}}
+FSCareerMissionInfo.saveToXMLFile()
+AK.vehicleStats = {}
+AK.load()
+check(AK.vehicleStats.mowMission ~= nil and AK.vehicleStats.mowMission.offers == 14 and AK.vehicleStats.mowMission.given == 2 and AK.vehicleStats.chain.vehicles == 1, "Fahrzeug-Zaehler gespeichert")
+check(AK:consoleVehicles() == "Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): Kette 1/5 (0), Mähen 3/14 (2)", "Konsole akVehicles: " .. AK:consoleVehicles())
+
 local errors = 0
 for _, l in ipairs(T.log) do if string.find(l, "Fehler") or string.find(l, "FEHLER") then errors = errors + 1; realPrintFn("  LOG: " .. l) end end
 check(errors == 0, "keine Fehler im Log")

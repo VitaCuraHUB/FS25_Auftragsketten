@@ -1216,6 +1216,9 @@ function AK.save()
     if AK.consoleStatus ~= nil then
         AK.log("Status beim Speichern: %s", AK:consoleStatus())
     end
+    if AK.getVehicleCounter ~= nil and next(AK.vehicleStats) ~= nil then
+        AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
+    end
 end
 
 function AK.load()
