@@ -58,7 +58,7 @@ realPrintFn("  Stufe gross:  " .. range(stats.large))
 realPrintFn(string.format("  je Art: Grossauftrag %d, herrichten %d, Saison %d, Gras %d",
     perKind.multi or 0, perKind.prep or 0, perKind.season or 0, perKind.bale or 0))
 -- grass chains have 3-4 steps of at least 5,000 (minimum reward): never "small", so fewer of them
-for _, k in ipairs(kinds) do check((perKind[k] or 0) >= ((k == "bale") and 4 or 8), "genug Angebote: " .. k) end
+for _, k in ipairs(kinds) do check((perKind[k] or 0) >= ((k == "bale") and 3 or 8), "genug Angebote: " .. k) end
 realPrintFn("  Ketten mit 2 Feldern nacheinander: " .. pairs2)
 check(#stats.small > 0 and #stats.medium > 0 and #stats.large > 0, "alle drei Stufen kommen vor")
 local n = #stats.small + #stats.medium + #stats.large

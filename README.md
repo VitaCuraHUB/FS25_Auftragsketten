@@ -39,8 +39,9 @@ is done.
 - **Vehicle as reward (0.3):** after the euro value is set, a roll decides money (80 %) or a
   vehicle (20 %, from 10,000 on, at most 2 such offers at a time). The vehicle comes from the
   server's shop (= the active mod package), fits the kind of work (mowing → mowers/tractors, …)
-  and costs 60–100 % of the value. Single contracts: vehicle instead of the reward. Chains: vehicle
-  instead of the chain bonus. Tagged `[Vehicle]`, details show the vehicle and its value. It is
+  and costs 60–100 % of the value. Money or vehicle: single contracts: vehicle instead of the reward.
+  Chains and big contracts (0.3.3): vehicle instead of the whole pay (all steps plus bonus); the step
+  money is held back and paid only if the chain stops early. Tagged `[Vehicle]`, details show the vehicle and its value. It is
   spawned at the shop when the reward is collected; if the spawn place stays blocked for
   24 in-game hours, the money is paid instead.
   Every contract is drawn on its own (the same kind may come several times in a row), but kinds

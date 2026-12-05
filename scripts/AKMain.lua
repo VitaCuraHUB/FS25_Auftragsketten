@@ -339,7 +339,7 @@ end, "AbstractMission.finish")
 -- server: a single contract with a vehicle reward pays the vehicle instead of the reward
 -- (lease costs and other deductions stay as in the game)
 hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
-    if AK.vehiclePaying ~= nil and AK.vehiclePaying == self then
+    if (AK.vehiclePaying ~= nil and AK.vehiclePaying == self) or self.akNoReward then
         return 0
     end
     return superFunc(self, ...)
@@ -348,9 +348,26 @@ end, "AbstractMission.getActualReward")
 hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
     local v, key = nil, nil
     if g_server ~= nil and AK.isInitialized and self.status ~= MissionStatus.DISMISSED
-        and self.finishState == MissionFinishState.SUCCESS and AK.getEntry(self) == nil then
-        key = AK.getMissionKey(self)
-        v = key ~= nil and AK.vehicleRewards[key] or nil
+        and self.finishState == MissionFinishState.SUCCESS then
+        local chain = AK.getEntry(self)
+        if chain ~= nil then
+            -- chain with a vehicle: the step money is held back; vehicle at the end, or the money if the chain stops
+            if chain.vehicle ~= nil and chain.vehicle.xml ~= nil and chain.status == "active" then
+                local money = AK.getMissionReward(self)
+                AK.vehiclePaying = self
+                local ok, err = pcall(superFunc, self, ...)
+                AK.vehiclePaying = nil
+                chain.heldMoney = (chain.heldMoney or 0) + money
+                AK.markDirty()
+                if not ok then
+                    error(err)
+                end
+                return
+            end
+        else
+            key = AK.getMissionKey(self)
+            v = key ~= nil and AK.vehicleRewards[key] or nil
+        end
     end
     if v == nil or v.xml == nil then
         return superFunc(self, ...)

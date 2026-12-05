@@ -675,19 +675,71 @@ g_currentMission.environment.currentDay = 12
 AK.processVehicles()
 check(#AK.pendingVehicles == 0 and moneySum(8) - m8 == 31000 and #T.spawned == 0, "nach 24 h Geld statt Fahrzeug")
 T.spawnBlocked = false
--- chain: vehicle replaces the bonus
+-- chain: the vehicle replaces the whole pay (steps + bonus)
 local fc = {id = 777, kind = "prep", farmId = 9, tier = "large", bonusPercent = 50, status = "done", steps = {{state = "done", reward = 40000}},
-    vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}}
+    vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}, heldMoney = 40000}
 local m9 = moneySum(9)
 AK.payBonus(fc, true)
-check(moneySum(9) == m9 and #T.spawned == 1 and T.spawned[1].xml == "plow.xml", "Kette: Fahrzeug statt Bonus")
+check(moneySum(9) == m9 and #T.spawned == 1 and T.spawned[1].xml == "plow.xml", "Kette: Fahrzeug statt Lohn und Bonus")
+fc.heldMoney = 40000
 AK.payBonus(fc, false)
-check(moneySum(9) - m9 == 20000, "Kette vorzeitig beendet: Geld-Bonus")
+check(moneySum(9) - m9 == 60000, "Kette vorzeitig beendet: zurueckgehaltener Lohn + Bonus")
+-- whole flow: a big contract with a vehicle pays no step money, the vehicle comes at the end
+local function vehicleMulti(farmId)
+    -- small test map: free the fields and accept any size here
+    for _, m in ipairs({unpack(g_missionManager.missions)}) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
+    local origTA = AK.isTierAccepted
+    AK.isTierAccepted = function() return true end
+    local c = nil
+    for _ = 1, 10 do if c == nil then c = AK.generateMulti("large") end end
+    AK.isTierAccepted = origTA
+    if c ~= nil then
+        c.vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}
+        g_missionManager:startMission(missionOf(c.steps[1]), farmId, false)
+        run(5000)
+    end
+    return c
+end
+T.spawned = {}
+local vc = vehicleMulti(11)
+check(vc ~= nil, "Grossauftrag fuer den Fahrzeug-Ablauf")
+if vc ~= nil then
+    local b11 = moneySum(11)
+    for _, st in ipairs(vc.steps) do finishAndDismiss(missionOf(st)) end
+    run(3000)
+    check(moneySum(11) == b11 and #T.spawned == 1, string.format("Grossauftrag: nur Fahrzeug, kein Geld (%d)", moneySum(11) - b11))
+end
+-- the last field finished but not yet collected when the chain is done: still no money
+local vc3 = vehicleMulti(13)
+check(vc3 ~= nil, "Grossauftrag 2 fuer den Fahrzeug-Ablauf")
+if vc3 ~= nil then
+    local b13 = moneySum(13)
+    local ms = {}
+    for _, st in ipairs(vc3.steps) do table.insert(ms, missionOf(st)) end
+    for _, m in ipairs(ms) do m:finish(MissionFinishState.SUCCESS) end
+    for _, m in ipairs(ms) do m:dismiss(); m:delete() end
+    run(3000)
+    check(moneySum(13) == b13, "fertig, dann abgerechnet: kein Geld neben dem Fahrzeug")
+end
+-- a field fails: the held step money is paid, no vehicle
+T.spawned = {}
+local vc2 = vehicleMulti(12)
+check(vc2 ~= nil, "Grossauftrag 3 fuer den Fahrzeug-Ablauf")
+if vc2 ~= nil then
+    local b12 = moneySum(12)
+    local m1 = missionOf(vc2.steps[1])
+    local r1 = m1:getReward()
+    finishAndDismiss(m1)
+    check(moneySum(12) == b12, "erstes Feld: Lohn zurueckgehalten")
+    finishAndDismiss(missionOf(vc2.steps[2]), MissionFinishState.FAILED)
+    run(3000)
+    check(math.abs(moneySum(12) - b12 - r1) < 1 and #T.spawned == 0, string.format("Feld gescheitert: zurueckgehaltener Lohn gezahlt (%d von %d)", moneySum(12) - b12, r1))
+end
 local cc = nil
 for _, kind in ipairs({"prep", "bale", "season"}) do if cc == nil then cc = AK.generateSequential(kind, "medium", 1) end end
 if cc ~= nil then
-    local bonusEst = AK.calcBonus(cc, cc.estSum)
-    check(cc.vehicle == nil or (cc.vehicle.price <= bonusEst and cc.vehicle.price >= 0.6 * bonusEst), "Ketten-Fahrzeug hoechstens so viel wie der Bonus")
+    local payEst = cc.estSum + AK.calcBonus(cc, cc.estSum)
+    check(cc.vehicle == nil or (cc.vehicle.price <= payEst and cc.vehicle.price >= 0.6 * payEst), "Ketten-Fahrzeug hoechstens so viel wie Lohn + Bonus")
 end
 AK.settings.vehicleShare = probSave and 0.20 or 0.20
 -- network and save keep the vehicle rewards

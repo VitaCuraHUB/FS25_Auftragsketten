@@ -212,7 +212,8 @@ function AK.assignChainVehicle(chain)
         end
     end
     local sum = chain.estSum or AK.estimateChainSum(chain)
-    local value = AK.calcBonus(chain, sum)
+    -- the vehicle replaces the whole pay of the chain: all steps plus the bonus
+    local value = sum + AK.calcBonus(chain, sum)
     if not AK.rollVehicle(value, "chain") then
         return
     end

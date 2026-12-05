@@ -686,12 +686,23 @@ function AK.payBonus(chain, complete)
     end
     local bonus = AK.calcBonus(chain, sum)
     chain.bonus = bonus
-    if bonus > 0 and chain.farmId ~= nil and chain.farmId > 0 then
+    local held = chain.heldMoney or 0
+    chain.heldMoney = 0
+    if chain.farmId ~= nil and chain.farmId > 0 then
         if complete and chain.vehicle ~= nil and chain.vehicle.xml ~= nil then
-            -- the vehicle replaces the bonus (the bonus is the fallback)
-            AK.giveVehicle(chain.farmId, chain.vehicle, bonus)
-        else
-            g_currentMission:addMoney(bonus, chain.farmId, MoneyType.MISSIONS, true, true)
+            -- money or vehicle: the vehicle replaces the whole pay (all steps plus bonus, that is the fallback)
+            for _, st in ipairs(chain.steps) do
+                if st.state == "done" then
+                    local m = AK.findMission(st.type, st.fieldId)
+                    if m ~= nil then
+                        m.akNoReward = true
+                    end
+                end
+            end
+            AK.giveVehicle(chain.farmId, chain.vehicle, sum + bonus)
+        elseif bonus + held > 0 then
+            -- chain stopped early: the held step money and the bonus for the finished steps
+            g_currentMission:addMoney(bonus + held, chain.farmId, MoneyType.MISSIONS, true, true)
         end
     end
     AK.log("Kette %d fertig: %d Schritte, Lohn %d, Bonus %d an Hof %d", chain.id, done, math.floor(sum), bonus, chain.farmId or 0)
@@ -714,7 +725,7 @@ function AK.finishChain(chain, status)
     chain.status = status
     if status == "done" or status == "ended" then
         local bonus = AK.payBonus(chain, status == "done")
-        if status == "done" and chain.vehicle ~= nil and bonus > 0 then
+        if status == "done" and chain.vehicle ~= nil and chain.vehicle.xml ~= nil then
             AK.notify(chain.farmId, "ak_notify_doneVehicle", AK.getChainName(chain), chain.vehicle.name)
         elseif status == "done" then
             AK.notify(chain.farmId, "ak_notify_done", AK.getChainName(chain), tostring(bonus))
@@ -722,6 +733,11 @@ function AK.finishChain(chain, status)
             AK.notify(chain.farmId, "ak_notify_ended", AK.getChainName(chain), tostring(bonus))
         end
     else
+        -- failed: no bonus, but the step money held back for a vehicle is paid
+        if (chain.heldMoney or 0) > 0 and chain.farmId ~= nil and chain.farmId > 0 then
+            g_currentMission:addMoney(chain.heldMoney, chain.farmId, MoneyType.MISSIONS, true, true)
+        end
+        chain.heldMoney = 0
         AK.releaseOpenParts(chain)
         AK.notify(chain.farmId, "ak_notify_failed", AK.getChainName(chain))
         AK.log("Kette %d gescheitert (Hof %d)", chain.id, chain.farmId or 0)
@@ -1269,6 +1285,7 @@ function AK.save()
             setXMLInt(xml, k .. "#current", c.current or 1)
             setXMLInt(xml, k .. "#waitHours", c.waitHours or 0)
             setXMLInt(xml, k .. "#bonus", c.bonus or 0)
+        setXMLInt(xml, k .. "#heldMoney", math.floor(c.heldMoney or 0))
             if c.vehicle ~= nil and c.vehicle.xml ~= nil then
                 AK.saveVehicleData(xml, k .. ".vehicle", c.vehicle)
             end
@@ -1324,6 +1341,7 @@ function AK.load()
             current = getXMLInt(xml, k .. "#current") or 1,
             waitHours = getXMLInt(xml, k .. "#waitHours") or 0,
             bonus = getXMLInt(xml, k .. "#bonus") or 0,
+            heldMoney = getXMLInt(xml, k .. "#heldMoney") or 0,
             steps = {}
         }
         if c.fieldId == 0 then
