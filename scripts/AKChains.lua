@@ -823,6 +823,7 @@ function AK.onMissionFinished(mission, finishState)
 
     if chain.kind == AK.KIND_MULTI then
         local open = 0
+        local nextField = nil
         for _, s in ipairs(chain.steps) do
             if s.state == "failed" then
                 AK.finishChain(chain, "failed")
@@ -830,12 +831,14 @@ function AK.onMissionFinished(mission, finishState)
             end
             if s.state == "offered" or s.state == "active" then
                 open = open + 1
+                nextField = nextField or s.fieldId
             end
         end
         if open == 0 then
             AK.finishChain(chain, "done")
         else
-            AK.notify(chain.farmId, "ak_notify_partDone", AK.getChainName(chain), tostring(open))
+            -- "Field 12 done - go on to field 13 (2 left)"
+            AK.notify(chain.farmId, "ak_notify_fieldNext", AK.getChainName(chain), tostring(st.fieldId), tostring(nextField), tostring(open))
         end
         return
     end

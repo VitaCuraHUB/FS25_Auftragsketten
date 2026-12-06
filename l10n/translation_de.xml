@@ -74,6 +74,7 @@
 
         <text name="ak_notify_accepted" text="Auftragskette angenommen: %s (%s Schritte)"/>
         <text name="ak_notify_partDone" text="%s: Feld fertig, noch %s offen"/>
+        <text name="ak_notify_fieldNext" text="%s: Feld %s fertig - bitte weiter zu Feld %s (noch %s offen)"/>
         <text name="ak_notify_stepDone" text="%s: Schritt geschafft! Bitte im Auftragsmenü abrechnen - danach kommt der nächste Schritt, sobald das Feld so weit ist"/>
         <text name="ak_notify_nextReady" text="%s: Schritt %s von %s bereit (Feld %s) - im Auftragsmenü annehmen"/>
         <text name="ak_notify_done" text="%s geschafft! Kettenbonus: %s"/>

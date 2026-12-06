@@ -74,6 +74,7 @@
 
         <text name="ak_notify_accepted" text="Contract chain accepted: %s (%s steps)"/>
         <text name="ak_notify_partDone" text="%s: field done, %s left"/>
+        <text name="ak_notify_fieldNext" text="%s: field %s done - please go on to field %s (%s left)"/>
         <text name="ak_notify_stepDone" text="%s: step done! Please collect it in the contracts menu - the next step follows when the field is ready"/>
         <text name="ak_notify_nextReady" text="%s: step %s of %s ready (field %s) - accept it in the contracts menu"/>
         <text name="ak_notify_done" text="%s done! Chain bonus: %s"/>

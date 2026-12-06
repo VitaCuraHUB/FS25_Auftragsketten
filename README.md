@@ -32,6 +32,7 @@ is done.
   fields are left out of the list on each PC, nothing changes on the server or in the network). The
   details show the progress of every field. Collecting the entry collects every finished field at once
   (server). If a field fails, all fields show up again as single entries.
+  When a field is done, a message says "Field 12 done - please go on to field 13 (2 left)" (0.3.6).
 - **Random reward (0.2):** every field contract (chain steps and normal contracts) gets a random
   factor: 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`). The details show
   "Reward: Top (+48 %)".

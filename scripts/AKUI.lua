@@ -68,7 +68,7 @@ function AK.showNotification(farmId, key, args)
     local kind = FSBaseMission.INGAME_NOTIFICATION_OK
     if key == "ak_notify_failed" or key == "ak_notify_spaceBlocked" or key == "ak_notify_limit" or key == "ak_notify_vehicleBlocked" then
         kind = FSBaseMission.INGAME_NOTIFICATION_CRITICAL
-    elseif key == "ak_notify_nextReady" or key == "ak_notify_accepted" or key == "ak_notify_partDone" or key == "ak_notify_stepDone" then
+    elseif key == "ak_notify_nextReady" or key == "ak_notify_accepted" or key == "ak_notify_partDone" or key == "ak_notify_fieldNext" or key == "ak_notify_stepDone" then
         kind = FSBaseMission.INGAME_NOTIFICATION_INFO or FSBaseMission.INGAME_NOTIFICATION_OK
     end
     g_currentMission:addIngameNotification(kind, text)

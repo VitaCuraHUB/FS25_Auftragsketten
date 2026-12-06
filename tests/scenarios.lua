@@ -741,7 +741,12 @@ do
         check(menuCount(14, gc) == 1, "laufender Grossauftrag: ein Eintrag")
         local ms, sum = {}, 0
         for _, st in ipairs(gc.steps) do local m = missionOf(st); table.insert(ms, m); sum = sum + m:getReward() end
+        T.broadcasts = {}
         ms[1]:finish(MissionFinishState.SUCCESS)
+        local note = nil
+        for _, ev in ipairs(T.broadcasts) do if ev.key == "ak_notify_fieldNext" then note = ev end end
+        check(note ~= nil and note.farmId == 14 and note.args[2] == tostring(gc.steps[1].fieldId) and note.args[3] == tostring(gc.steps[2].fieldId),
+            "Meldung: Feld fertig - weiter zu Feld " .. (note ~= nil and AK.text("ak_notify_fieldNext", note.args[1], note.args[2], note.args[3], note.args[4]) or "fehlt"))
         local prog = {}
         for _, d in ipairs(ms[1]:getDetails()) do if string.find(d.title, "^Feld %d") then table.insert(prog, d.value) end end
         check(#prog == #gc.steps and prog[1] == "fertig", "Details: Fortschritt je Feld (" .. table.concat(prog, ", ") .. ")")
