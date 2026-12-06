@@ -23,18 +23,30 @@
         }
         if (-not (Test-Path $modDir)) { New-Item -ItemType Directory -Path $modDir -Force | Out-Null }
 
-        $rel = @(Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $repo + '/releases') -UseBasicParsing)[0]
+        # /releases/latest gives exactly one release (the list endpoint is not unrolled by Windows PowerShell 5.1)
+        $rel = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $repo + '/releases/latest') -UseBasicParsing
         if ($rel -eq $null) { throw 'Keine Version zum Herunterladen gefunden.' }
         $asset = $rel.assets | Where-Object { $_.name -eq $name } | Select-Object -First 1
         if ($asset -eq $null) { throw 'Die Datei fehlt in der neuesten Version.' }
-        $m = [regex]::Match([string]$rel.body, 'SHA-256:\s*([0-9A-Fa-f]{64})')
-        if (-not $m.Success) { throw 'Die Pruefsumme fehlt in der neuesten Version.' }
-        $soll = $m.Groups[1].Value.ToUpper()
+        # expected SHA-256: GitHub's own asset digest, else the release notes ("SHA-256: <hash>", "SHA-256 <file>: <hash>", ...)
+        $soll = $null
+        if ([string]$asset.digest -match '^sha256:([0-9A-Fa-f]{64})$') { $soll = $Matches[1].ToUpper() }
+        $m = [regex]::Match([string]$rel.body, 'SHA-?256[^0-9A-Fa-f]{0,80}([0-9A-Fa-f]{64})', 'IgnoreCase')
+        if ($m.Success) {
+            $notes = $m.Groups[1].Value.ToUpper()
+            if ($soll -ne $null -and $soll -ne $notes) { throw 'Die Pruefsummen der neuesten Version passen nicht zusammen. Bitte Alex Bescheid geben.' }
+            $soll = $notes
+        }
+        if ($soll -eq $null) { throw 'Die Pruefsumme fehlt in der neuesten Version. Bitte Alex Bescheid geben.' }
 
         $tmp = Join-Path $env:TEMP ('FS25_Auftragsketten-' + [guid]::NewGuid().ToString('N') + '.zip')
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing
-        $ist = (Get-FileHash $tmp -Algorithm SHA256).Hash
-        if ($ist -ne $soll) { Remove-Item $tmp -Force; throw 'Die heruntergeladene Datei ist beschaedigt (Pruefsumme stimmt nicht). Bitte noch einmal versuchen.' }
+        $ist = $null
+        foreach ($versuch in 1, 2) {
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing
+            $ist = (Get-FileHash $tmp -Algorithm SHA256).Hash
+            if ($ist -eq $soll) { break }
+        }
+        if ($ist -ne $soll) { Remove-Item $tmp -Force; throw 'Die heruntergeladene Datei ist beschaedigt (Pruefsumme stimmt nicht). Bitte spaeter noch einmal versuchen.' }
         $ziel = Join-Path $modDir $name
         Copy-Item $tmp $ziel -Force
         Remove-Item $tmp -Force
