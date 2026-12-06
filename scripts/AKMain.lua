@@ -149,6 +149,13 @@ function listener:update(dt)
             AK.savegameReady = true
             AK.log("Start der Ketten-Pruefung (%d Ketten, %d Auftraege)", #AK.chainOrder, #g_missionManager.missions)
         end
+        if AK.vehicleDue then
+            AK.vehicleDue = false
+            local okV, errV = pcall(AK.processVehicles)
+            if not okV then
+                AK.log("Fehler (Fahrzeug-Belohnung): %s", tostring(errV))
+            end
+        end
         t.maintain = t.maintain - dt
         t.autoStart = t.autoStart - dt
         t.offers = t.offers - dt

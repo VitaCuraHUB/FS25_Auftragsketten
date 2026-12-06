@@ -397,6 +397,7 @@ function VehicleLoadingData:setPropertyState(s) self.propertyState = s end
 function VehicleLoadingData:setOwnerFarmId(f) self.ownerFarmId = f end
 function VehicleLoadingData:load(cb, target, args)
     local v = {xml = self.storeItem.xmlFilename, farmId = self.ownerFarmId, state = self.propertyState, delete = function() end}
+    function v:setOwnerFarmId(f) self.ownerSetAgain = f end
     table.insert(T.spawned, v)
     cb(target, {v}, T.loadFails and VehicleLoadingState.ERROR or VehicleLoadingState.OK, args)
 end

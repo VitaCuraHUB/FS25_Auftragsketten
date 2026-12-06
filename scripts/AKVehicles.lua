@@ -272,7 +272,9 @@ function AK.giveVehicle(farmId, v, money)
     table.insert(AK.pendingVehicles, {farmId = farmId, xml = v.xml, name = v.name, price = v.price, kind = v.kind,
         money = math.floor(money or 0), since = AK.getGameHours(), noteAt = 0})
     AK.log("Fahrzeug-Belohnung faellig: %s fuer Hof %d (Ersatz %d EUR)", v.name, farmId, math.floor(money or 0))
-    AK.processVehicles()
+    -- spawn in the next update, not inside the player's collect event (inside it, other mods broke the
+    -- vehicle on the clients: no map symbol, not clickable until a restart)
+    AK.vehicleDue = true
     AK.markDirty()
 end
 
@@ -288,6 +290,12 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
     p.loading = false
     table.removeElement(AK.pendingVehicles, p)
     if state == VehicleLoadingState.OK then
+        -- owner once more after loading: sends the farm to all clients, the map symbol gets the right farm
+        for _, v in ipairs(vehicles or {}) do
+            if v.setOwnerFarmId ~= nil then
+                pcall(v.setOwnerFarmId, v, p.farmId)
+            end
+        end
         AK.notify(p.farmId, "ak_notify_vehicleReady", p.name)
         if p.kind ~= nil and p.kind ~= "" then
             AK.getVehicleStat(p.kind).given = AK.getVehicleStat(p.kind).given + 1

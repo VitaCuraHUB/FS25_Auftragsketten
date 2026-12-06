@@ -679,7 +679,10 @@ if vm ~= nil then
     local m7 = moneySum(7)
     g_missionManager:startMission(vm, 7, false)
     finishAndDismiss(vm)
+    check(#T.spawned == 0, "Fahrzeug nicht mitten im Abrechnen erzeugt")
+    T.listener:update(1)
     check(moneySum(7) == m7, "kein Geld, wenn es ein Fahrzeug gibt")
+    check(#T.spawned == 1 and T.spawned[1].ownerSetAgain == 7, "naechster Takt: Fahrzeug da, Besitzer noch einmal gesetzt")
     check(#T.spawned == 1 and T.spawned[1].xml == v.xml and T.spawned[1].farmId == 7 and T.spawned[1].state == VehiclePropertyState.OWNED, "Fahrzeug gehoert dem Hof")
     check(#AK.pendingVehicles == 0, "nichts mehr offen")
 end
@@ -705,6 +708,7 @@ local fc = {id = 777, kind = "prep", farmId = 9, tier = "large", bonusPercent = 
     vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}, heldMoney = 40000}
 local m9 = moneySum(9)
 AK.payBonus(fc, true)
+T.listener:update(1)
 check(moneySum(9) == m9 and #T.spawned == 1 and T.spawned[1].xml == "plow.xml", "Kette: Fahrzeug statt Lohn und Bonus")
 fc.heldMoney = 40000
 AK.payBonus(fc, false)
