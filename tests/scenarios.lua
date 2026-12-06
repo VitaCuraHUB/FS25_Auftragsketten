@@ -71,6 +71,18 @@ check(mm:getReward() == realR, "ausserhalb des Menues: echter Feldlohn")
 local fieldPay = nil
 for _, d in ipairs(T.detailList) do if d.title == "Lohn dieses Felds" then fieldPay = d.value end end
 check(fieldPay ~= nil and string.find(fieldPay, tostring(AK.round100(realR))) ~= nil, "Details zeigen Lohn dieses Felds: " .. tostring(fieldPay))
+-- one entry per big contract in the contracts list (display only)
+local function menuCount(farmId, chain)
+    T.menuFarm = farmId
+    setmetatable({}, {__index = InGameMenuContractsFrame}):updateList()
+    local n = 0
+    for _, m in ipairs(T.menuList) do if AK.getEntry(m) == chain then n = n + 1 end end
+    return n
+end
+check(menuCount(1, multi) == 1, "Grossauftrag: ein Eintrag in der Liste")
+local allParts = 0
+for _, m in ipairs(g_missionManager:getMissionsList(1)) do if AK.getEntry(m) == multi then allParts = allParts + 1 end end
+check(allParts == #multi.steps, "ausserhalb des Menues alle Feld-Auftraege (" .. allParts .. ")")
 local det = mm:getDetails()
 local hasBonus = false
 for _, d in ipairs(det) do if string.find(d.title, "^Bonus %d+ %%") then hasBonus = true end; check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.title .. " = " .. d.value) end
@@ -712,6 +724,44 @@ local function vehicleMulti(farmId)
         run(5000)
     end
     return c
+end
+-- collecting the one entry collects every finished field; paid once: all fields + bonus
+do
+    local gc = nil
+    for _, m in ipairs({unpack(g_missionManager.missions)}) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
+    local oTA = AK.isTierAccepted
+    AK.isTierAccepted = function() return true end
+    for _ = 1, 10 do if gc == nil then gc = AK.generateMulti("large") end end
+    AK.isTierAccepted = oTA
+    check(gc ~= nil, "Grossauftrag fuer das gemeinsame Abrechnen")
+    if gc ~= nil then
+        gc.vehicle = nil
+        g_missionManager:startMission(missionOf(gc.steps[1]), 14, false)
+        run(5000)
+        check(menuCount(14, gc) == 1, "laufender Grossauftrag: ein Eintrag")
+        local ms, sum = {}, 0
+        for _, st in ipairs(gc.steps) do local m = missionOf(st); table.insert(ms, m); sum = sum + m:getReward() end
+        ms[1]:finish(MissionFinishState.SUCCESS)
+        local prog = {}
+        for _, d in ipairs(ms[1]:getDetails()) do if string.find(d.title, "^Feld %d") then table.insert(prog, d.value) end end
+        check(#prog == #gc.steps and prog[1] == "fertig", "Details: Fortschritt je Feld (" .. table.concat(prog, ", ") .. ")")
+        T.menuFarm = 14
+        setmetatable({}, {__index = InGameMenuContractsFrame}):updateList()
+        local lead = nil
+        for _, m in ipairs(T.menuList) do if AK.getEntry(m) == gc then lead = m end end
+        check(lead ~= nil and lead.status == MissionStatus.RUNNING, "solange ein Feld laeuft, zeigt der Eintrag das laufende Feld")
+        local b14 = moneySum(14)
+        for i = 2, #ms do ms[i]:finish(MissionFinishState.SUCCESS) end
+        run(3000)
+        check(menuCount(14, gc) == 1, "alles fertig: ein Eintrag zum Abrechnen")
+        ms[1]:dismiss(); ms[1]:delete()
+        local left = 0
+        for i = 2, #ms do if ms[i].status ~= MissionStatus.DISMISSED then left = left + 1 end end
+        check(left == 0, "ein Mal abrechnen rechnet alle Felder ab")
+        run(3000)
+        local bonus = AK.calcBonus(gc, sum)
+        check(math.abs(moneySum(14) - b14 - sum - bonus) < 1, string.format("gezahlt: alle Felder + Bonus (%d von %d)", moneySum(14) - b14, sum + bonus))
+    end
 end
 T.spawned = {}
 local vc = vehicleMulti(11)

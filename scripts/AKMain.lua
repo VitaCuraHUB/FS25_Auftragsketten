@@ -345,7 +345,7 @@ hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
     return superFunc(self, ...)
 end, "AbstractMission.getActualReward")
 
-hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
+local function akDismiss(self, superFunc, ...)
     local v, key = nil, nil
     if g_server ~= nil and AK.isInitialized and self.status ~= MissionStatus.DISMISSED
         and self.finishState == MissionFinishState.SUCCESS then
@@ -385,6 +385,21 @@ hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
     if not ok then
         error(err)
     end
+end
+
+hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
+    local chain = nil
+    if g_server ~= nil and AK.isInitialized and self.status == MissionStatus.FINISHED and self.finishState == MissionFinishState.SUCCESS then
+        chain = AK.getEntry(self)
+    end
+    local res = {akDismiss(self, superFunc, ...)}
+    if chain ~= nil and chain.kind == AK.KIND_MULTI and (chain.status == "active" or chain.status == "done") then
+        local ok, err = pcall(AK.collectOtherParts, chain, self)
+        if not ok then
+            AK.log("Fehler beim gemeinsamen Abrechnen: %s", tostring(err))
+        end
+    end
+    return unpack(res)
 end, "AbstractMission.dismiss")
 
 -- server: fields of a running chain are not given to other contracts
@@ -411,6 +426,38 @@ hookOverwrite(AbstractMission, "removeAccess", function(self, superFunc, ...)
     end
     return superFunc(self, ...)
 end, "AbstractMission.removeAccess")
+
+-- contracts menu: a big contract is ONE entry; its other fields are left out of the list (display only)
+local function filterParts(list)
+    if not AK.inMenuList or type(list) ~= "table" then
+        return list
+    end
+    local out = {}
+    for _, m in ipairs(list) do
+        local ok, hidden = pcall(AK.isHiddenPart, m)
+        if not (ok and hidden) then
+            table.insert(out, m)
+        end
+    end
+    return out
+end
+for _, name in ipairs({"getMissionsList", "getMissionsByFarmId"}) do
+    if MissionManager ~= nil and MissionManager[name] ~= nil then
+        MissionManager[name] = Utils.overwrittenFunction(MissionManager[name], function(self, superFunc, ...)
+            return filterParts(superFunc(self, ...))
+        end)
+    end
+end
+hookOverwrite(InGameMenuContractsFrame, "updateList", function(self, superFunc, ...)
+    local before = AK.inMenuList
+    AK.inMenuList = true
+    local res = {pcall(superFunc, self, ...)}
+    AK.inMenuList = before
+    if not res[1] then
+        error(res[2])
+    end
+    return unpack(res, 2)
+end, "InGameMenuContractsFrame.updateList")
 
 -- contracts menu: big contracts show their whole pay (or the vehicle) in the list and the details (display only)
 hookOverwrite(InGameMenuContractsFrame, "populateCellForItemInSection", function(self, superFunc, ...)

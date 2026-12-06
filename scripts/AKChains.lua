@@ -427,6 +427,64 @@ function AK.handOverLease(m)
     return false
 end
 
+---big contract as ONE entry in the contracts list: the entry that stands for all fields
+---(a running field first, then a finished one to collect, else the offer); nil = show all
+function AK.getMultiLead(chain)
+    if chain == nil or chain.kind ~= AK.KIND_MULTI or (chain.status ~= "offer" and chain.status ~= "active" and chain.status ~= "done") then
+        return nil
+    end
+    local running, finished, created = nil, nil, nil
+    for _, st in ipairs(chain.steps) do
+        local m = AK.findMission(st.type, st.fieldId)
+        if m ~= nil then
+            if m.status == MissionStatus.RUNNING or m.status == MissionStatus.PREPARING then
+                running = running or m
+            elseif m.status == MissionStatus.FINISHED then
+                if m.finishState ~= MissionFinishState.SUCCESS then
+                    return nil
+                end
+                finished = finished or m
+            elseif m.status == MissionStatus.CREATED then
+                created = created or m
+            end
+        end
+    end
+    if running == nil and finished ~= nil and (g_missionManager == nil or g_missionManager.dismissMission == nil) then
+        -- the server cannot collect the other fields together: show every field to collect
+        return nil
+    end
+    return running or finished or created
+end
+
+---contracts menu: a field of a big contract that is hidden behind the one entry
+function AK.isHiddenPart(m)
+    local chain = AK.getEntry(m)
+    if chain == nil or chain.kind ~= AK.KIND_MULTI then
+        return false
+    end
+    local lead = AK.getMultiLead(chain)
+    return lead ~= nil and lead ~= m
+end
+
+---server: collecting one field of a big contract collects every other finished field of it, too
+function AK.collectOtherParts(chain, m)
+    if g_missionManager == nil or g_missionManager.dismissMission == nil or AK.collecting then
+        return
+    end
+    AK.collecting = true
+    for _, st in ipairs(chain.steps) do
+        local other = AK.findMission(st.type, st.fieldId)
+        if other ~= nil and other ~= m and other.farmId == m.farmId and other.status == MissionStatus.FINISHED
+            and other.finishState == MissionFinishState.SUCCESS then
+            local ok, err = pcall(g_missionManager.dismissMission, g_missionManager, other)
+            if not ok then
+                AK.log("Fehler beim gemeinsamen Abrechnen (Feld %s): %s", tostring(st.fieldId), tostring(err))
+            end
+        end
+    end
+    AK.collecting = false
+end
+
 function AK.getMissionReward(m)
     if m ~= nil and m.getReward ~= nil then
         local ok, r = pcall(m.getReward, m)

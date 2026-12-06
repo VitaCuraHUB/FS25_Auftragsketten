@@ -60,6 +60,8 @@
         <text name="ak_details_vehicleAll" text="Vehicle for all %d fields"/>
         <text name="ak_details_vehicleChain" text="Vehicle for whole chain"/>
         <text name="ak_details_fieldPay" text="Pay for this field"/>
+        <text name="ak_details_fieldN" text="Field %s"/>
+        <text name="ak_details_partDone" text="done"/>
         <text name="ak_details_vehicleValue" text="Vehicle value"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>

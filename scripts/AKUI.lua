@@ -257,6 +257,28 @@ function AK.addDetails(mission, details)
         value = AK.text("ak_size_" .. (chain.tier or "small")) .. ", " .. AK.text("ak_details_approx", AK.formatMoney(AK.round100(sum + bonus)))})
     if chain.kind == AK.KIND_MULTI then
         table.insert(details, {title = AK.text("ak_details_fields"), value = AK.formatFields(AK.getChainFields(chain))})
+        if chain.status == "active" then
+            -- progress of every field (the list shows only one entry for the whole contract)
+            for _, st in ipairs(chain.steps) do
+                local pm = AK.findMission(st.type, st.fieldId)
+                local v = nil
+                if st.state == "done" or (pm ~= nil and pm.status == MissionStatus.FINISHED) then
+                    v = AK.text("ak_details_partDone")
+                elseif pm ~= nil then
+                    local c = pm.completion
+                    if pm.getCompletion ~= nil then
+                        local okC, cc = pcall(pm.getCompletion, pm)
+                        if okC and type(cc) == "number" then
+                            c = cc
+                        end
+                    end
+                    v = string.format("%d %%", math.floor((tonumber(c) or 0) * 100 + 0.5))
+                end
+                if v ~= nil then
+                    table.insert(details, {title = AK.text("ak_details_fieldN", tostring(st.fieldId)), value = v})
+                end
+            end
+        end
         if vehicle == nil then
             -- the list shows the whole contract; the pay of this one field goes here
             table.insert(details, {title = AK.text("ak_details_fieldPay"),

@@ -268,6 +268,12 @@ function MissionManager:getMissionType(name) return self.nameToMissionType[strin
 function MissionManager:getMissionTypeDataByName(name) local mt = self:getMissionType(name) return mt and mt.data end
 function MissionManager:registerMission(mission, missionType) mission.type = missionType; mission:register(); table.addElement(self.missions, mission) end
 function MissionManager:removeMission(m) table.removeElement(self.missions, m) end
+function MissionManager:dismissMission(m) m:dismiss(); m:delete() end
+function MissionManager:getMissionsList(farmId)
+    local out = {}
+    for _, m in ipairs(self.missions) do if m.farmId == nil or m.farmId == farmId then table.insert(out, m) end end
+    return out
+end
 function MissionManager:markMissionForDeletion(m) table.addElement(self.missionsToDelete, m) end
 function MissionManager:updateMissions()
     for i = #self.missionsToDelete, 1, -1 do local m = table.remove(self.missionsToDelete, i); m:delete() end
@@ -348,6 +354,7 @@ function InGameMenuContractsFrame:startContract(wantsLease) T.startedWithLease =
 function InGameMenuContractsFrame:getSelectedContract() return {mission = T.selectedMission} end
 -- like the game: the list cell and the details show mission:getReward()
 function InGameMenuContractsFrame:populateCellForItemInSection(list, section, index, cell) T.cellReward = T.cellMission:getReward() end
+function InGameMenuContractsFrame:updateList() T.menuList = g_missionManager:getMissionsList(T.menuFarm) end
 function InGameMenuContractsFrame:updateDetailContents(section, index) T.detailReward = T.selectedMission:getReward(); T.detailList = T.selectedMission:getDetails() end
 
 -- shop and vehicle loading (vehicle reward)

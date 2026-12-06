@@ -60,6 +60,8 @@
         <text name="ak_details_vehicleAll" text="Fahrzeug für alle %d Felder"/>
         <text name="ak_details_vehicleChain" text="Fahrzeug für ganze Kette"/>
         <text name="ak_details_fieldPay" text="Lohn dieses Felds"/>
+        <text name="ak_details_fieldN" text="Feld %s"/>
+        <text name="ak_details_partDone" text="fertig"/>
         <text name="ak_details_vehicleValue" text="Fahrzeugwert"/>
 
         <text name="ak_lease_title" text="Leihgeräte mieten?"/>

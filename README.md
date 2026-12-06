@@ -13,7 +13,7 @@ is done.
 
 | Kind | Example | How it works |
 |---|---|---|
-| Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–4 neighbouring fields (from 0.5 ha) with the same work and the same crop. Accept one field, the server starts the others for your farm. Leased vehicles come once and stay until the last field is collected; the lease costs are paid once. Counts as one contract for the farm limit |
+| Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–4 neighbouring fields (from 0.5 ha) with the same work and the same crop. Shown as **one entry** in the contracts list (0.3.5); accepting it starts all fields for your farm, collecting it collects all finished fields. Leased vehicles come once and stay until the last field is collected; the lease costs are paid once. Counts as one contract for the farm limit |
 | Prepare a field | stones (if needed) → plow/cultivate → sow | the next step is offered to your farm as soon as the previous one is collected |
 | Season | sow → fertilize (if needed) → weeds (if needed) → harvest | the harvest step comes when the crop is ripe (several in-game days) |
 | Grass | mow → ted (if needed) → bale → wrap (if needed) | no storing, no loading |
@@ -28,6 +28,10 @@ is done.
 - **Amount in the list (0.3.4):** a big contract shows its whole pay (all fields plus bonus) as the
   amount of every field entry; with a vehicle reward it shows the vehicle value. The details say
   "Vehicle for all 4 fields" and the pay of the single field. Display only: what is paid does not change.
+- **One entry per big contract (0.3.5):** the list shows one entry for the whole contract (the other
+  fields are left out of the list on each PC, nothing changes on the server or in the network). The
+  details show the progress of every field. Collecting the entry collects every finished field at once
+  (server). If a field fails, all fields show up again as single entries.
 - **Random reward (0.2):** every field contract (chain steps and normal contracts) gets a random
   factor: 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`). The details show
   "Reward: Top (+48 %)".
