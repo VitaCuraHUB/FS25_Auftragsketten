@@ -850,6 +850,22 @@ AK.load()
 check(AK.vehicleStats.mowMission ~= nil and AK.vehicleStats.mowMission.offers == 14 and AK.vehicleStats.mowMission.given == 2 and AK.vehicleStats.chain.vehicles == 1, "Fahrzeug-Zaehler gespeichert")
 check(AK:consoleVehicles() == "Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): Kette 1/5 (0), Mähen 3/14 (2)", "Konsole akVehicles: " .. AK:consoleVehicles())
 
+-- contracts list is only reloaded while the contracts page is open
+do
+    local calls = 0
+    local page = {updateList = function() calls = calls + 1 end}
+    g_inGameMenu = {pageContracts = page, currentPage = {}, getIsOpen = function() return true end}
+    AK.refreshContractsMenu()
+    check(calls == 0, "andere Menue-Seite offen: Auftragsliste nicht neu geladen")
+    g_inGameMenu.currentPage = page
+    AK.refreshContractsMenu()
+    check(calls == 1, "Auftragsseite offen: Liste neu geladen")
+    g_inGameMenu.getIsOpen = function() return false end
+    AK.refreshContractsMenu()
+    check(calls == 1, "Menue zu: nicht neu geladen")
+    g_inGameMenu = nil
+end
+
 local errors = 0
 for _, l in ipairs(T.log) do if string.find(l, "Fehler") or string.find(l, "FEHLER") then errors = errors + 1; realPrintFn("  LOG: " .. l) end end
 check(errors == 0, "keine Fehler im Log")

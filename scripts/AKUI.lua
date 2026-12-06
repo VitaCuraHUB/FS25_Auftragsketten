@@ -37,8 +37,32 @@ function AK.onStateReceived(ev)
     AK.refreshContractsMenu()
 end
 
+---the contracts page is open right now (the game reloads it by itself when it is opened)
+function AK.isContractsPageOpen()
+    local menu = g_inGameMenu
+    local page = menu ~= nil and menu.pageContracts or nil
+    if page == nil then
+        return false
+    end
+    if menu.getIsOpen ~= nil then
+        local ok, isOpen = pcall(menu.getIsOpen, menu)
+        if ok and isOpen == false then
+            return false
+        end
+    end
+    if menu.currentPage ~= nil then
+        return menu.currentPage == page
+    end
+    if page.getIsVisible ~= nil then
+        local ok, vis = pcall(page.getIsVisible, page)
+        return ok and vis == true
+    end
+    return false
+end
+
+---new chain data: reload the contracts list only while the contracts page is open
 function AK.refreshContractsMenu()
-    if g_inGameMenu ~= nil and g_inGameMenu.pageContracts ~= nil and g_inGameMenu.pageContracts.updateList ~= nil then
+    if AK.isContractsPageOpen() and g_inGameMenu.pageContracts.updateList ~= nil then
         pcall(g_inGameMenu.pageContracts.updateList, g_inGameMenu.pageContracts)
     end
 end
