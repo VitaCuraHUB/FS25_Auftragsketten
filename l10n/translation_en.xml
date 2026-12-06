@@ -5,7 +5,7 @@
         <text name="ak_tag_medium" text="[Medium]"/>
         <text name="ak_tag_large" text="[Large]"/>
         <text name="ak_tag_chain" text="[Chain %d/%d]"/>
-        <text name="ak_tag_multi" text="[Big contract %d/%d]"/>
+        <text name="ak_tag_multi" text="[%d fields]"/>
         <text name="ak_tag_top" text="[Top]"/>
         <text name="ak_tag_vehicle" text="[Vehicle]"/>
         <text name="ak_rating_normal" text="Normal"/>
@@ -57,6 +57,9 @@
         <text name="ak_details_pairHintValue" text="1 field = both fields"/>
         <text name="ak_details_vehicle" text="Reward"/>
         <text name="ak_details_vehicleBonus" text="Whole pay as"/>
+        <text name="ak_details_vehicleAll" text="Vehicle for all %d fields"/>
+        <text name="ak_details_vehicleChain" text="Vehicle for whole chain"/>
+        <text name="ak_details_fieldPay" text="Pay for this field"/>
         <text name="ak_details_vehicleValue" text="Vehicle value"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>

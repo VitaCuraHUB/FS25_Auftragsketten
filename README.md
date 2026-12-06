@@ -23,8 +23,11 @@ is done.
   If the game cannot offer a next step (e.g. the field was bought), the chain ends and the bonus
   is paid for the finished steps. If you fail, cancel or let a step time out: no bonus.
 - **Tags in the contracts menu:** `[Small]`, `[Medium]`, `[Large]` (the game's own field size
-  classes; contracts without a field by reward), `[Chain 2/3]`, `[Big contract 1/3]`. The details
+  classes; contracts without a field by reward), `[Chain 2/3]`, `[4 fields]` (big contract). The details
   show size, steps and the expected bonus.
+- **Amount in the list (0.3.4):** a big contract shows its whole pay (all fields plus bonus) as the
+  amount of every field entry; with a vehicle reward it shows the vehicle value. The details say
+  "Vehicle for all 4 fields" and the pay of the single field. Display only: what is paid does not change.
 - **Random reward (0.2):** every field contract (chain steps and normal contracts) gets a random
   factor: 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`). The details show
   "Reward: Top (+48 %)".

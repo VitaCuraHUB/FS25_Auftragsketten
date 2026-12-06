@@ -346,6 +346,9 @@ function YesNoDialog.show(cb, target, text, title, yes, no) table.insert(T.dialo
 InGameMenuContractsFrame = {}
 function InGameMenuContractsFrame:startContract(wantsLease) T.startedWithLease = wantsLease; T.startContractCalls = (T.startContractCalls or 0) + 1 end
 function InGameMenuContractsFrame:getSelectedContract() return {mission = T.selectedMission} end
+-- like the game: the list cell and the details show mission:getReward()
+function InGameMenuContractsFrame:populateCellForItemInSection(list, section, index, cell) T.cellReward = T.cellMission:getReward() end
+function InGameMenuContractsFrame:updateDetailContents(section, index) T.detailReward = T.selectedMission:getReward(); T.detailList = T.selectedMission:getDetails() end
 
 -- shop and vehicle loading (vehicle reward)
 StoreSpecies = {VEHICLE = "vehicle"}

@@ -57,7 +57,20 @@ realPrintFn("  Angebote: " .. AK:consoleStatus():gsub("\n", "\n    "))
 -- tags and details
 local multi = chainsOf("multi", "offer")[1]
 local mm = missionOf(multi.steps[1])
-check(string.find(mm:getTitle(), "^%[Gro..?auftrag 1/") ~= nil, "Tag Grossauftrag im Titel: " .. tostring(mm:getTitle()))
+check(string.find(mm:getTitle(), "^%[" .. #multi.steps .. " Felder%]") ~= nil, "Tag Grossauftrag im Titel: " .. tostring(mm:getTitle()))
+-- the list shows the whole pay of the big contract, the real reward stays the field's own
+local frameD = setmetatable({}, {__index = InGameMenuContractsFrame})
+local realR = mm:getReward()
+local wantTotal = AK.round100(AK.getChainSum(multi) + AK.calcBonus(multi, AK.getChainSum(multi)))
+T.cellMission = mm
+frameD:populateCellForItemInSection(nil, 1, 1, nil)
+T.selectedMission = mm
+frameD:updateDetailContents(1, 1)
+check(T.cellReward == wantTotal and T.detailReward == wantTotal and wantTotal > realR, string.format("Liste/Details zeigen Gesamtsumme %d (Feld %d)", T.cellReward or -1, realR))
+check(mm:getReward() == realR, "ausserhalb des Menues: echter Feldlohn")
+local fieldPay = nil
+for _, d in ipairs(T.detailList) do if d.title == "Lohn dieses Felds" then fieldPay = d.value end end
+check(fieldPay ~= nil and string.find(fieldPay, tostring(AK.round100(realR))) ~= nil, "Details zeigen Lohn dieses Felds: " .. tostring(fieldPay))
 local det = mm:getDetails()
 local hasBonus = false
 for _, d in ipairs(det) do if string.find(d.title, "^Bonus %d+ %%") then hasBonus = true end; check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.title .. " = " .. d.value) end
@@ -704,6 +717,13 @@ T.spawned = {}
 local vc = vehicleMulti(11)
 check(vc ~= nil, "Grossauftrag fuer den Fahrzeug-Ablauf")
 if vc ~= nil then
+    local vm1 = missionOf(vc.steps[1])
+    T.cellMission = vm1
+    setmetatable({}, {__index = InGameMenuContractsFrame}):populateCellForItemInSection(nil, 1, 1, nil)
+    check(T.cellReward == 19000, "Liste zeigt bei Fahrzeug den Fahrzeugwert (" .. tostring(T.cellReward) .. ")")
+    local vt = nil
+    for _, d in ipairs(vm1:getDetails()) do if string.find(d.title, "^Fahrzeug f") then vt = d.title end end
+    check(vt == "Fahrzeug für alle " .. #vc.steps .. " Felder", "Details: ein Fahrzeug fuer alle Felder: " .. tostring(vt))
     local b11 = moneySum(11)
     for _, st in ipairs(vc.steps) do finishAndDismiss(missionOf(st)) end
     run(3000)

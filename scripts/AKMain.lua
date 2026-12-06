@@ -412,4 +412,12 @@ hookOverwrite(AbstractMission, "removeAccess", function(self, superFunc, ...)
     return superFunc(self, ...)
 end, "AbstractMission.removeAccess")
 
+-- contracts menu: big contracts show their whole pay (or the vehicle) in the list and the details (display only)
+hookOverwrite(InGameMenuContractsFrame, "populateCellForItemInSection", function(self, superFunc, ...)
+    return AK.withDisplay(superFunc, self, ...)
+end, "InGameMenuContractsFrame.populateCellForItemInSection")
+hookOverwrite(InGameMenuContractsFrame, "updateDetailContents", function(self, superFunc, ...)
+    return AK.withDisplay(superFunc, self, ...)
+end, "InGameMenuContractsFrame.updateDetailContents")
+
 hookOverwrite(InGameMenuContractsFrame, "startContract", AK.startContractHook, "InGameMenuContractsFrame.startContract")

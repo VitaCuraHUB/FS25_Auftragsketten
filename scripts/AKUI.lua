@@ -85,7 +85,7 @@ function AK.getTag(mission)
         local n = AK.getVisibleStepNumber(chain, index)
         local total = AK.countVisibleSteps(chain)
         if chain.kind == AK.KIND_MULTI then
-            tag = AK.text("ak_tag_multi", n, total)
+            tag = AK.text("ak_tag_multi", #chain.steps)
         else
             tag = AK.text("ak_tag_chain", n, total)
         end
@@ -227,7 +227,16 @@ function AK.addDetails(mission, details)
     end
     local vehicle, forBonus = AK.getVehicleReward(mission)
     if vehicle ~= nil then
-        table.insert(details, {title = AK.text(forBonus and "ak_details_vehicleBonus" or "ak_details_vehicle"), value = AK.shortText(vehicle.name, 22)})
+        local vTitle = AK.text("ak_details_vehicle")
+        if forBonus then
+            local vc = AK.getEntry(mission)
+            if vc ~= nil and vc.kind == AK.KIND_MULTI then
+                vTitle = AK.text("ak_details_vehicleAll", #vc.steps)
+            else
+                vTitle = AK.text("ak_details_vehicleChain")
+            end
+        end
+        table.insert(details, {title = vTitle, value = AK.shortText(vehicle.name, 22)})
         table.insert(details, {title = AK.text("ak_details_vehicleValue"), value = AK.text("ak_details_approx", AK.formatMoney(vehicle.price or 0))})
     end
     local chain, index = AK.getEntry(mission)
@@ -248,6 +257,11 @@ function AK.addDetails(mission, details)
         value = AK.text("ak_size_" .. (chain.tier or "small")) .. ", " .. AK.text("ak_details_approx", AK.formatMoney(AK.round100(sum + bonus)))})
     if chain.kind == AK.KIND_MULTI then
         table.insert(details, {title = AK.text("ak_details_fields"), value = AK.formatFields(AK.getChainFields(chain))})
+        if vehicle == nil then
+            -- the list shows the whole contract; the pay of this one field goes here
+            table.insert(details, {title = AK.text("ak_details_fieldPay"),
+                value = AK.text("ak_details_approx", AK.formatMoney(AK.round100(AK.getMissionReward(mission))))})
+        end
         table.insert(details, {title = AK.text("ak_details_multiHint"), value = AK.text("ak_details_multiHintValue")})
     else
         local fields = AK.getChainFields(chain)
@@ -279,7 +293,10 @@ local function wrapDetails(cls)
         if not ok then
             error(details)
         end
+        local own = AK.inOwnCalc
+        AK.inOwnCalc = true
         local okAdd, err = pcall(AK.addDetails, self, details)
+        AK.inOwnCalc = own
         if not okAdd then
             AK.log("Fehler bei den Auftrags-Details: %s", tostring(err))
         end
@@ -298,6 +315,14 @@ local function wrapReward(cls)
     AK.wrappedReward[cls] = true
     local orig = cls.getReward
     cls.getReward = function(self, ...)
+        if AK.displayActive and not AK.inOwnCalc and not AK.inReward then
+            AK.inOwnCalc = true
+            local okD, d = pcall(AK.getDisplayReward, self)
+            AK.inOwnCalc = false
+            if okD and d ~= nil then
+                return d
+            end
+        end
         if AK.inReward then
             return orig(self, ...)
         end
@@ -322,6 +347,41 @@ local function wrapReward(cls)
         end
         return r
     end
+end
+
+---amount for the contracts menu: a big contract shows its whole pay (all fields + bonus), a chain or
+---big contract with a vehicle shows the vehicle value; nil = the normal reward. Only for offered and
+---running contracts (the tally of a finished contract stays the real pay)
+function AK.getDisplayReward(mission)
+    if mission.status ~= MissionStatus.CREATED and mission.status ~= MissionStatus.RUNNING then
+        return nil
+    end
+    local chain = AK.getEntry(mission)
+    if chain == nil then
+        return nil
+    end
+    if chain.vehicle ~= nil and (chain.vehicle.price or 0) > 0 then
+        return chain.vehicle.price
+    end
+    if chain.kind == AK.KIND_MULTI then
+        local sum = AK.getChainSum(chain)
+        if sum > 0 then
+            return AK.round100(sum + AK.calcBonus(chain, sum))
+        end
+    end
+    return nil
+end
+
+---menu hooks: while the list cell or the details are drawn, getReward gives the display value
+function AK.withDisplay(superFunc, self, ...)
+    local before = AK.displayActive
+    AK.displayActive = true
+    local res = {pcall(superFunc, self, ...)}
+    AK.displayActive = before
+    if not res[1] then
+        error(res[2])
+    end
+    return unpack(res, 2)
 end
 
 ---after all contract types are registered (also those of other mods)
