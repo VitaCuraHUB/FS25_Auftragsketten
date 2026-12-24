@@ -1,57 +1,37 @@
--- FS25_Auftragsketten - network events
+-- FS25_Auftragsketten - Netz-Ereignisse fuer Einstellungen und Einzelauftraege. Das Auftragsbuch selbst: ABNet.lua
 --
--- AKStateEvent         server -> client   all chains (small: a few chains with up to 4 steps)
--- AKNotifyEvent        server -> client   a message for the players of one farm
--- AKRequestStateEvent  client -> server   "please send me the chains" (no payload)
---
--- Nothing a client sends changes a chain. Clients only display.
+-- AKStateEvent         Server -> Mitspieler   Einstellungen, Zufallsfaktoren und Fahrzeug-Belohnungen der Einzelauftraege
+-- AKNotifyEvent        Server -> Mitspieler   Meldung an die Spieler eines Hofs (Hof 0 = an alle)
+-- AKRequestStateEvent  Mitspieler -> Server   "bitte den ganzen Stand schicken" (ohne Inhalt)
 
 local AK = Auftragsketten
 
----------------------------------------------------------------------------------------------------
-AKStateEvent = {}
-local AKStateEvent_mt = Class(AKStateEvent, Event)
-InitEventClass(AKStateEvent, "AKStateEvent")
-
-function AKStateEvent.emptyNew()
-    return Event.new(AKStateEvent_mt)
-end
-
-function AKStateEvent.new()
-    local self = AKStateEvent.emptyNew()
-    self.chains = {}
-    for _, id in ipairs(AK.chainOrder) do
-        local c = AK.chains[id]
-        if c ~= nil then
-            table.insert(self.chains, c)
-        end
+---Server: an alle Mitspieler; im Einzelspiel gibt es keine
+function AK.broadcast(event)
+    if g_currentMission.missionDynamicInfo.isMultiplayer then
+        g_server:broadcastEvent(event)
     end
-    self.leaseConfirm = AK.cfg("leaseConfirm")
-    self.bonusPercent = AK.cfg("bonusPercent")
-    self.nonFieldMediumReward = AK.cfg("nonFieldMediumReward")
-    self.nonFieldLargeReward = AK.cfg("nonFieldLargeReward")
-    self.bonusMax = AK.cfg("bonusMax")
-    self.rewardFloor = AK.cfg("rewardFloor")
-    self.rewardFloorExp = AK.cfg("rewardFloorExp")
-    self.rndGoodMin = AK.cfg("rndGoodMin")
-    self.rndTopMin = AK.cfg("rndTopMin")
-    self.factors = AK.factors
-    self.vehicleRewards = AK.vehicleRewards
-    return self
 end
 
-function AKStateEvent:writeStream(streamId, connection)
-    streamWriteBool(streamId, self.leaseConfirm == true)
-    streamWriteUInt8(streamId, math.max(0, math.min(255, math.floor(self.bonusPercent or 0))))
-    streamWriteInt32(streamId, math.floor(self.nonFieldMediumReward or 0))
-    streamWriteInt32(streamId, math.floor(self.nonFieldLargeReward or 0))
-    streamWriteInt32(streamId, math.floor(self.bonusMax or 0))
-    streamWriteFloat32(streamId, self.rewardFloor or 0)
-    streamWriteFloat32(streamId, self.rewardFloorExp or 0)
-    streamWriteFloat32(streamId, self.rndGoodMin or 0)
-    streamWriteFloat32(streamId, self.rndTopMin or 0)
-    streamWriteUInt16(streamId, #self.chains)
-    for _, c in ipairs(self.chains) do
+---------------------------------------------------------------------------------------------------
+-- Ketten von 0.4.2: faellt weg, sobald AK.chains und die Ketten-Anzeige in AKUI.lua weg sind
+---------------------------------------------------------------------------------------------------
+
+-- AKUI.lua liest diese Werte einzeln aus dem Ereignis
+local OLD_SETTINGS = {"leaseConfirm", "bonusPercent", "nonFieldMediumReward", "nonFieldLargeReward", "bonusMax",
+    "rewardFloor", "rewardFloorExp", "rndGoodMin", "rndTopMin"}
+
+local function getChains()
+    local chains = {}
+    for _, id in ipairs(AK.chainOrder or {}) do
+        table.insert(chains, AK.chains[id])
+    end
+    return chains
+end
+
+local function writeChains(streamId, chains)
+    streamWriteUInt16(streamId, #chains)
+    for _, c in ipairs(chains) do
         streamWriteUInt16(streamId, c.id)
         streamWriteString(streamId, c.kind)
         streamWriteUInt8(streamId, c.farmId or 0)
@@ -74,37 +54,10 @@ function AKStateEvent:writeStream(streamId, connection)
             streamWriteUInt8(streamId, math.max(0, math.min(255, st.group or 0)))
         end
     end
-    local keys = {}
-    for key, _ in pairs(self.factors or {}) do
-        table.insert(keys, key)
-    end
-    streamWriteUInt16(streamId, #keys)
-    for _, key in ipairs(keys) do
-        streamWriteString(streamId, key)
-        streamWriteFloat32(streamId, self.factors[key])
-    end
-    local vkeys = {}
-    for key, _ in pairs(self.vehicleRewards or {}) do
-        table.insert(vkeys, key)
-    end
-    streamWriteUInt16(streamId, #vkeys)
-    for _, key in ipairs(vkeys) do
-        streamWriteString(streamId, key)
-        AK.writeVehicleStream(streamId, self.vehicleRewards[key])
-    end
 end
 
-function AKStateEvent:readStream(streamId, connection)
-    self.leaseConfirm = streamReadBool(streamId)
-    self.bonusPercent = streamReadUInt8(streamId)
-    self.nonFieldMediumReward = streamReadInt32(streamId)
-    self.nonFieldLargeReward = streamReadInt32(streamId)
-    self.bonusMax = streamReadInt32(streamId)
-    self.rewardFloor = streamReadFloat32(streamId)
-    self.rewardFloorExp = streamReadFloat32(streamId)
-    self.rndGoodMin = streamReadFloat32(streamId)
-    self.rndTopMin = streamReadFloat32(streamId)
-    self.chains = {}
+local function readChains(streamId)
+    local chains = {}
     local n = streamReadUInt16(streamId)
     for _ = 1, n do
         local c = {steps = {}}
@@ -140,26 +93,97 @@ function AKStateEvent:readStream(streamId, connection)
             end
             table.insert(c.steps, st)
         end
-        table.insert(self.chains, c)
+        table.insert(chains, c)
     end
-    self.factors = {}
-    local nf = streamReadUInt16(streamId)
-    for _ = 1, nf do
+    return chains
+end
+
+---------------------------------------------------------------------------------------------------
+AKStateEvent = {}
+local AKStateEvent_mt = Class(AKStateEvent, Event)
+InitEventClass(AKStateEvent, "AKStateEvent")
+
+function AKStateEvent.emptyNew()
+    return Event.new(AKStateEvent_mt)
+end
+
+function AKStateEvent.new()
+    local self = AKStateEvent.emptyNew()
+    self.chains = getChains()
+    return self
+end
+
+---Eintraege {Schluessel = Wert} mit Anzahl davor
+local function writeMap(streamId, map, writeValue)
+    local n = 0
+    for _ in pairs(map) do
+        n = n + 1
+    end
+    streamWriteUInt16(streamId, n)
+    for key, v in pairs(map) do
+        streamWriteString(streamId, key)
+        writeValue(streamId, v)
+    end
+end
+
+local function readMap(streamId, readValue)
+    local map = {}
+    for _ = 1, streamReadUInt16(streamId) do
         local key = streamReadString(streamId)
-        self.factors[key] = streamReadFloat32(streamId)
+        map[key] = readValue(streamId)
     end
-    self.vehicleRewards = {}
-    local nv = streamReadUInt16(streamId)
-    for _ = 1, nv do
-        local key = streamReadString(streamId)
-        self.vehicleRewards[key] = AK.readVehicleStream(streamId)
+    return map
+end
+
+---32-Bit-Zahl auf dem Weg: 0.7 kommt als 0.69999998 an und wird wieder 0.7
+local function readNumber(streamId)
+    local v = streamReadFloat32(streamId)
+    return v == math.floor(v) and v or tonumber(string.format("%.7g", v))
+end
+
+---alle Einstellungen, damit Knoepfe und Summen beim Mitspieler gleich gerechnet werden (auch die aus AK.registerDefaults)
+function AKStateEvent:writeStream(streamId, connection)
+    for _, name in ipairs(AK.NUMBER_KEYS) do
+        streamWriteFloat32(streamId, AK.cfg(name))
     end
+    for _, name in ipairs(AK.BOOL_KEYS) do
+        streamWriteBool(streamId, AK.cfg(name))
+    end
+    for _, name in ipairs(AK.STRING_KEYS) do
+        streamWriteString(streamId, AK.cfg(name))
+    end
+    writeMap(streamId, AK.factors, function(s, v) streamWriteFloat32(s, v) end)
+    writeMap(streamId, AK.vehicleRewards, AK.writeVehicleStream)
+    writeChains(streamId, self.chains)
+end
+
+function AKStateEvent:readStream(streamId, connection)
+    if not connection:getIsServer() then
+        return
+    end
+    self.settings = {}
+    for _, name in ipairs(AK.NUMBER_KEYS) do
+        self.settings[name] = readNumber(streamId)
+    end
+    for _, name in ipairs(AK.BOOL_KEYS) do
+        self.settings[name] = streamReadBool(streamId)
+    end
+    for _, name in ipairs(AK.STRING_KEYS) do
+        self.settings[name] = streamReadString(streamId)
+    end
+    self.factors = readMap(streamId, readNumber)
+    self.vehicleRewards = readMap(streamId, AK.readVehicleStream)
+    for _, name in ipairs(OLD_SETTINGS) do
+        self[name] = self.settings[name]
+    end
+    self.chains = readChains(streamId)
     self:run(connection)
 end
 
 function AKStateEvent:run(connection)
-    if connection ~= nil and connection:getIsServer() and g_server == nil then
+    if connection:getIsServer() and g_server == nil then
         AK.onStateReceived(self)
+        AK.settings = self.settings
     end
 end
 
@@ -233,33 +257,18 @@ function AKRequestStateEvent:run(connection)
         end
         AK.lastRequest[connection] = now
         connection:sendEvent(AKStateEvent.new())
+        connection:sendEvent(ABStateEvent.new())
     end
 end
 
 ---------------------------------------------------------------------------------------------------
--- server helpers
 
-function AK.markDirty()
-    AK.dirty = true
-end
-
-function AK.broadcastState()
-    AK.dirty = false
-    if g_server ~= nil and g_currentMission ~= nil and g_currentMission.missionDynamicInfo ~= nil
-        and g_currentMission.missionDynamicInfo.isMultiplayer then
-        g_server:broadcastEvent(AKStateEvent.new())
-    end
-end
-
----message for the players of a farm (shown on every member's screen; on a listen server also local)
+---Server: Meldung an alle Spieler eines Hofs (Hof 0 = alle), auch auf dem Bildschirm des Gastgebers
 function AK.notify(farmId, key, a, b, c, d)
     if g_server == nil then
         return
     end
-    if g_currentMission ~= nil and g_currentMission.missionDynamicInfo ~= nil
-        and g_currentMission.missionDynamicInfo.isMultiplayer then
-        g_server:broadcastEvent(AKNotifyEvent.new(farmId, key, a, b, c, d))
-    end
+    AK.broadcast(AKNotifyEvent.new(farmId, key, a, b, c, d))
     if g_client ~= nil and g_dedicatedServer == nil then
         AK.showNotification(farmId, key, {a, b, c, d})
     end
