@@ -36,14 +36,16 @@ function AK.pay(farmId, amount)
     return true
 end
 
----merken, von welchen Hoefen gerade jemand spielt
-local function noteOnlineFarms()
+---Hoefe, von denen gerade jemand spielt
+function AK.getOnlineFarms()
+    local list = {}
     for _, user in pairs(g_currentMission.userManager:getUsers()) do
         local farm = g_farmManager:getFarmByUserId(user:getId())
         if farm ~= nil and farm.farmId ~= FarmManager.SPECTATOR_FARM_ID then
-            AK.book.farmSeen[farm.farmId] = AK.book.monthNo
+            table.addElement(list, farm.farmId)
         end
     end
+    return list
 end
 
 ---War in diesen Monaten (beide mitgezaehlt) jemand vom Hof da? Gefragt wird am Ende von toMonth, das Buch kennt nur den letzten Besuch.
@@ -629,11 +631,17 @@ end
 -- Knoepfe: der Server prueft Wuensche mit derselben Funktion, nach der die Seite sie zeichnet
 ---------------------------------------------------------------------------------------------------
 
----laufende Feldvertraege eines Hofs
+---Laeuft der Vertrag auf diesen Hof? Bei mehreren Hoefen: macht er mit?
+function AK.isTakingPart(c, farmId)
+    return c.state == "active" and farmId ~= FarmManager.SPECTATOR_FARM_ID
+        and (c.farmId == farmId or AK.trade.getParty(c, farmId) ~= nil)
+end
+
+---laufende Feldvertraege eines Hofs, auch gemeinsame
 local function countContracts(farmId)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.state == "active" and c.farmId == farmId and c.kind ~= "delivery" then
+        if c.kind ~= "delivery" and AK.isTakingPart(c, farmId) then
             n = n + 1
         end
     end
@@ -741,7 +749,7 @@ end
 ---Gemeinschaftsvertrag: freie Felder uebernehmen
 local function addTakeActions(list, c, farmId)
     local contractOff, contractArgs = nil, nil
-    if c.state == "offer" or not AK.isTakingPart(c, farmId) then
+    if not AK.isTakingPart(c, farmId) then
         contractOff, contractArgs = getContractOff(c, farmId)
     end
     for i, st in ipairs(c.steps) do
@@ -755,10 +763,13 @@ local function addTakeActions(list, c, farmId)
     end
 end
 
----macht der Hof bei diesem Gemeinschaftsvertrag mit?
-function AK.isTakingPart(c, farmId)
-    for _, party in ipairs(c.parties) do
-        if party.farmId == farmId then
+---Hat der Hof noch etwas, das er abgeben kann? Bei mehreren Hoefen bleiben fertige Felder, wie sie sind.
+local function canCancel(c, farmId)
+    if not c.shared then
+        return true
+    end
+    for _, st in ipairs(c.steps) do
+        if st.farmId == farmId and not OVER[st.state] then
             return true
         end
     end
@@ -782,9 +793,11 @@ function AK.getActions(c, farmId)
     elseif c.shared and (c.state == "offer" or c.state == "active") then
         addTakeActions(list, c, farmId)
     end
-    if c.state == "active" and (c.farmId == farmId or (c.shared and AK.isTakingPart(c, farmId))) and farmId ~= FarmManager.SPECTATOR_FARM_ID then
+    if AK.isTakingPart(c, farmId) then
         addStepActions(list, c, farmId)
-        add(list, "cancel", 0, isPreparing(c, farmId) and "akb_off_wait" or nil)
+        if canCancel(c, farmId) then
+            add(list, "cancel", 0, isPreparing(c, farmId) and "akb_off_wait" or nil)
+        end
     end
     return list
 end
@@ -793,7 +806,7 @@ end
 -- Aktionen
 ---------------------------------------------------------------------------------------------------
 
----Angebot wird laufender Vertrag, alle Schritte der ersten Gruppe sind bereit
+---Angebot wird laufender Vertrag, alle Schritte der ersten Gruppe sind bereit (eine Lieferung hat keine Schritte)
 local function activate(c, farmId, playerName)
     c.state, c.acceptedMonth, c.acceptedBy = "active", AK.cal.monthNo(), playerName
     if not c.shared then
@@ -839,7 +852,9 @@ end
 registerPair("accept", function(farmId, c, arg, playerName, useLease)
     activate(c, farmId, playerName)
     AK.notifyFarm(farmId, "akb_farm_accepted", playerName, AK.getNameArg(c), "$" .. AK.calcSums(c, farmId).total)
-    start(c, 1, farmId, useLease, playerName)
+    if c.kind ~= "delivery" then
+        start(c, 1, farmId, useLease, playerName)
+    end
     return true, "akb_ok_accepted", {}
 end)
 
@@ -877,21 +892,24 @@ end
 
 ---Ein Hof gibt seinen Teil eines Gemeinschaftsvertrags ab: Begonnenes ist fuer alle weg, der Rest wird wieder frei
 local function leaveShared(c, farmId)
+    local isUsed, hasField, isLost = false, false, false
     for i, st in ipairs(c.steps) do
-        if st.farmId == farmId then
-            if RUNNING[st.state] then
-                AK.abortStep(c, i)
-            elseif st.state == "ready" then
-                st.farmId, st.note = FarmManager.SPECTATOR_FARM_ID, ""
-            end
+        if st.farmId == farmId and st.state == "running" then
+            AK.abortStep(c, i)
+        elseif st.farmId == farmId and not OVER[st.state] then
+            st.state, st.farmId, st.useLease, st.note = "ready", FarmManager.SPECTATOR_FARM_ID, false, ""
         end
-    end
-    local isUsed = false
-    for _, st in ipairs(c.steps) do
         isUsed = isUsed or st.farmId ~= FarmManager.SPECTATOR_FARM_ID and not LOST[st.state]
+        hasField = hasField or st.farmId == farmId
+        isLost = isLost or st.farmId == farmId and LOST[st.state]
+    end
+    if not isLost then
+        AK.trade.addResult(farmId, c, false)    -- ein verlorenes Feld zaehlt fuer den Ruf erst beim Schliessen
     end
     if not isUsed then
         AK.closeContract(c, "cancelled", "")
+    elseif not hasField then
+        AK.trade.removeParty(c, farmId)
     end
     closeIfOver(c)
     AK.touch(c)
@@ -994,6 +1012,11 @@ local function remindLastDay()
     end
 end
 
+---Zeigen die Felder nach einem Monatswechsel evtl. noch den alten Zustand?
+function AK.isFieldStateOld()
+    return growthWait > 0 or AK.isMonthPending()
+end
+
 ---nach dem Abrechnen: das Feld braucht einen Moment, bis es den neuen Zustand zeigt
 local function checkSettled()
     for id, seconds in pairs(settling) do
@@ -1052,7 +1075,9 @@ AK.registerModule("Vertraege", {
             AK.bindLoaded()
             growthWait = 1
         end
-        noteOnlineFarms()
+        for _, farmId in ipairs(AK.getOnlineFarms()) do
+            AK.book.farmSeen[farmId] = AK.book.monthNo
+        end
         if AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
             AK.settleFinished()
         end
@@ -1061,15 +1086,15 @@ AK.registerModule("Vertraege", {
             if growthWait == 0 then
                 checkAll()
             end
-        elseif not AK.isMonthPending() then
+        elseif not AK.isFieldStateOld() then
             checkSettled()
         end
     end,
     onHour = function()
         callHandlers("onHour")
         remindLastDay()
-        -- mitten im Monatswechsel stimmt der Feldzustand nicht: dann prueft onMonth
-        if growthWait == 0 and not AK.isMonthPending() then
+        -- sonst prueft onSecond nach dem Warten
+        if not AK.isFieldStateOld() then
             checkAll()
         end
     end,

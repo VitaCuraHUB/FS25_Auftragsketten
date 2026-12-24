@@ -28,7 +28,7 @@ local function countKeys(t) local n = 0 for _ in pairs(t) do n = n + 1 end retur
 local function randomBook()
     local book = AK.fillFields(T.randomRecord("book", function(name, t)
         if name == "contract" then
-            t.kind, t.state = AK.KINDS2[math.random(#AK.KINDS2)], STATES[math.random(#STATES)]
+            t.kind, t.state = AK.KINDS[math.random(#AK.KINDS)], STATES[math.random(#STATES)]
         elseif name == "step" then
             t.state = STEP_STATES[math.random(#STEP_STATES)]
         end

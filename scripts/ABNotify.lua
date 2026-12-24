@@ -24,19 +24,6 @@ local secondsLeft = nil     -- nil: Ladebildschirm noch da oder schon erinnert
 
 local OPEN_STEP = {ready = true, queued = true, running = true}
 
----der Hof hat den Vertrag angenommen oder macht bei einem gemeinsamen mit
-local function isTakingPart(c, farmId)
-    if not c.shared then
-        return c.farmId == farmId
-    end
-    for _, p in ipairs(c.parties) do
-        if p.farmId == farmId then
-            return true
-        end
-    end
-    return false
-end
-
 ---laufende Vertraege, startbereite Arbeiten und die naechste Frist (monthNo oder nil) eines Hofs
 local function countOpen(farmId)
     local contracts, ready, due = 0, 0, nil
@@ -44,7 +31,7 @@ local function countOpen(farmId)
         due = math.min(due or monthNo, monthNo)
     end
     for _, c in pairs(AK.book.contracts) do
-        if c.state == "active" and isTakingPart(c, farmId) then
+        if AK.isTakingPart(c, farmId) then
             contracts = contracts + 1
             for _, st in ipairs(c.steps) do
                 if OPEN_STEP[st.state] and (st.farmId == farmId or not c.shared) then

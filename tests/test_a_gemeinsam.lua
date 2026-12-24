@@ -2,39 +2,6 @@
 local AK, sim = Auftragsketten, T.sim
 local check, finish = T.suite()
 
--- Ohne ABShared.lua von Paket B: so wenig davon, wie Paket A braucht
-if AK.getSharedBonus == nil then
-    AK.trade = {getTitle = function(c) return "@akb_name_sharedMulti|" .. #c.steps end}
-    local function isPaid(c, st) return st.state == "paid" and AK.isTakingPart(c, st.farmId) end
-    function AK.getSharedBonus(c)
-        local bonus, sum, complete = 0, 0, true
-        for _, st in ipairs(c.steps) do
-            sum = sum + st.pay
-            if st.state == "missed" or st.state == "failed" or st.state == "skipped" or (st.state == "paid" and not isPaid(c, st)) then complete = false
-            else bonus = bonus + AK.round100(st.pay * c.bonusPercent / 100) end
-        end
-        return complete and bonus + AK.round100(sum / 10) or bonus
-    end
-    function AK.splitBonus(c, pool)
-        local list, rest = {}, pool
-        for i = #c.parties, 1, -1 do
-            local amount = 0
-            for _, st in ipairs(c.steps) do if isPaid(c, st) and st.farmId == c.parties[i].farmId then amount = amount + AK.round100(st.pay * c.bonusPercent / 100) end end
-            table.insert(list, {farmId = c.parties[i].farmId, amount = amount})
-            rest = rest - amount
-        end
-        if #list > 0 then list[#list].amount = list[#list].amount + rest end
-        return list
-    end
-    for id, useLease in pairs({take = false, takeLease = true}) do
-        AK.registerAction(id, function(farmId, c, arg, playerName)
-            local ok, key, args = AK.takeStep(c, arg, farmId, useLease, playerName)
-            if ok and not AK.isTakingPart(c, farmId) then table.insert(c.parties, AK.fillFields({farmId = farmId, joinedBy = playerName}, "party")) end
-            return ok, key, args
-        end)
-    end
-end
-
 sim.listen()
 sim.planRates()
 T.npcWork, T.fieldDelay = true, 3000
@@ -66,8 +33,9 @@ check(sim.button(c, 1, "take", 1).off == nil and sim.button(c, 0, "take", 1).off
 check(AK.calcSums(c, 1).total == 46290 + 16200 + 4600, "Gesamtsumme mit Zuschlag")
 doField(1, c, 1)
 check(c.state == "active" and c.farmId == 0 and c.acceptedBy == "Anna" and c.steps[2].state == "ready", "laeuft mit dem ersten Feld: " .. sim.states(c))
-check(sim.button(c, 2, "cancel") == nil and sim.button(c, 2, "take", 1) == nil and sim.button(c, 1, "cancel") ~= nil, "nur wer mitmacht, kann kuendigen")
+check(sim.button(c, 2, "take", 1) == nil and sim.button(c, 1, "cancel") == nil, "nichts Offenes: nichts abzugeben")
 sim.act(2, "take", c, 2)
+check(sim.button(c, 2, "cancel") ~= nil and sim.button(c, 1, "cancel") == nil, "wer ein offenes Feld hat, kann es abgeben")
 local ok, key = sim.act(1, "take", c, 2)
 check(not ok and key == "akb_off_otherFarm", "das Feld hat schon Hof 2")
 ok, key = sim.act(2, "take", c, 2)

@@ -217,22 +217,6 @@ end)
 -- Angebote
 ---------------------------------------------------------------------------------------------------
 
----Hoefe, von denen gerade jemand spielt
-local function getOnlineFarms()
-    local list = {}
-    local users = g_currentMission ~= nil and g_currentMission.userManager or nil
-    if users == nil or users.getUsers == nil or g_farmManager == nil then
-        return list
-    end
-    for _, user in pairs(users:getUsers()) do
-        local farm = g_farmManager:getFarmByUserId(user:getId())
-        if farm ~= nil and farm.farmId ~= FarmManager.SPECTATOR_FARM_ID then
-            table.addElement(list, farm.farmId)
-        end
-    end
-    return list
-end
-
 ---Angebote und laufende Vertraege fuer mehrere Hoefe
 local function countShared(isDelivery)
     local n = 0
@@ -288,7 +272,7 @@ local function dropMultiOffers()
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
         if c.shared and c.kind ~= "delivery" and c.state == "offer" then
-            trade.dropOffer(c)
+            AK.dropOffer(c)
         end
     end
 end
@@ -301,7 +285,7 @@ function trade.fillSharedOffers()
     elseif not AK.cfg("enabled") then
         return
     end
-    local farmIds = getOnlineFarms()
+    local farmIds = AK.getOnlineFarms()
     if #farmIds < MIN_FARMS then
         return
     end

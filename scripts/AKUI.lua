@@ -57,15 +57,13 @@ end
 -- Meldungen
 ---------------------------------------------------------------------------------------------------
 
-local MONEY_ARG = {ak_notify_vehicleMoney = 2}
-
 -- rot: hier ging etwas verloren oder schief; akb_err_* und akb_off_* sind immer rot
-local CRITICAL = {ak_notify_failed = true, ak_notify_spaceBlocked = true, ak_notify_limit = true, ak_notify_vehicleBlocked = true,
-    akb_farm_missed = true, akb_farm_lastDay = true}
+local CRITICAL = {ak_notify_spaceBlocked = true, ak_notify_vehicleBlocked = true, akb_farm_missed = true, akb_farm_lastDay = true}
 -- blau: zur Kenntnis; alles andere ist gruen
-local INFO = {ak_notify_takenContract = true, ak_notify_collectedContract = true, akb_farm_accepted = true, akb_farm_started = true,
+local INFO = {ak_notify_takenContract = true, ak_notify_takenOther = true, ak_notify_collectedContract = true, ak_notify_collectedOther = true,
+    akb_farm_accepted = true, akb_farm_started = true,
     akb_farm_ready = true, akb_farm_ripe = true, akb_farm_ended = true, akb_farm_cancelled = true, akb_farm_login = true,
-    akb_farm_loginNoDue = true, akb_farm_deliveryHalf = true, akb_all_shared = true}
+    akb_farm_loginNoDue = true, akb_farm_deliveryHalf = true, akb_all_shared = true, akb_gear_changed = true}
 
 function AK.getNotificationKind(key)
     if CRITICAL[key] or string.sub(key, 1, 8) == "akb_err_" or string.sub(key, 1, 8) == "akb_off_" then
@@ -83,30 +81,10 @@ function AK.showNotification(farmId, key, args)
     for i = 1, 4 do
         a[i] = AK.argText(args[i] or "")
     end
-    local mi = MONEY_ARG[key]
-    if mi ~= nil and tonumber(a[mi]) ~= nil then
-        a[mi] = AK.formatMoney(tonumber(a[mi]))
-    end
     local text = AK.text(key, a[1], a[2], a[3], a[4])
     local kind = AK.getNotificationKind(key)
     g_currentMission:addIngameNotification(kind, text)
     AKBookMenu.showMessage(text, kind == FSBaseMission.INGAME_NOTIFICATION_CRITICAL)
-end
-
----------------------------------------------------------------------------------------------------
--- Auftraege, die zu einem Vertrag gehoeren
----------------------------------------------------------------------------------------------------
-
----Vertrag eines Spiel-Auftrags oder nil
-function AK.getContractOfMission(mission)
-    for _, c in pairs(AK.book.contracts) do
-        for _, st in ipairs(c.steps) do
-            if st.mission == mission then
-                return c
-            end
-        end
-    end
-    return nil
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -125,7 +103,7 @@ function AK.addTagMarks(mission, tag)
 end
 
 function AK.getTag(mission)
-    if AK.getContractOfMission(mission) ~= nil then
+    if AK.getEntry(mission) ~= nil then
         return AK.text("akb_tag_contract")
     end
     local size = AK.getSizeClass(mission)
@@ -181,7 +159,7 @@ end
 
 ---Zeilen ganz oben, das Menue schneidet nach 6 bis 7 Zeilen ab
 local function getTopRows(mission)
-    local c = AK.getContractOfMission(mission)
+    local c = AK.getEntry(mission)
     if c ~= nil then
         return {
             {title = AK.text("akb_details_contract"), value = AK.getContractTitle(c, 22)},
@@ -215,7 +193,7 @@ function AK.addDetails(mission, details)
     for i, row in ipairs(getTopRows(mission)) do
         table.insert(details, i, row)
     end
-    if AK.getContractOfMission(mission) ~= nil then
+    if AK.getEntry(mission) ~= nil then
         return      -- der Lohn steht fest, Groesse und Zufall zaehlen nicht
     end
     local size = AK.getSizeClass(mission)

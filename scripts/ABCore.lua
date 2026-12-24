@@ -132,7 +132,7 @@ end
 --         keys = {"u8", "str"} heisst feld[farmId][name]
 -- Ausser node und record ist nie etwas nil: leer ist 0, "" oder false (AK.fillFields).
 
-AK.KINDS2 = {"evening", "prep", "season", "grass", "multi", "delivery"}
+AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery"}
 
 local S, N, NO = true, true, false
 
@@ -153,7 +153,7 @@ AK.SCHEMA = {
     contract = {
         F("id", "u16", S, N),
         F("rev", "u16", NO, N),                 -- zaehlt jede Aenderung
-        F("kind", "str", S, N),                 -- AK.KINDS2
+        F("kind", "str", S, N),                 -- AK.KINDS
         F("shared", "bool", S, N),              -- Vertrag fuer mehrere Hoefe
         F("state", "str", S, N),                -- offer active done ended missed cancelled
         F("farmId", "u8", S, N),                -- wer angenommen hat; 0 bei Angebot und bei shared

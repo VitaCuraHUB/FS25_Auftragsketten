@@ -269,9 +269,14 @@ for i = 1, 40 do
 end
 
 local FILL_TYPES = {WHEAT = "Weizen", BARLEY = "Gerste", CANOLA = "Raps", FLOUR = "Mehl", GRASS = "Gras", SUNFLOWERSEEDS = "Sonnenblumenkerne aus Eigenanbau"}
-g_fillTypeManager = {getFillTypeByName = function(self, name)
-    return FILL_TYPES[name] ~= nil and {name = name, title = FILL_TYPES[name], hudOverlayFilename = "hud_" .. name .. ".dds"} or nil
-end}
+g_fillTypeManager = {
+    getFillTypeByName = function(self, name)
+        return FILL_TYPES[name] ~= nil and {name = name, title = FILL_TYPES[name], hudOverlayFilename = "hud_" .. name .. ".dds"} or nil
+    end,
+    -- der Name dient hier auch als Nummer
+    getFillTypeIndexByName = function(self, name) return FILL_TYPES[name] ~= nil and name or nil end,
+    getFillTypeTitleByIndex = function(self, index) return FILL_TYPES[index] end
+}
 g_fruitTypeManager = {getFruitTypeByName = function(self, name)
     return FILL_TYPES[name] ~= nil and name ~= "FLOUR" and {name = name, fillType = self.fill(name)} or nil
 end, fill = function(name) return g_fillTypeManager:getFillTypeByName(name) end}

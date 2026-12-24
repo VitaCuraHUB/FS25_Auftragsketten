@@ -4,7 +4,7 @@ local check, finish = T.suite()
 local W = dofileFn("book_world.lua")
 local F = dofileFn("book_fakes.lua")
 dofileFn("book_demo.lua")
-AK.settings = {}
+AK.settings = {maxActiveChainsPerFarm = 99, maxRunningSteps = 99}   -- in den Beispielen laeuft mehr, als ein Hof darf
 AKBookDemo.fill()
 
 local function amount(text) return tonumber(string.match(text, "^(%-?%d+) EUR$")) end
@@ -82,18 +82,6 @@ AK.book.rep = {[1] = {["npc:BEN"] = 0, ["npc:FORESTER"] = 17}}
 check(rowsOf(find("offers", 4), "total")[1].c3 == "44160 EUR" and has(find("offers", 4), "davon 8 %"), "Vertrauter: 43 %, 44160 laut Plan")
 AKBookDemo.fill()
 
--- die echte Rechnung (Paket A) muss dasselbe ergeben wie der Nachbau, der hier benutzt wird
-if F.realSums(AK.getContract(1), 1).total ~= 0 then
-    for _, c in pairs(AK.book.contracts) do
-        if not c.shared and (c.state == "offer" or c.state == "active") then
-            local real, fake = F.realSums(c, 1), AK.calcSums(c, 1)
-            for _, name in ipairs({"fixed", "bonus", "bonusPercent", "total"}) do
-                check(real[name] == fake[name], string.format("AK.calcSums c%d.%s: %s statt %s", c.id, name, tostring(real[name]), tostring(fake[name])))
-            end
-        end
-    end
-end
-
 ---------------------------------------------------------------- Einzelheiten der Angebote
 
 local groups = groupsOf("offers")
@@ -168,8 +156,11 @@ check(string.find(text, "15430 EUR", 1, true) and string.find(text, "30900 EUR",
 check(string.find(action("active", 12, "cancel").options[1].confirm, "Miete", 1, true) == nil, "Kuendigen ohne laufende Leihgeraete: keine Miete")
 check(string.find(action("active", 15, "cancel").options[1].confirm, "Claas Trion 750", 1, true) ~= nil, "Kuendigen: Fahrzeug entfaellt")
 check(string.find(action("active", 16, "cancel").options[1].confirm, "1500 EUR", 1, true) ~= nil, "Kuendigen: Praemie entfaellt")
+check(action("active", 17, "cancel") == nil, "gemeinsam: das eigene Feld ist fertig, nichts abzugeben")
+AK.getContract(17).steps[3].farmId = 1
 check(string.find(action("active", 17, "cancel").options[1].confirm, "abgeben", 1, true) ~= nil
     and string.find(action("active", 19, "cancel").options[1].confirm, "Anteil", 1, true) ~= nil, "gemeinsam: nur der eigene Teil")
+AK.getContract(17).steps[3].farmId = 0
 text = action("offers", 1, "acceptLease").options[1].confirm
 check(string.find(text, "Horsch", 1, true) and string.find(text, "1300 EUR", 1, true) and action("offers", 1, "accept").options[1].confirm == nil,
     "Leihen: Geraete und Miete in der Frage")

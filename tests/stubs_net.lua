@@ -71,7 +71,7 @@ NetworkUtil = {
 
 -- Mitspieler
 T.clients = {}
-local WORLD = {"book", "settings", "client", "bookReceived", "factors", "vehicleRewards", "chains", "chainOrder", "keyIndex"}
+local WORLD = {"book", "settings", "client", "bookReceived", "factors", "vehicleRewards"}
 
 local function send(inbox, conn, event)
     local stream = T.newStream()
@@ -81,8 +81,8 @@ end
 
 function T.join(name, user)
     local c = {name = name, inbox = {}, objects = {}, notifications = {}, farmId = user.farmId or 0, rights = user.rights, admin = user.admin}
-    c.world = {book = Auftragsketten.newBook(), client = {received = false, lastRequest = 0}, factors = {}, vehicleRewards = {}, chains = {},
-        chainOrder = {}, keyIndex = {}, bookReceived = false}
+    c.world = {book = Auftragsketten.newBook(), client = {received = false, lastRequest = 0}, factors = {}, vehicleRewards = {},
+        bookReceived = false}
     c.toClient = {getIsServer = function() return false end, sendEvent = function(conn, event)
         if c.gone then return end      -- wie das Spiel: an eine getrennte Verbindung geht nichts
         send(c.inbox, conn, event)

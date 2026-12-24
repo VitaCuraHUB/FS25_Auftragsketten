@@ -175,7 +175,7 @@ function AK.getVehicleCounter()
     local parts = {}
     for _, k in ipairs(kinds) do
         local s = AK.vehicleStats[k]
-        local name = (k == "chain") and "Kette" or AK.getStepTypeTitle(k)
+        local name = (k == "chain") and "Vertrag" or AK.getStepTypeTitle(k)
         table.insert(parts, string.format("%s %d/%d (%d)", name, s.vehicles, s.offers, s.given))
     end
     return table.concat(parts, ", ")
@@ -271,7 +271,7 @@ end
 
 local function payInstead(p, reason)
     AK.pay(p.farmId, p.money)
-    AK.notify(p.farmId, "ak_notify_vehicleMoney", p.name, tostring(p.money))
+    AK.notify(p.farmId, "ak_notify_vehicleMoney", p.name, "$" .. p.money)
     AK.log("Fahrzeug-Belohnung %s fuer Hof %d: %s - %d EUR ausgezahlt", p.name, p.farmId, reason, p.money)
 end
 
@@ -392,7 +392,6 @@ local function loadV(xml, k)
     return {xml = file, name = getXMLString(xml, k .. "#name") or "?", price = getXMLInt(xml, k .. "#price") or 0, kind = kind}
 end
 
-AK.saveVehicleData = saveV
 AK.loadVehicleData = loadV
 
 function AK.saveVehicles(xml)

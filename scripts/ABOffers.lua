@@ -38,9 +38,9 @@ function AK.getGameHours()
     return (env.currentDay or 0) * 24 + math.floor((env.dayTime or 0) / 3600000)
 end
 
----ein grosser Vertrag wurde angenommen: Pause bis zum naechsten grossen Angebot
+---ein grosser Feldvertrag wurde angenommen: Pause bis zum naechsten grossen Angebot
 function AK.onLargeAccepted(c)
-    if c.tier == "large" then
+    if c.tier == "large" and c.kind ~= "delivery" then
         AK.largeCooldownUntil = AK.getGameHours() + AK.cfg("largeCooldownHours")
     end
 end
@@ -367,7 +367,8 @@ local function addOffer(c)
         sums.bonus)
 end
 
-local function dropOffer(c)
+---ein Angebot, das niemand angenommen hat, wieder wegnehmen
+function AK.dropOffer(c)
     AK.book.contracts[c.id] = nil
     table.removeElement(AK.book.order, c.id)
     AK.markDirty()
@@ -379,7 +380,7 @@ function AK.dropOffersOnField(fieldId)
         local c = AK.getContract(id)
         for _, st in ipairs(c.state == "offer" and c.steps or {}) do
             if st.fieldId == fieldId then
-                dropOffer(c)
+                AK.dropOffer(c)
                 break
             end
         end
@@ -444,7 +445,7 @@ function AK.updateOffers()
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
         if c.state == "offer" and c.kind ~= "delivery" and not isOfferValid(c) then
-            dropOffer(c)
+            AK.dropOffer(c)
         end
     end
     if not AK.cfg("enabled") then

@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.4.2"
+AK.VERSION = "0.9.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -98,10 +98,6 @@ function AK.debug(fmt, ...)
     if AK.settings ~= nil and AK.settings.debug then
         AK.log(fmt, ...)
     end
-end
-
-function AK.getIsServer()
-    return g_server ~= nil
 end
 
 function AK.cfg(name)
@@ -316,19 +312,6 @@ function AK.getMissionKey(mission)
         return nil
     end
     return t .. ":" .. tostring(f)
-end
-
-function AK.findMission(typeName, fieldId)
-    if g_missionManager == nil or typeName == nil or fieldId == nil then
-        return nil
-    end
-    for _, m in ipairs(g_missionManager.missions) do
-        if AK.getTypeName(m) == typeName and AK.getFieldId(m) == fieldId
-            and m.status ~= MissionStatus.DISMISSED then
-            return m
-        end
-    end
-    return nil
 end
 
 ---"small" / "medium" / "large" - for field contracts the game's own field size classes

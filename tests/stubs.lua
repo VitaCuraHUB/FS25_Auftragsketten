@@ -544,6 +544,10 @@ function MissionManager:generateMission()
         if m ~= nil then self:registerMission(m, mt) return m end
     end
 end
+function MissionManager:getVehicleGroupFromIdentifier(typeName, size, id)
+    local group = self.missionVehicles[typeName] ~= nil and (self.missionVehicles[typeName][size] or {})[id] or nil
+    return group ~= nil and group.vehicles or nil
+end
 function MissionManager:getRandomVehicleGroup(typeName, size, variant)
     local sized = self.missionVehicles[typeName] ~= nil and self.missionVehicles[typeName][size] or {}
     local fit = table.ifilter(sized, function(group) return variant == nil or group.variant == variant end)

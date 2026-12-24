@@ -42,7 +42,8 @@ AK.factors[AK.getMissionKey(own)] = 1.5
 local c = {id = 7, kind = "season", state = "active", steps = {{typeName = "harvestMission", fieldId = 901, mission = own}}}
 AK.book = AK.newBook()
 AK.book.contracts[7] = c
-check(AK.getContractOfMission(own) == c and AK.getContractOfMission(plain) == nil, "Vertrag eines Auftrags")
+own.uniqueId = "own"
+AK.stepByUid.own = {c = c, index = 1}
 check(own:getTitle() == "[Vertrag] Ernte", "Marke Vertrag, keine andere: " .. own:getTitle())
 details = own:getDetails()
 check(details[1].value == "Saison auf Feld 901" and details[2].value == AK.text("akb_details_settleValue"), "Details: Vertrag und wo er abgerechnet wird")
@@ -85,8 +86,8 @@ check(shown == nil and onPage == nil, "Meldung fuer einen anderen Hof")
 AK.showNotification(1, "akb_farm_accepted", {"Noah", "@ak_type_harvestMission", "$1200", "@akb_month_3"})
 check(shown ~= nil and string.find(shown, "Noah", 1, true) ~= nil and string.find(shown, "Ernten", 1, true) ~= nil and onPage == shown,
     "Werte uebersetzt, auch auf der offenen Seite: " .. tostring(shown))
-AK.showNotification(0, "ak_notify_vehicleMoney", {"Traktor", "9000"})
-check(string.find(shown, "9000 EUR", 1, true) ~= nil, "Betrag einer alten Meldung")
+AK.showNotification(0, "ak_notify_vehicleMoney", {"Traktor", "$9000"})
+check(string.find(shown, "9000 EUR", 1, true) ~= nil, "Betrag in einer Meldung")
 AK.showNotification(1, "akb_farm_missed", {})
 check(isBad == true, "schlechte Nachricht ist auch auf der Seite eine")
 AK.showNotification(1, "akb_err_gear", {})

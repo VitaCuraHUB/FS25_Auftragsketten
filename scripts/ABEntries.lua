@@ -152,6 +152,12 @@ local function gearOf(st)
     return images, table.concat(names, ", ")
 end
 
+---Namen der Leihgeraete eines Schritts, siehe AK.argText; kennt dieser PC den Satz nicht, ihre Anzahl
+function AK.getGearArg(st)
+    local _, names = gearOf(st)
+    return names ~= nil and names ~= "" and names or "@akb_gear_count|" .. st.leaseCount
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Schritte
 ---------------------------------------------------------------------------------------------------
@@ -424,9 +430,10 @@ local function addPartyRows(rows, c)
 end
 
 local function addHints(rows, c, farmId)
-    local sows, harvest = false, nil
+    local sows, harvest, isWhole = false, nil, true
     for _, st in ipairs(c.steps) do
         sows = sows or st.type == "sowMission"
+        isWhole = isWhole and (st.state == "paid" or not OVER[st.state])
         if canStart(c, st, farmId) then
             if st.type == "harvestMission" and harvest == nil then
                 harvest = st
@@ -444,7 +451,9 @@ local function addHints(rows, c, farmId)
     end
     if c.shared then
         add(rows, "text", T("akb_shared_hint"))
-        add(rows, "text", T("akb_shared_bonus", AK.formatMoney(AK.getSharedExtra(c))))
+        if isWhole then
+            add(rows, "text", T("akb_shared_bonus", AK.formatMoney(AK.getSharedExtra(c))))
+        end
     end
 end
 
@@ -529,11 +538,7 @@ local function leaseConfirm(st)
     if not AK.cfg("leaseConfirm") then
         return nil
     end
-    local _, names = gearOf(st)
-    if names == nil or names == "" then
-        names = T("akb_gear_count", st.leaseCount)
-    end
-    return T("akb_confirm_lease", names, AK.formatMoney(st.leaseCost))
+    return T("akb_confirm_lease", AK.argText(AK.getGearArg(st)), AK.formatMoney(st.leaseCost))
 end
 
 local function cancelConfirm(c, farmId, sums)
@@ -749,14 +754,12 @@ local function activeEntry(c, farmId)
     return e, true, dueOf(st)
 end
 
----Lohn, Bonus und abgezogene Miete eines geschlossenen Vertrags fuer diesen Hof
+---Lohn, Bonus und abgezogene Miete eines geschlossenen Vertrags fuer diesen Hof. Miete kostet auch verpasste und abgebrochene Arbeit.
 local function earnings(c, farmId)
     local pay, lease, bonus = 0, 0, c.bonus
     for _, st in ipairs(ownSteps(c, farmId)) do
-        if st.state == "paid" then
-            pay = pay + st.pay
-            lease = lease + (st.useLease and st.leaseCost or 0)
-        end
+        pay = pay + (st.state == "paid" and st.pay or 0)
+        lease = lease + (st.useLease and OVER[st.state] and st.leaseCost or 0)
     end
     if c.shared then
         bonus = 0
@@ -851,28 +854,6 @@ local function sortedContracts()
     return list
 end
 
-local function isParty(c, farmId)
-    for _, p in ipairs(c.parties) do
-        if p.farmId == farmId then
-            return true
-        end
-    end
-    for _, st in ipairs(c.steps) do
-        if st.farmId == farmId then
-            return true
-        end
-    end
-    return false
-end
-
----Vertrag gehoert zu den laufenden dieses Hofs
-local function isActiveFor(c, farmId)
-    if c.state ~= "active" or farmId == FarmManager.SPECTATOR_FARM_ID then
-        return false
-    end
-    return c.shared and isParty(c, farmId) or c.farmId == farmId
-end
-
 ---Vertrag steht fuer diesen Hof unter Angebote
 local function isOfferFor(c, farmId)
     if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") then
@@ -881,7 +862,7 @@ local function isOfferFor(c, farmId)
     if c.state == "offer" then
         return c.forFarmId == 0 or c.forFarmId == farmId
     end
-    return c.shared and c.state == "active" and not isActiveFor(c, farmId) and (c.delivery ~= nil or hasFreeField(c))
+    return c.shared and c.state == "active" and not AK.isTakingPart(c, farmId) and (c.delivery ~= nil or hasFreeField(c))
 end
 
 local function offerGroup(c)
@@ -910,7 +891,7 @@ end
 function tabs.active(farmId)
     local groups, dueMonths = {}, {}
     for _, c in ipairs(sortedContracts()) do
-        if isActiveFor(c, farmId) then
+        if AK.isTakingPart(c, farmId) then
             local e, todo, due = activeEntry(c, farmId)
             dueMonths[e] = {due, c.id}
             addTo(groups, todo and "todo" or "waiting", e)
@@ -949,7 +930,7 @@ local function collectCustomers(farmId)
         return byKey[key]
     end
     for _, c in ipairs(sortedContracts()) do
-        if isActiveFor(c, farmId) then
+        if AK.isTakingPart(c, farmId) then
             table.insert(get(c.customer, c.customerName).active, c)
         elseif isOfferFor(c, farmId) then
             table.insert(get(c.customer, c.customerName).offers, c)

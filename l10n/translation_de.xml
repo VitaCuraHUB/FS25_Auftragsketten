@@ -4,8 +4,6 @@
         <text name="ak_tag_small" text="[Klein]"/>
         <text name="ak_tag_medium" text="[Mittel]"/>
         <text name="ak_tag_large" text="[Groß]"/>
-        <text name="ak_tag_chain" text="[Kette %d/%d]"/>
-        <text name="ak_tag_multi" text="[%d Felder]"/>
         <text name="ak_tag_top" text="[Top]"/>
         <text name="ak_tag_vehicle" text="[Fahrzeug]"/>
         <text name="ak_rating_normal" text="Normal"/>
@@ -15,11 +13,6 @@
         <text name="ak_size_small" text="Klein"/>
         <text name="ak_size_medium" text="Mittel"/>
         <text name="ak_size_large" text="Groß"/>
-
-        <text name="ak_name_multi" text="Großauftrag %s (%d Felder)"/>
-        <text name="ak_name_prep" text="Feld %s herrichten"/>
-        <text name="ak_name_season" text="Saison auf Feld %s"/>
-        <text name="ak_name_bale" text="Grasernte auf Feld %s"/>
 
         <text name="ak_type_harvestMission" text="Ernten"/>
         <text name="ak_type_plowMission" text="Pflügen"/>
@@ -34,69 +27,30 @@
         <text name="ak_type_tedderMission" text="Wenden"/>
         <text name="ak_type_baleMission" text="Stroh pressen"/>
         <text name="ak_type_baleWrapMission" text="Wickeln"/>
-        <text name="ak_optional" text="(ggf.)"/>
-        <text name="ak_doneMark" text="(fertig)"/>
-        <text name="ak_nowMark" text="(jetzt)"/>
 
         <!-- details column is narrow: values at most about 22 characters -->
         <text name="ak_details_size" text="Größe"/>
-        <text name="ak_details_kind_multi" text="Großauftrag"/>
-        <text name="ak_details_kind_chain" text="Kette"/>
-        <text name="ak_details_multiValue" text="%s, %d Felder"/>
-        <text name="ak_details_kindValue_prep" text="Feld herrichten"/>
-        <text name="ak_details_kindValue_season" text="Saison"/>
-        <text name="ak_details_kindValue_bale" text="Grasernte"/>
-        <text name="ak_details_tier" text="Stufe"/>
         <text name="ak_details_approx" text="ca. %s"/>
-        <text name="ak_details_fields" text="Felder"/>
-        <text name="ak_details_multiHint" text="Annehmen"/>
-        <text name="ak_details_multiHintValue" text="1 Feld = alle Felder"/>
-        <text name="ak_details_stepN" text="Schritt %d"/>
-        <text name="ak_details_bonusPct" text="Bonus %d %%"/>
         <text name="ak_details_rating" text="Lohn"/>
-        <text name="ak_details_pairHintValue" text="1 Feld = beide Felder"/>
         <text name="ak_details_vehicle" text="Belohnung"/>
-        <text name="ak_details_vehicleBonus" text="Ganzer Lohn als"/>
-        <text name="ak_details_vehicleAll" text="Fahrzeug für alle %d Felder"/>
-        <text name="ak_details_vehicleChain" text="Fahrzeug für ganze Kette"/>
-        <text name="ak_details_fieldPay" text="Lohn dieses Felds"/>
-        <text name="ak_details_fieldN" text="Feld %s"/>
-        <text name="ak_details_partDone" text="fertig"/>
         <text name="ak_details_vehicleValue" text="Fahrzeugwert"/>
 
         <text name="ak_lease_title" text="Leihgeräte mieten?"/>
         <text name="ak_lease_question" text="Bitte sicherstellen, dass der Ausgabeplatz am Shop frei ist - sonst schlägt der Auftrag fehl. Wirklich mieten?"/>
         <text name="ak_lease_spaceFree" text="Prüfung: Der Ausgabeplatz scheint frei zu sein."/>
         <text name="ak_lease_spaceBlocked" text="Achtung: Der Ausgabeplatz ist belegt! Bitte erst Fahrzeuge wegfahren."/>
-        <text name="ak_lease_multi" text="Großauftrag: Die Leihgeräte kommen einmal und bleiben bis zum letzten Feld (Leihkosten einmal, beim letzten Feld)."/>
         <text name="ak_lease_yes" text="Ja, mieten"/>
         <text name="ak_lease_no" text="Nein"/>
 
-        <text name="ak_notify_accepted" text="Angenommen: %s (%s Schritte)"/>
-        <text name="ak_notify_partDone" text="%s: Feld fertig, noch %s offen"/>
-        <text name="ak_notify_fieldNext" text="%s: Feld %s fertig - bitte weiter zu Feld %s (noch %s offen)"/>
-        <text name="ak_notify_stepDone" text="%s: Schritt geschafft! Bitte im Auftragsmenü abrechnen - danach kommt der nächste Schritt, sobald das Feld so weit ist"/>
-        <text name="ak_notify_nextReady" text="%s: Schritt %s von %s bereit (Feld %s) - im Auftragsmenü annehmen"/>
-        <text name="ak_notify_done" text="%s geschafft! Kettenbonus: %s"/>
-        <text name="ak_notify_ended" text="%s beendet (nächster Schritt kam nicht zustande). Bonus für die erledigten Schritte: %s"/>
-        <text name="ak_notify_failed" text="%s gescheitert - kein Kettenbonus"/>
         <text name="ak_notify_spaceBlocked" text="Leihgeräte nicht möglich: Der Ausgabeplatz am Shop ist belegt. Bitte Fahrzeuge wegfahren und noch einmal annehmen."/>
-        <text name="ak_notify_doneVehicle" text="%s geschafft! Belohnung: %s"/>
         <text name="ak_notify_vehicleReady" text="Belohnung: %s steht am Shop bereit!"/>
         <text name="ak_notify_vehicleBlocked" text="Belohnung %s: Ausgabeplatz am Shop ist belegt - bitte Fahrzeuge wegfahren."/>
         <text name="ak_notify_vehicleMoney" text="Belohnung %s nicht möglich - stattdessen %s ausgezahlt."/>
-        <text name="ak_notify_limit" text="Höchstens %s Auftragsketten gleichzeitig - bitte erst eine abschließen."/>
-        <text name="ak_notify_acceptedMulti" text="Angenommen: %s"/>
-        <text name="ak_notify_acceptedBy" text="%s hat angenommen: %s"/>
-        <text name="ak_notify_parallel" text="Tipp: Mehrere Spieler können die Felder gleichzeitig bearbeiten."/>
         <text name="ak_notify_takenContract" text="%s hat angenommen: %s, Feld %s"/>
-        <text name="ak_notify_takenChain" text="%s hat angenommen: %s"/>
+        <text name="ak_notify_takenOther" text="%s hat angenommen: %s"/>
         <text name="ak_notify_collectedContract" text="%s hat abgerechnet: %s, Feld %s"/>
-        <text name="ak_notify_collectedChain" text="%s hat abgerechnet: %s"/>
+        <text name="ak_notify_collectedOther" text="%s hat abgerechnet: %s"/>
         <text name="ak_contract" text="Auftrag"/>
-        <text name="ak_details_progress" text="Fortschritt"/>
-        <text name="ak_details_progressFields" text="%d von %d Feldern fertig"/>
-        <text name="ak_details_progressSteps" text="%d von %d Schritten"/>
         <text name="ak_details_payAs" text="Lohn"/>
         <text name="ak_details_payAsVehicle" text="als Fahrzeug"/>
 
@@ -209,10 +163,9 @@
         <text name="akb_state_other" text="macht: %s"/>
         <text name="akb_head_gear" text="Leihgeräte"/>
         <text name="akb_head_rent" text="Miete"/>
-        <text name="akb_gear_line" text="Leihgeräte: %s. Miete %s"/>
         <text name="akb_gear_count" text="%s Geräte"/>
         <text name="akb_gear_none" text="Für diese Arbeit gibt es keine Leihgeräte."/>
-        <text name="akb_gear_changed" text="Der Gerätesatz hat sich geändert. Ihr bekommt: %s"/>
+        <text name="akb_gear_changed" text="Der Gerätesatz hat sich geändert. Ihr bekommt: %s. Miete: %s"/>
         <text name="akb_lease_total" text="Miete, wenn ihr für alles Leihgeräte nehmt"/>
         <text name="akb_lease_paid" text="Abgezogene Miete für Leihgeräte"/>
         <text name="akb_bonus" text="Bonus, wenn alles fertig ist (%s %%)"/>
@@ -313,8 +266,6 @@
         <!-- Antwort an den Spieler, der gedrueckt hat -->
         <text name="akb_ok_accepted" text="Angenommen. Der Vertrag steht jetzt unter Laufende."/>
         <text name="akb_ok_queued" text="Wird gestartet."/>
-        <text name="akb_ok_started" text="Los geht's: %s auf Feld %s."/>
-        <text name="akb_ok_startedLease" text="Los geht's: %s auf Feld %s. Die Leihgeräte stehen am Shop."/>
         <text name="akb_ok_settled" text="Abgerechnet: %s."/>
         <text name="akb_ok_settledNext" text="Abgerechnet: %s. Als Nächstes: %s."/>
         <text name="akb_ok_cancelled" text="Vertrag gekündigt."/>

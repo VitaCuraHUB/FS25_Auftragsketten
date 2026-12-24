@@ -195,8 +195,9 @@ local function startStep(c, index)
     if mission == nil then
         return "akb_err_field"
     end
+    local isNewGear = false
     if st.useLease then
-        AK.setLease(mission, st)
+        isNewGear = AK.setLease(mission, st)
         local note = st.leaseCount == 0 and "akb_off_noGear" or isSpaceBlocked(mission) and "akb_off_space" or nil
         if note ~= nil then
             mission:delete()
@@ -215,6 +216,9 @@ local function startStep(c, index)
         st.state, st.dueMonth = "running", dueMonth
         if fruit ~= nil and c.kind ~= "evening" then
             c.fruit = fruit.name
+        end
+        if isNewGear then
+            AK.notifyFarm(st.farmId, "akb_gear_changed", AK.getGearArg(st), "$" .. st.leaseCost)
         end
         return STARTED
     end
@@ -406,7 +410,7 @@ local function onMissionRemoved(mission)
     local st = c.steps[index]
     unbind(st)
     if st.state == "running" then
-        st.state = "ready"
+        st.state, st.useLease = "ready", false
         AK.touch(c)
     elseif st.state == "finished" then
         AK.settleStep(c, index)

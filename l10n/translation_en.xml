@@ -4,8 +4,6 @@
         <text name="ak_tag_small" text="[Small]"/>
         <text name="ak_tag_medium" text="[Medium]"/>
         <text name="ak_tag_large" text="[Large]"/>
-        <text name="ak_tag_chain" text="[Chain %d/%d]"/>
-        <text name="ak_tag_multi" text="[%d fields]"/>
         <text name="ak_tag_top" text="[Top]"/>
         <text name="ak_tag_vehicle" text="[Vehicle]"/>
         <text name="ak_rating_normal" text="Normal"/>
@@ -15,11 +13,6 @@
         <text name="ak_size_small" text="Small"/>
         <text name="ak_size_medium" text="Medium"/>
         <text name="ak_size_large" text="Large"/>
-
-        <text name="ak_name_multi" text="Big contract %s (%d fields)"/>
-        <text name="ak_name_prep" text="Prepare field %s"/>
-        <text name="ak_name_season" text="Season on field %s"/>
-        <text name="ak_name_bale" text="Grass harvest on field %s"/>
 
         <text name="ak_type_harvestMission" text="Harvest"/>
         <text name="ak_type_plowMission" text="Plow"/>
@@ -34,69 +27,30 @@
         <text name="ak_type_tedderMission" text="Ted"/>
         <text name="ak_type_baleMission" text="Bale straw"/>
         <text name="ak_type_baleWrapMission" text="Wrap"/>
-        <text name="ak_optional" text="(if needed)"/>
-        <text name="ak_doneMark" text="(done)"/>
-        <text name="ak_nowMark" text="(now)"/>
 
         <!-- details column is narrow: values at most about 22 characters -->
         <text name="ak_details_size" text="Size"/>
-        <text name="ak_details_kind_multi" text="Big contract"/>
-        <text name="ak_details_kind_chain" text="Chain"/>
-        <text name="ak_details_multiValue" text="%s, %d fields"/>
-        <text name="ak_details_kindValue_prep" text="Prepare field"/>
-        <text name="ak_details_kindValue_season" text="Season"/>
-        <text name="ak_details_kindValue_bale" text="Grass"/>
-        <text name="ak_details_tier" text="Tier"/>
         <text name="ak_details_approx" text="approx. %s"/>
-        <text name="ak_details_fields" text="Fields"/>
-        <text name="ak_details_multiHint" text="Accept"/>
-        <text name="ak_details_multiHintValue" text="1 field = all fields"/>
-        <text name="ak_details_stepN" text="Step %d"/>
-        <text name="ak_details_bonusPct" text="Bonus %d %%"/>
         <text name="ak_details_rating" text="Reward"/>
-        <text name="ak_details_pairHintValue" text="1 field = both fields"/>
         <text name="ak_details_vehicle" text="Reward"/>
-        <text name="ak_details_vehicleBonus" text="Whole pay as"/>
-        <text name="ak_details_vehicleAll" text="Vehicle for all %d fields"/>
-        <text name="ak_details_vehicleChain" text="Vehicle for whole chain"/>
-        <text name="ak_details_fieldPay" text="Pay for this field"/>
-        <text name="ak_details_fieldN" text="Field %s"/>
-        <text name="ak_details_partDone" text="done"/>
         <text name="ak_details_vehicleValue" text="Vehicle value"/>
 
         <text name="ak_lease_title" text="Lease vehicles?"/>
         <text name="ak_lease_question" text="Please make sure the spawn place at the shop is free - otherwise the contract fails. Lease vehicles?"/>
         <text name="ak_lease_spaceFree" text="Check: the spawn place seems to be free."/>
         <text name="ak_lease_spaceBlocked" text="Warning: the spawn place is blocked! Please move vehicles away first."/>
-        <text name="ak_lease_multi" text="Big contract: leased vehicles come once and stay until the last field (lease costs once, with the last field)."/>
         <text name="ak_lease_yes" text="Yes, lease"/>
         <text name="ak_lease_no" text="No"/>
 
-        <text name="ak_notify_accepted" text="Accepted: %s (%s steps)"/>
-        <text name="ak_notify_partDone" text="%s: field done, %s left"/>
-        <text name="ak_notify_fieldNext" text="%s: field %s done - please go on to field %s (%s left)"/>
-        <text name="ak_notify_stepDone" text="%s: step done! Please collect it in the contracts menu - the next step follows when the field is ready"/>
-        <text name="ak_notify_nextReady" text="%s: step %s of %s ready (field %s) - accept it in the contracts menu"/>
-        <text name="ak_notify_done" text="%s done! Chain bonus: %s"/>
-        <text name="ak_notify_ended" text="%s ended (next step could not be offered). Bonus for the finished steps: %s"/>
-        <text name="ak_notify_failed" text="%s failed - no chain bonus"/>
         <text name="ak_notify_spaceBlocked" text="Leasing not possible: the spawn place at the shop is blocked. Move vehicles away and accept again."/>
-        <text name="ak_notify_doneVehicle" text="%s done! Reward: %s"/>
         <text name="ak_notify_vehicleReady" text="Reward: %s is waiting at the shop!"/>
         <text name="ak_notify_vehicleBlocked" text="Reward %s: the spawn place at the shop is blocked - please move vehicles away."/>
         <text name="ak_notify_vehicleMoney" text="Reward %s not possible - %s paid instead."/>
-        <text name="ak_notify_limit" text="At most %s contract chains at the same time - please finish one first."/>
-        <text name="ak_notify_acceptedMulti" text="Accepted: %s"/>
-        <text name="ak_notify_acceptedBy" text="%s accepted: %s"/>
-        <text name="ak_notify_parallel" text="Tip: several players can work on the fields at the same time."/>
         <text name="ak_notify_takenContract" text="%s accepted: %s, field %s"/>
-        <text name="ak_notify_takenChain" text="%s accepted: %s"/>
+        <text name="ak_notify_takenOther" text="%s accepted: %s"/>
         <text name="ak_notify_collectedContract" text="%s collected: %s, field %s"/>
-        <text name="ak_notify_collectedChain" text="%s collected: %s"/>
+        <text name="ak_notify_collectedOther" text="%s collected: %s"/>
         <text name="ak_contract" text="contract"/>
-        <text name="ak_details_progress" text="Progress"/>
-        <text name="ak_details_progressFields" text="%d of %d fields done"/>
-        <text name="ak_details_progressSteps" text="%d of %d steps"/>
         <text name="ak_details_payAs" text="Reward"/>
         <text name="ak_details_payAsVehicle" text="as vehicle"/>
 
@@ -209,10 +163,9 @@
         <text name="akb_state_other" text="done by: %s"/>
         <text name="akb_head_gear" text="Leased vehicles"/>
         <text name="akb_head_rent" text="Rent"/>
-        <text name="akb_gear_line" text="Leased vehicles: %s. Rent %s"/>
         <text name="akb_gear_count" text="%s vehicles"/>
         <text name="akb_gear_none" text="There are no leased vehicles for this work."/>
-        <text name="akb_gear_changed" text="The set of vehicles has changed. You get: %s"/>
+        <text name="akb_gear_changed" text="The set of vehicles has changed. You get: %s. Rent: %s"/>
         <text name="akb_lease_total" text="Rent if you take leased vehicles for everything"/>
         <text name="akb_lease_paid" text="Rent for leased vehicles, taken off"/>
         <text name="akb_bonus" text="Bonus when everything is done (%s %%)"/>
@@ -313,8 +266,6 @@
         <!-- answer to the player who pressed the button -->
         <text name="akb_ok_accepted" text="Accepted. The contract is now under Running."/>
         <text name="akb_ok_queued" text="Is being started."/>
-        <text name="akb_ok_started" text="Here we go: %s on field %s."/>
-        <text name="akb_ok_startedLease" text="Here we go: %s on field %s. The leased vehicles are at the shop."/>
         <text name="akb_ok_settled" text="Collected: %s."/>
         <text name="akb_ok_settledNext" text="Collected: %s. Next: %s."/>
         <text name="akb_ok_cancelled" text="Contract cancelled."/>

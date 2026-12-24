@@ -15,11 +15,11 @@ local PLAN = [[
     delivery_progressValue delivery_what duration_long duration_months duration_now empty_active empty_customers empty_done
     empty_offers empty_title err_already err_busy err_field err_gear err_gone err_taken err_unknown farm_accepted farm_autoSettled
     farm_cancelled farm_delivered farm_deliveryHalf farm_done farm_doneVehicle farm_ended farm_lastDay farm_login farm_missed
-    farm_ready farm_rep farm_ripe farm_settled farm_sharedDone farm_started farm_stepDone gear_changed gear_line gear_none
+    farm_ready farm_rep farm_ripe farm_settled farm_sharedDone farm_started farm_stepDone gear_changed gear_none
     group_delivery group_evening group_long group_multi group_shared group_todo group_waiting harvest_hint head_optional head_pay
     head_work lease_total name_delivery name_evening name_grass name_multi name_prep name_season name_sharedDelivery name_sharedMulti
     off_limit off_noFarm off_noGear off_notReady off_notRipe off_otherFarm off_permission off_rep off_role off_server off_space
-    off_steps off_wait off_winter ok_accepted ok_cancelled ok_joined ok_queued ok_settled ok_settledNext ok_started ok_startedLease
+    off_steps off_wait off_winter ok_accepted ok_cancelled ok_joined ok_queued ok_settled ok_settledNext
     optional_hint rating_good rating_top rep_done rep_max rep_next rep_next1 rep_perk_bonus rep_perk_large rep_perk_premium
     rep_perk_time row_acceptedBy row_customer row_duration row_field row_fieldValue row_fruit row_until season_hint shared_bonus
     shared_hint shared_part shared_partValue state_failed state_finished state_missed state_open state_other state_paid state_pending

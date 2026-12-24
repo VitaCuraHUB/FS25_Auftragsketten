@@ -14,91 +14,6 @@ function AK.broadcast(event)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Ketten von 0.4.2: faellt weg, sobald AK.chains und die Ketten-Anzeige in AKUI.lua weg sind
----------------------------------------------------------------------------------------------------
-
--- AKUI.lua liest diese Werte einzeln aus dem Ereignis
-local OLD_SETTINGS = {"leaseConfirm", "bonusPercent", "nonFieldMediumReward", "nonFieldLargeReward", "bonusMax",
-    "rewardFloor", "rewardFloorExp", "rndGoodMin", "rndTopMin"}
-
-local function getChains()
-    local chains = {}
-    for _, id in ipairs(AK.chainOrder or {}) do
-        table.insert(chains, AK.chains[id])
-    end
-    return chains
-end
-
-local function writeChains(streamId, chains)
-    streamWriteUInt16(streamId, #chains)
-    for _, c in ipairs(chains) do
-        streamWriteUInt16(streamId, c.id)
-        streamWriteString(streamId, c.kind)
-        streamWriteUInt8(streamId, c.farmId or 0)
-        streamWriteInt32(streamId, c.fieldId or 0)
-        streamWriteString(streamId, c.status)
-        streamWriteUInt8(streamId, c.bonusPercent or 0)
-        streamWriteString(streamId, c.tier or "small")
-        streamWriteInt32(streamId, math.floor(c.estSum or 0))
-        streamWriteUInt8(streamId, c.current or 1)
-        streamWriteInt32(streamId, c.bonus or 0)
-        AK.writeVehicleStream(streamId, c.vehicle)
-        streamWriteUInt8(streamId, #c.steps)
-        for _, st in ipairs(c.steps) do
-            streamWriteString(streamId, st.type or "")
-            streamWriteString(streamId, table.concat(st.types or {}, " "))
-            streamWriteInt32(streamId, st.fieldId or 0)
-            streamWriteBool(streamId, st.optional == true)
-            streamWriteString(streamId, st.state)
-            streamWriteFloat32(streamId, st.reward or 0)
-            streamWriteUInt8(streamId, math.max(0, math.min(255, st.group or 0)))
-        end
-    end
-end
-
-local function readChains(streamId)
-    local chains = {}
-    local n = streamReadUInt16(streamId)
-    for _ = 1, n do
-        local c = {steps = {}}
-        c.id = streamReadUInt16(streamId)
-        c.kind = streamReadString(streamId)
-        c.farmId = streamReadUInt8(streamId)
-        c.fieldId = streamReadInt32(streamId)
-        if c.fieldId == 0 then
-            c.fieldId = nil
-        end
-        c.status = streamReadString(streamId)
-        c.bonusPercent = streamReadUInt8(streamId)
-        c.tier = streamReadString(streamId)
-        c.estSum = streamReadInt32(streamId)
-        c.current = streamReadUInt8(streamId)
-        c.bonus = streamReadInt32(streamId)
-        c.vehicle = AK.readVehicleStream(streamId)
-        local ns = streamReadUInt8(streamId)
-        for _ = 1, ns do
-            local st = {}
-            st.type = streamReadString(streamId)
-            if st.type == "" then
-                st.type = nil
-            end
-            st.types = AK.splitWords(streamReadString(streamId))
-            st.fieldId = streamReadInt32(streamId)
-            st.optional = streamReadBool(streamId)
-            st.state = streamReadString(streamId)
-            st.reward = streamReadFloat32(streamId)
-            st.group = streamReadUInt8(streamId)
-            if st.group == 0 then
-                st.group = nil
-            end
-            table.insert(c.steps, st)
-        end
-        table.insert(chains, c)
-    end
-    return chains
-end
-
----------------------------------------------------------------------------------------------------
 AKStateEvent = {}
 local AKStateEvent_mt = Class(AKStateEvent, Event)
 InitEventClass(AKStateEvent, "AKStateEvent")
@@ -108,9 +23,7 @@ function AKStateEvent.emptyNew()
 end
 
 function AKStateEvent.new()
-    local self = AKStateEvent.emptyNew()
-    self.chains = getChains()
-    return self
+    return AKStateEvent.emptyNew()
 end
 
 ---Eintraege {Schluessel = Wert} mit Anzahl davor
@@ -154,7 +67,6 @@ function AKStateEvent:writeStream(streamId, connection)
     end
     writeMap(streamId, AK.factors, function(s, v) streamWriteFloat32(s, v) end)
     writeMap(streamId, AK.vehicleRewards, AK.writeVehicleStream)
-    writeChains(streamId, self.chains)
 end
 
 function AKStateEvent:readStream(streamId, connection)
@@ -173,17 +85,12 @@ function AKStateEvent:readStream(streamId, connection)
     end
     self.factors = readMap(streamId, readNumber)
     self.vehicleRewards = readMap(streamId, AK.readVehicleStream)
-    for _, name in ipairs(OLD_SETTINGS) do
-        self[name] = self.settings[name]
-    end
-    self.chains = readChains(streamId)
     self:run(connection)
 end
 
 function AKStateEvent:run(connection)
     if connection:getIsServer() and g_server == nil then
         AK.onStateReceived(self)
-        AK.settings = self.settings
     end
 end
 

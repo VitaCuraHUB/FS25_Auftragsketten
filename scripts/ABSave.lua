@@ -124,7 +124,7 @@ local function set(list)
     return s
 end
 
-local KINDS = set(AK.KINDS2)
+local KINDS = set(AK.KINDS)
 local STATES = set({"offer", "active", "done", "ended", "missed", "cancelled"})
 local STEP_STATES = set({"pending", "ready", "queued", "running", "finished", "paid", "skipped", "missed", "failed"})
 

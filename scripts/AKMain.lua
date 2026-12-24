@@ -30,7 +30,7 @@ local function getSaveDir()
     return info ~= nil and info.savegameDirectory or nil
 end
 
----Auftragsbuch lesen. Nach einem Fehler wird es in dieser Sitzung nicht gespeichert, die Datei bleibt, wie sie ist.
+---Auftragsbuch lesen. Nach einem Fehler wird es in dieser Sitzung nicht gespeichert: die alte Datei bleibt (ABSave.lua kopiert sie mit).
 local function loadBook()
     AK.loadFailed = false
     local dir = getSaveDir()
@@ -123,7 +123,7 @@ function AK.onMissionLoaded()
         subscribe()
         logDiagnosis()
         addConsoleCommand("akStatus", "Auftragsbuch: alle Vertraege anzeigen", "consoleStatus", AK)
-        addConsoleCommand("akOffer", "Auftragsbuch: neues Angebot erzeugen (" .. table.concat(AK.KINDS2, "|") .. ")", "consoleOffer", AK)
+        addConsoleCommand("akOffer", "Auftragsbuch: neues Angebot erzeugen (" .. table.concat(AK.KINDS, "|") .. ")", "consoleOffer", AK)
         addConsoleCommand("akVehicles", "Auftragsketten: Fahrzeug-Zaehler je Auftragsart", "consoleVehicles", AK)
     else
         AK.settings = nil
@@ -320,7 +320,7 @@ end
 hookPlayerEvent(MissionStartEvent, "MissionStartEvent")
 hookPlayerEvent(MissionDismissEvent, "MissionDismissEvent")
 
----Einzelauftrag in Meldungen: Art und Feld, sonst der Titel des Spiels
+---Einzelauftrag in Meldungen: Art und Feld, sonst (Holz, Steine, Transport) der Titel des Spiels
 local function getContractArgs(mission)
     local t = AK.getTypeName(mission)
     local field = AK.getFieldId(mission)
@@ -337,7 +337,7 @@ function AK.notifyContract(farmId, who, mission, verb)
     if field ~= nil then
         AK.notify(farmId, "ak_notify_" .. verb .. "Contract", who, what, field)
     else
-        AK.notify(farmId, "ak_notify_" .. verb .. "Chain", who, what)
+        AK.notify(farmId, "ak_notify_" .. verb .. "Other", who, what)
     end
 end
 

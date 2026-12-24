@@ -4,7 +4,7 @@ local check, finish = T.suite()
 local W = dofileFn("book_world.lua")
 local F = dofileFn("book_fakes.lua")
 dofileFn("book_demo.lua")
-AK.settings = {}
+AK.settings = {maxActiveChainsPerFarm = 99, maxRunningSteps = 99}   -- in den Beispielen laeuft mehr, als ein Hof darf
 
 local function logged(text)
     for _, line in ipairs(T.log) do if string.find(line, text, 1, true) ~= nil then return true end end
@@ -166,7 +166,7 @@ select("c1")
 check(#frame:getMenuButtonInfo() == 4 and button("SPACE").text == "Annehmen" and button("X").text == "Mit Leihger\195\164ten"
     and button("C").showWhenPaused, "Tasten: Leertaste, X, C")
 press("SPACE")
-check(sent() == 1 and F.sent[1][1] == "accept" and F.sent[1][2] == "c1" and F.sent[1][3] == 1 and #W.dialogs == 0, "Annehmen ohne Rueckfrage gesendet")
+check(sent() == 1 and F.sent[1][1] == "accept" and F.sent[1][2] == "c1" and F.sent[1][3] == 0 and #W.dialogs == 0, "Annehmen ohne Rueckfrage gesendet")
 check(button("SPACE").disabled and button("X").disabled and not button("C").disabled, "bis zur Antwort grau, die Karte geht")
 press("SPACE")
 check(sent() == 1, "kein zweites Mal")

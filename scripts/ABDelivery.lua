@@ -146,12 +146,6 @@ end
 -- Angebote
 ---------------------------------------------------------------------------------------------------
 
-function trade.dropOffer(c)
-    AK.book.contracts[c.id] = nil
-    table.removeElement(AK.book.order, c.id)
-    AK.markDirty()
-end
-
 ---Name des Vertrags fuer Meldungen, siehe AK.argText
 function trade.getTitle(c)
     if c.kind ~= "delivery" then
@@ -208,7 +202,7 @@ local function dropSameOffers(new)
         local c = AK.getContract(id)
         if c.kind == "delivery" and not c.shared and c.state == "offer" and c.customer == new.customer
             and c.delivery.fillType == new.delivery.fillType then
-            trade.dropOffer(c)
+            AK.dropOffer(c)
         end
     end
 end
@@ -365,10 +359,9 @@ local function wasSomeoneOnline(c)
 end
 
 local function isOfferValid(c, stationInfo)
-    if not AK.cfg("bookDelivery") or (c.shared and not AK.cfg("bookShared")) or c.offerUntil < AK.cal.monthNo() then
+    if not AK.cfg("enabled") or not AK.cfg("bookDelivery") or (c.shared and not AK.cfg("bookShared")) then
         return false
-    end
-    if stationInfo == nil or stationInfo.owned then
+    elseif c.offerUntil < AK.cal.monthNo() or stationInfo == nil or stationInfo.owned then
         return false
     end
     local index = g_fillTypeManager:getFillTypeIndexByName(c.delivery.fillType)
@@ -383,7 +376,7 @@ local function check(c)
     local stationInfo = trade.getStation(d.stationId)
     if c.state == "offer" then
         if not isOfferValid(c, stationInfo) then
-            trade.dropOffer(c)
+            AK.dropOffer(c)
         end
     elseif c.state == "active" then
         if d.delivered >= d.liters - TOLERANCE then
@@ -439,7 +432,7 @@ AK.registerModule("lieferungen", {
         if g_server == nil then
             return
         end
-        if fillDue then
+        if fillDue and not AK.isFieldStateOld() then
             fillDue = false
             trade.fillSharedOffers()
             fillOffers()
@@ -479,7 +472,7 @@ AK.registerModule("lieferungen", {
             local c = AK.getContract(id)
             if c ~= nil and c.kind == "delivery" and not c.shared and c.forFarmId == farmId then
                 if c.state == "offer" then
-                    trade.dropOffer(c)
+                    AK.dropOffer(c)
                 else
                     endEarly(c, "akb_reason_farm")
                 end
