@@ -10,6 +10,7 @@
 local AK = Auftragsketten
 
 local T = AK.text
+local tollGoods, tollRows       -- Fabriken der Karte, weiter unten
 
 local CLOSED_COLOR = {done = "good", ended = "warn", missed = "bad", cancelled = "bad"}
 local OVER = {paid = true, skipped = true, missed = true, failed = true}
@@ -79,6 +80,9 @@ local function contractTitle(c)
         local goods = fillTitle(c.lot.fillType)
         return T("akb_name_lot", goods), goods
     end
+    if c.toll ~= nil then
+        return c.toll.name, fillTitle(c.toll.products[1].output)
+    end
     local fields = contractFields(c)
     if c.kind == "multi" then
         return T(c.shared and "akb_name_sharedMulti" or "akb_name_multi", #fields), T("akb_short_multi", stepTitle(c.steps[1]), #fields)
@@ -130,7 +134,7 @@ local function contractImage(c)
     if item ~= nil then
         return item.imageFilename
     end
-    local goods = c.delivery or c.lot
+    local goods = c.delivery or c.lot or (c.toll ~= nil and {fillType = c.toll.products[1].input}) or nil
     local image = goods == nil and customerImage(c.customer) or nil
     if image ~= nil and image ~= "" then
         return image
@@ -613,6 +617,63 @@ local function deliveryRows(c)
     return rows
 end
 
+---was ein Betrieb annimmt, "Weizen, Gerste"
+function tollGoods(t)
+    local names, seen = {}, {}
+    for _, product in ipairs(t.products) do
+        if not seen[product.input] then
+            seen[product.input] = true
+            table.insert(names, fillTitle(product.input))
+        end
+    end
+    return table.concat(names, ", ")
+end
+
+function tollRows(c, farmId)
+    local rows, t = {}, c.toll
+    local owner = c.state == "offer" and farmId or c.farmId
+    local fee = AK.toll.getFee(owner, t.stationId)
+    local product = t.products[1]
+    if c.state == "offer" then
+        add(rows, "text", T("akb_toll_offer", t.name), nil, nil, "white")
+        add(rows, "row", T("akb_toll_quota"), T("akb_toll_quotaValue", number(AK.toll.getFree(t.stationId)),
+            number(AK.toll.getQuota(t.stationId))))
+        add(rows, "row", T("akb_toll_fee"), T("akb_toll_percent", fee))
+        add(rows, "head", T("akb_toll_head"), nil, T("akb_head_pay"))
+        for _, p in ipairs(t.products) do
+            add(rows, "step", T("akb_toll_product", fillTitle(p.input), fillTitle(p.output)),
+                T("akb_toll_direct", AK.formatMoney(AK.toll.getDirect(p, 10000))), AK.formatMoney(AK.toll.getValue(p, 10000, fee)))
+        end
+        add(rows, "text", T("akb_toll_hint"))
+        local upgrade, total = AK.cfg("tollUpgradeLiters"), AK.book.tollTotal[t.stationId] or 0
+        if upgrade > total then
+            add(rows, "text", T("akb_toll_upgrade", number(upgrade - total)))
+        end
+        return rows
+    end
+    if c.state == "active" then
+        add(rows, "text", T("akb_toll_what", fillTitle(product.input), t.name, fillTitle(product.output), fee), nil, nil, "white")
+        add(rows, "row", T("akb_delivery_progress"), T("akb_delivery_progressValue", number(t.delivered), number(t.liters)))
+        add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(t.dueMonth)))
+        local liters = t.closing and t.delivered or t.liters
+        add(rows, "total", T("akb_toll_expected"), nil, AK.formatMoney(AK.toll.getValue(product, liters, fee)), "good")
+        add(rows, "amount", T("akb_toll_instead"), nil, AK.formatMoney(AK.toll.getDirect(product, liters)))
+    else
+        add(rows, "row", T("akb_row_goods"), T("akb_toll_product", fillTitle(product.input), fillTitle(product.output)))
+        if c.closeReason ~= "" then
+            add(rows, "row", T("akb_row_reason"), AK.argText("@" .. c.closeReason))
+        end
+    end
+    if t.done > 0 then
+        add(rows, "row", T("akb_toll_done"), T("akb_shared_liters", number(t.done)))
+        add(rows, "amount", T("akb_total_paid"), nil, AK.formatMoney(t.paid))
+    end
+    if c.acceptedBy ~= "" then
+        add(rows, "row", T("akb_row_acceptedBy"), c.acceptedBy)
+    end
+    return rows
+end
+
 local function fieldRows(c, farmId, sums)
     local rows = {}
     local months, last = contractSpan(c)
@@ -645,7 +706,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 -- Diese Aktionen teilen sich zwei Tasten: es gibt immer nur ein Paar, das erste moegliche von oben
-local PAIRS = {{"settle"}, {"start", "startLease"}, {"take", "takeLease"}, {"join"}, {"accept", "acceptLease"}}
+local PAIRS = {{"settle"}, {"start", "startLease"}, {"take", "takeLease"}, {"join"}, {"accept", "acceptLease"}, {"process"}}
 local LEASE = {startLease = true, takeLease = true, acceptLease = true}
 
 ---erstes Paar mit einem Knopf, der geht (onlyEnabled) oder den es ueberhaupt gibt
@@ -705,6 +766,8 @@ local function cancelConfirm(c, farmId, sums)
         table.insert(parts, T(c.delivery ~= nil and "akb_confirm_cancelSharedDelivery" or "akb_confirm_cancelShared"))
     elseif c.lot ~= nil then
         return T("akb_confirm_cancelLot")
+    elseif c.toll ~= nil then
+        return T("akb_confirm_cancelToll", number(c.toll.delivered))
     elseif c.delivery ~= nil then
         table.insert(parts, T("akb_confirm_cancelDelivery", AK.formatMoney(c.delivery.premium)))
     elseif c.vehicle ~= nil then
@@ -728,6 +791,22 @@ local function cancelConfirm(c, farmId, sums)
     return table.concat(parts, "\n")
 end
 
+---"Verarbeiten lassen": erst das Produkt waehlen, dann die Menge
+local function tollOptions(c, farmId)
+    local t, list = c.toll, {}
+    local fee, amounts = AK.toll.getFee(farmId, t.stationId), AK.toll.getAmounts(t.stationId)
+    for p, product in ipairs(t.products) do
+        local choice = {text = T("akb_toll_product", fillTitle(product.input), fillTitle(product.output)), options = {}}
+        for _, amount in ipairs(amounts) do
+            table.insert(choice.options, {arg = AK.toll.arg(p, amount.index), text = T("akb_toll_amount", number(amount.liters),
+                AK.formatMoney(AK.toll.getValue(product, amount.liters, fee)),
+                AK.formatMoney(AK.toll.getDirect(product, amount.liters)))})
+        end
+        table.insert(list, choice)
+    end
+    return list
+end
+
 ---Knoepfe eines Vertrags aus AK.getActions. Gleiche Aktion fuer mehrere Felder = ein Knopf mit Auswahl.
 local function contractActions(c, farmId, sums)
     local byId, off = {}, playerOff(farmId)
@@ -745,6 +824,10 @@ local function contractActions(c, farmId, sums)
                 args[i] = AK.argText(v)
             end
             button.off = button.off or T(a.off, unpack(args))
+        elseif a.id == "process" then
+            if #button.options == 0 then
+                button.options = tollOptions(c, farmId)
+            end
         else
             local st = c.steps[a.arg or 0]
             local option = {arg = a.arg or 0}
@@ -827,7 +910,7 @@ end
 local function valueOf(c, sums)
     if c.delivery ~= nil then
         return c.delivery.premium
-    elseif c.lot ~= nil then
+    elseif c.lot ~= nil or c.toll ~= nil then
         return sums.total
     end
     return c.vehicle ~= nil and c.vehicle.price or sums.total
@@ -845,6 +928,12 @@ local function openEntry(c, farmId)
         e.rows = lotRows(c, farmId)
         e.marks = {fields = {}, places = {}}
         e.customer = AKBookView.firstFit("customer", T("akb_lot_short", pricePer1000(c.lot.price)))
+    elseif c.toll ~= nil then
+        e.rows = tollRows(c, farmId)
+        e.marks = {fields = {}, places = {{name = c.toll.name, stationId = c.toll.stationId, x = c.toll.x, z = c.toll.z}}}
+        if c.state == "offer" then
+            e.sum = ""
+        end
     else
         e.rows = fieldRows(c, farmId, sums)
         e.marks = {fields = openFields(c, farmId), places = dropOffs(c, farmId)}
@@ -854,6 +943,13 @@ end
 
 local function offerEntry(c, farmId)
     local e = openEntry(c, farmId)
+    if c.toll ~= nil then
+        local free = number(AK.toll.getFree(c.toll.stationId))
+        e.customer = AKBookView.firstFit("customer", tollGoods(c.toll))
+        e.duration = T("akb_toll_free", free)
+        e.status = T("akb_status_toll", free)
+        return e
+    end
     if c.delivery ~= nil then
         e.duration = T("akb_until", monthName(c.delivery.dueMonth))
     elseif c.lot ~= nil then
@@ -902,6 +998,17 @@ end
 ---laufender Vertrag: Eintrag, ob es etwas zu tun gibt, Monat der naechsten Frist
 local function activeEntry(c, farmId)
     local e = openEntry(c, farmId)
+    if c.toll ~= nil then
+        local t = c.toll
+        local open = math.max(0, t.liters - t.delivered)
+        e.duration = T("akb_until", monthName(t.dueMonth))
+        if t.closing or open < 1 then
+            e.status, e.statusColor = T("akb_status_tollWait"), "good"
+            return e, false, t.dueMonth
+        end
+        e.status = T("akb_status_tollOpen", number(open))
+        return e, true, t.dueMonth
+    end
     if c.lot ~= nil then
         local lot = c.lot
         e.status = T("akb_status_lotActive", number(math.max(0, lot.liters - lot.delivered)), monthName(lot.dueMonth))
@@ -984,6 +1091,13 @@ local function doneEntry(c, farmId)
         e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
         e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
         e.rows = lotRows(c, farmId)
+        return e
+    end
+    if c.toll ~= nil then
+        e.sum = AK.formatMoney(c.toll.paid)
+        e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
+        e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
+        e.rows = tollRows(c, farmId)
         return e
     end
     local sums = earnings(c, farmId)
@@ -1089,6 +1203,8 @@ local function offerGroup(c)
         return "shared"
     elseif c.lot ~= nil then
         return "lots"
+    elseif c.toll ~= nil then
+        return "toll"
     elseif c.kind == "multi" or c.kind == "delivery" then
         return c.kind
     elseif c.kind == "evening" or c.kind ~= "season" and contractSpan(c) <= 0 then
@@ -1110,7 +1226,7 @@ function tabs.offers(farmId)
             addTo(groups, offerGroup(c), offerEntry(c, farmId))
         end
     end
-    return flatten({"lots", "evening", "long", "multi", "delivery", "shared"}, groups)
+    return flatten({"lots", "evening", "long", "multi", "delivery", "shared", "toll"}, groups)
 end
 
 function tabs.active(farmId)
@@ -1155,8 +1271,8 @@ local function collectCustomers(farmId)
         return byKey[key]
     end
     for _, c in ipairs(sortedContracts()) do
-        if c.lot ~= nil then
-            -- ein Los hat keinen Kunden
+        if c.lot ~= nil or c.toll ~= nil then
+            -- Lose und Fabriken haben keinen Kunden
         elseif AK.isTakingPart(c, farmId) then
             table.insert(get(c.customer, c.customerName).active, c)
         elseif isOfferFor(c, farmId) then
@@ -1164,7 +1280,7 @@ local function collectCustomers(farmId)
         end
     end
     for _, c in ipairs(AK.book.history[farmId] or {}) do
-        if c.lot == nil then
+        if c.lot == nil and c.toll == nil then
             table.insert(get(c.customer, c.customerName).done, c)
         end
     end

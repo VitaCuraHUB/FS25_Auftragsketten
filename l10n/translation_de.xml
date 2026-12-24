@@ -367,5 +367,38 @@
         <text name="akb_details_contract" text="Vertrag"/>
         <text name="akb_details_settle" text="Abrechnen"/>
         <text name="akb_details_settleValue" text="im Auftragsbuch"/>
+        <text name="akb_group_toll" text="Fabriken der Karte"/>
+        <text name="akb_name_toll" text="Verarbeitung: %s"/>
+        <text name="akb_btn_process" text="Verarbeiten lassen"/>
+        <text name="akb_toll_product" text="%s zu %s"/>
+        <text name="akb_toll_amount" text="%s Liter: rund %s (direkt verkauft %s)"/>
+        <text name="akb_toll_free" text="%s l frei"/>
+        <text name="akb_status_toll" text="Frei in diesem Monat: %s Liter"/>
+        <text name="akb_toll_offer" text="%s verarbeitet eure Ware gegen Lohn. Der Betrieb gehört niemandem und steht allen Höfen offen."/>
+        <text name="akb_toll_quota" text="Noch frei"/>
+        <text name="akb_toll_quotaValue" text="%s von %s Litern"/>
+        <text name="akb_toll_fee" text="Lohn des Betriebs"/>
+        <text name="akb_toll_percent" text="%d %% vom Wert"/>
+        <text name="akb_toll_head" text="Je 10.000 Liter"/>
+        <text name="akb_toll_direct" text="direkt %s"/>
+        <text name="akb_toll_hint" text="Bestellt hier, kippt am Gebäude ab. Bezahlt wird beim nächsten Monatswechsel zum Preis des Monats. Fehlende Nebenzutaten stellt der Betrieb und zieht ihren Wert ab."/>
+        <text name="akb_toll_upgrade" text="Noch %s Liter von allen Höfen, dann verarbeitet der Betrieb doppelt so viel."/>
+        <text name="akb_toll_what" text="Kippt %s bei %s ab. Zum Monatsende wird daraus %s, der Betrieb behält %d %%."/>
+        <text name="akb_toll_expected" text="Ihr bekommt rund"/>
+        <text name="akb_toll_instead" text="Direkt verkauft wären es"/>
+        <text name="akb_toll_done" text="Schon verarbeitet"/>
+        <text name="akb_status_tollOpen" text="Noch %s Liter abkippen"/>
+        <text name="akb_status_tollWait" text="Alles da. Geld zum Monatsende"/>
+        <text name="akb_confirm_cancelToll" text="Auftrag beenden? Schon abgekippt sind %s Liter. Die werden trotzdem verarbeitet und bezahlt. Ohne Strafe."/>
+        <text name="akb_off_tollFull" text="Der Betrieb ist in diesem Monat ausgebucht."/>
+        <text name="akb_ok_tollTaken" text="Bestellt. Kippt jetzt %s bei %s ab."/>
+        <text name="akb_ok_tollCancel" text="Beendet. Das Geld für die abgekippte Menge kommt zum Monatsende."/>
+        <text name="akb_farm_tollTaken" text="%s hat bei %s bestellt: %s Liter %s. Ware am Gebäude abkippen."/>
+        <text name="akb_farm_tollPaid" text="%s: %s Liter sind zu %s verarbeitet. Ihr bekommt %s."/>
+        <text name="akb_farm_tollUpgrade" text="%s wurde ausgebaut: jetzt %s Liter je Monat."/>
+        <text name="akb_reason_tollOver" text="die Zeit zum Abkippen ist um"/>
+        <text name="akb_reason_tollSold" text="das Gebäude wurde gekauft"/>
+        <text name="akb_reason_tollGone" text="das Gebäude ist nicht mehr da"/>
+        <text name="akb_reason_tollOff" text="die Fabriken der Karte sind abgeschaltet"/>
     </texts>
 </l10n>

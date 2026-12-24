@@ -48,6 +48,7 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
         <sourceFile filename="scripts/ABCustomers.lua"/>
         <sourceFile filename="scripts/ABDelivery.lua"/>
         <sourceFile filename="scripts/ABLots.lua"/>
+        <sourceFile filename="scripts/ABToll.lua"/>
         <sourceFile filename="scripts/ABShared.lua"/>
         <sourceFile filename="scripts/AKEvents.lua"/>
         <sourceFile filename="scripts/ABNet.lua"/>

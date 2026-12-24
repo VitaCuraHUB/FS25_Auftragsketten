@@ -367,5 +367,38 @@
         <text name="akb_details_contract" text="Contract"/>
         <text name="akb_details_settle" text="Collect"/>
         <text name="akb_details_settleValue" text="in the contract book"/>
+        <text name="akb_group_toll" text="Factories of the map"/>
+        <text name="akb_name_toll" text="Processing: %s"/>
+        <text name="akb_btn_process" text="Have it processed"/>
+        <text name="akb_toll_product" text="%s into %s"/>
+        <text name="akb_toll_amount" text="%s liters: about %s (sold directly %s)"/>
+        <text name="akb_toll_free" text="%s l free"/>
+        <text name="akb_status_toll" text="Free this month: %s liters"/>
+        <text name="akb_toll_offer" text="%s processes your goods for a fee. Nobody owns this business and every farm can use it."/>
+        <text name="akb_toll_quota" text="Still free"/>
+        <text name="akb_toll_quotaValue" text="%s of %s liters"/>
+        <text name="akb_toll_fee" text="Fee of the business"/>
+        <text name="akb_toll_percent" text="%d %% of the value"/>
+        <text name="akb_toll_head" text="Per 10,000 liters"/>
+        <text name="akb_toll_direct" text="directly %s"/>
+        <text name="akb_toll_hint" text="Order here and tip at the building. You are paid at the next change of month at that month's price. The business provides missing side ingredients and takes off their value."/>
+        <text name="akb_toll_upgrade" text="%s more liters from all farms and the business processes twice as much."/>
+        <text name="akb_toll_what" text="Tip %s at %s. At the end of the month it becomes %s, the business keeps %d %%."/>
+        <text name="akb_toll_expected" text="You get about"/>
+        <text name="akb_toll_instead" text="Sold directly it would be"/>
+        <text name="akb_toll_done" text="Already processed"/>
+        <text name="akb_status_tollOpen" text="%s liters left to tip"/>
+        <text name="akb_status_tollWait" text="All there. Money at the end of the month"/>
+        <text name="akb_confirm_cancelToll" text="End the order? %s liters are already tipped. They are still processed and paid. No penalty."/>
+        <text name="akb_off_tollFull" text="The business is fully booked this month."/>
+        <text name="akb_ok_tollTaken" text="Ordered. Now tip %s at %s."/>
+        <text name="akb_ok_tollCancel" text="Ended. The money for what you tipped comes at the end of the month."/>
+        <text name="akb_farm_tollTaken" text="%s ordered at %s: %s liters %s. Tip the goods at the building."/>
+        <text name="akb_farm_tollPaid" text="%s: %s liters are processed into %s. You get %s."/>
+        <text name="akb_farm_tollUpgrade" text="%s was expanded: now %s liters per month."/>
+        <text name="akb_reason_tollOver" text="the time for tipping is over"/>
+        <text name="akb_reason_tollSold" text="the building was bought"/>
+        <text name="akb_reason_tollGone" text="the building is gone"/>
+        <text name="akb_reason_tollOff" text="the factories of the map are switched off"/>
     </texts>
 </l10n>

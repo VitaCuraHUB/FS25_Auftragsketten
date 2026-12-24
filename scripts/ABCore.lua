@@ -132,7 +132,7 @@ end
 --         keys = {"u8", "str"} heisst feld[farmId][name]
 -- Ausser node und record ist nie etwas nil: leer ist 0, "" oder false (AK.fillFields).
 
-AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery", "lot"}
+AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery", "lot", "toll"}
 AK.GONE_FARM = 255      -- so eine Hofnummer vergibt das Spiel nie; die Nummer eines geloeschten Hofs bekommt der naechste neue
 
 local S, N, NO = true, true, false
@@ -154,6 +154,8 @@ AK.SCHEMA = {
         F("marketNext", "i32", S, N, nil, {"str"}),                 -- schon angekuendigt fuers naechste Jahr (Herbstsaat)
         F("marketSince", "u16", S, N),                              -- monthNo + 1 der letzten Ziehung, 0 = noch nie
         F("lotDrawn", "i32", S, NO, nil, {"str"}),                  -- wie oft eine Frucht schon ausgelost wurde
+        F("tollTotal", "i32", S, N, nil, {"str"}),                  -- Fabriken der Karte: verarbeitete Liter je Gebaeude, alle Hoefe
+        F("tollFarm", "i32", S, N, nil, {"u8", "str"}),             -- tollFarm[farmId][Gebaeude] = Liter
         F("broken", "bool", NO, N)                                  -- der Spielstand des Buchs war nicht lesbar, alles ruht
     },
     contract = {
@@ -185,7 +187,8 @@ AK.SCHEMA = {
         F("steps", "list", S, N, "step"),
         F("delivery", "record", S, N, "delivery"),
         F("parties", "list", S, N, "party"),
-        F("lot", "record", S, N, "lot")
+        F("lot", "record", S, N, "lot"),
+        F("toll", "record", S, N, "toll")
     },
     step = {
         F("type", "str", S, N),                 -- Auftragsart des Spiels, "" = noch offen
@@ -236,6 +239,28 @@ AK.SCHEMA = {
         F("sowTo", "u16", S, N),
         F("harvest", "u16", S, N),              -- ab hier ist die Ernte reif
         F("dueMonth", "u16", S, N)              -- letzter Monat, in dem der Festpreis gilt
+    },
+    toll = {                                    -- Fabriken der Karte: Angebot je Betrieb oder Auftrag eines Hofs
+        F("stationId", "str", S, N),            -- uniqueId des Gebaeudes
+        F("name", "str", S, N),
+        F("x", "f32", S, N),
+        F("z", "f32", S, N),
+        F("products", "list", S, N, "tollProduct"),     -- beim Auftrag genau eines
+        F("liters", "i32", S, N),               -- noch bestellt
+        F("delivered", "f32", S, N),            -- abgekippt, noch nicht verarbeitet
+        F("done", "i32", S, N),                 -- verarbeitet
+        F("paid", "i32", S, N),                 -- dafuer gezahlt
+        F("dueMonth", "u16", S, N),             -- ab diesem Monatswechsel wird zum ersten Mal verarbeitet
+        F("closing", "bool", S, N)              -- gekuendigt: das Gelieferte wird noch verarbeitet
+    },
+    tollProduct = {
+        F("input", "str", S, N),                -- Hauptzutat, die der Hof bringt
+        F("output", "str", S, N),               -- wertvollstes Produkt
+        F("parts", "list", S, N, "tollPart")
+    },
+    tollPart = {
+        F("fillType", "str", S, N),
+        F("ratio", "f32", S, N)                 -- je Liter Hauptzutat: > 0 Produkt, < 0 Nebenzutat, die der Betrieb stellt
     },
     party = {
         F("farmId", "u8", S, N),

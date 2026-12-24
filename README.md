@@ -39,6 +39,24 @@ A button that does not work right now is grey, and the page says why.
 | Delivery | sell an amount of your own goods at one selling point by a certain month; the premium comes on top of the normal price |
 | Together | with two or more farms online: each farm takes fields of one harvest and is paid for them, or all deliver to one place and share the premium by liters |
 
+### Factories of the map
+
+Buildings that belong to nobody process your goods for a fee: every production of the map without an owner (also one
+placed later), and the grain mill and the dairy of Zielonka. In the tab "Offers", group "Factories of the map":
+
+- **Have it processed:** choose the product, then 5,000, 10,000, 20,000 or 30,000 liters. The choice shows what you will
+  get and what selling the goods directly would give.
+- Tip the goods at the building. Nothing is sold and no money changes hands. Harvest contracts at the same place come first.
+- At the next change of month you are paid: amount of product x base price of that month, minus the fee (20 %, 15 % after
+  100,000 liters of your farm there) and minus the value of side ingredients the business provides. What is still missing
+  can be tipped one more month, then the order ends without penalty. Cancelled orders still pay what you tipped.
+- All farms share 30,000 liters per business and month. After 200,000 liters from all farms it doubles for good.
+- Once the order is full the business takes nothing from your trailer for as long as you keep tipping.
+- A farm that buys the building ends the business; running orders are paid.
+- Bought goods never make a profit: the pay per liter is capped below 1.1 times the best monthly price of the goods.
+  In the months with high prices the advantage is therefore smaller.
+- Only products that bring more than selling the goods directly are offered, at most three per ingredient.
+
 ### Pay
 
 - Every step has a **fixed pay** from the moment of the offer. You settle each step in the contract book and get its
@@ -126,6 +144,16 @@ profile folder. Values are read at server start; the players get them from the s
 | `contractFruits` | wheat barley oat canola sorghum maize soybean sunflower | crops in contracts |
 | `chainMinFieldHa`, `multiMinFieldHa` | 2, 0.5 | smallest field for one-field contracts / for big contracts |
 | `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 4, 1500 | fields of a big contract, largest distance in m |
+
+**Factories of the map**
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bookToll` | true | false: no factories of the map, running orders are paid |
+| `tollQuota`, `tollMin` | 30000, 5000 | liters per business and month for all farms; smallest order |
+| `tollFee`, `tollFeeLoyal`, `tollLoyalLiters` | 20, 15, 100000 | fee in %; fee of regular customers, from this many liters |
+| `tollUpgradeLiters` | 200000 | from all farms: the quota doubles; 0 = never |
+| `tollCap` | 1.09 | highest pay per liter of the main ingredient, times its best monthly price |
 
 **Customers and deliveries**
 

@@ -255,6 +255,8 @@ function AK.getNameArg(c)
         return AK.trade.getTitle(c)
     elseif c.kind == "lot" then
         return "@akb_name_lot|" .. AK.lots.getTitle(c)
+    elseif c.kind == "toll" then
+        return "@akb_name_toll|" .. c.toll.name
     end
     local fields = {}
     for _, st in ipairs(c.steps) do
@@ -541,8 +543,8 @@ end
 
 ---Bonus, den es fuer diesen Ausgang gibt
 local function getFinalBonus(c, state)
-    if c.kind == "lot" then
-        return 0        -- der Aufschlag kam schon bei jedem Verkauf
+    if c.kind == "lot" or c.kind == "toll" then
+        return 0        -- das Geld kam schon beim Verkauf oder Verarbeiten
     elseif c.kind == "delivery" then
         return (state == "done" or state == "ended") and AK.calcSums(c, c.farmId).bonus or 0
     elseif c.shared then
@@ -572,8 +574,8 @@ local function payOut(c, state)
 end
 
 local function notifyClosed(c, state)
-    if c.kind == "lot" then
-        return      -- meldet sich selbst (ABLots.lua)
+    if c.kind == "lot" or c.kind == "toll" then
+        return      -- meldet sich selbst (ABLots.lua, ABToll.lua)
     end
     if state == "done" and c.vehicle ~= nil then
         AK.notifyFarm(c.farmId, "akb_farm_doneVehicle", AK.getNameArg(c), c.vehicle.name)

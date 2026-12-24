@@ -22,7 +22,7 @@ local COLORS = {
 }
 
 -- nach diesen Wuenschen steht der Vertrag unter Laufende
-local OPENS_CONTRACT = {accept = true, acceptLease = true, take = true, takeLease = true, join = true}
+local OPENS_CONTRACT = {accept = true, acceptLease = true, take = true, takeLease = true, join = true, process = true}
 -- hier wird nicht gefragt, welches Feld gemeint ist
 local NO_CHOICE = {settle = true, cancel = true}
 
@@ -445,17 +445,33 @@ local function createFrame()
             return
         end
         local farmId = g_currentMission:getFarmId()
-        if #a.options == 1 or NO_CHOICE[a.id] then
+        if NO_CHOICE[a.id] then
             self:akbConfirm(e, a, a.options[1], farmId)
             return
         end
+        self:akbChoose(e, a, a.options, farmId)
+    end
+
+    -- eine Auswahl kann eine zweite nach sich ziehen (erst das Produkt, dann die Menge)
+    function cls:akbChoose(e, a, options, farmId)
+        local function take(option)
+            if option.options ~= nil then
+                self:akbChoose(e, a, option.options, farmId)
+            else
+                self:akbConfirm(e, a, option, farmId)
+            end
+        end
+        if #options == 1 then
+            take(options[1])
+            return
+        end
         local texts = {}
-        for i, option in ipairs(a.options) do
+        for i, option in ipairs(options) do
             texts[i] = option.text
         end
         OptionDialog.show(function(i)
-            if i ~= nil and a.options[i] ~= nil then
-                self:akbGuard(self.akbConfirm, e, a, a.options[i], farmId)
+            if i ~= nil and options[i] ~= nil then
+                self:akbGuard(function() take(options[i]) end)
             end
         end, T("akb_choice_title"), a.text, texts)
     end

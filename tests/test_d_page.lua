@@ -365,4 +365,19 @@ check(#T.notifications == notes + 1 and #W.dialogs == 0, "Seite zu: Antwort als 
 AK.callModules("onDeleteMap")
 check(M.frame == nil and M.mark == nil, "Karte weg: nichts bleibt")
 M.onDataChanged()
+---------------------------------------------------------------- Fabriken der Karte: erst das Produkt, dann die Menge
+
+W.dialogs, W.farmId = {}, 1
+wait(9000)
+local sentBefore = sent()
+frame:akbPress({key = "c1"}, {id = "process", text = "Verarbeiten lassen", options = {
+    {text = "A", options = {{arg = 11, text = "a1"}, {arg = 12, text = "a2"}}}, {text = "B", options = {{arg = 21, text = "b1"}}}}})
+dialog = W.lastDialog()
+check(dialog.kind == "option" and #dialog.options == 2 and dialog.options[2] == "B", "erst das Produkt")
+dialog.callback(1)
+dialog = W.lastDialog()
+check(dialog.kind == "option" and dialog.options[2] == "a2" and sent() == sentBefore, "dann die Menge")
+dialog.callback(2)
+check(sent() == sentBefore + 1 and F.sent[sent()][1] == "process" and F.sent[sent()][3] == 12, "gesendet mit der Wahl")
+
 return finish()

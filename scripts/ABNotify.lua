@@ -42,6 +42,9 @@ local function countOpen(farmId)
             if c.delivery ~= nil then
                 addDue(c.delivery.dueMonth)
             end
+            if c.toll ~= nil then
+                addDue(c.toll.dueMonth)
+            end
         end
     end
     return contracts, ready, due

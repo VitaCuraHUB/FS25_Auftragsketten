@@ -286,4 +286,34 @@ for _, customer in ipairs(AK.getBookEntries("customers", 1)) do check(customer.k
 AK.settings.bookLots, AK.settings.marketReport = false, false
 check(find("offers", "market") == nil and find("offers", lot) == nil, "abgeschaltet: nichts davon zu sehen")
 
+---------------------------------------------------------------- Fabriken der Karte
+
+EconomyManager = {getPriceMultiplier = function() return 1 end}
+local mill = {stationId = "muehle", name = "Getreidem\195\188hle", x = 10, z = 20, products = {
+    {input = "WHEAT", output = "FLOUR", parts = {{fillType = "FLOUR", ratio = 0.8}}}}}
+local offered = AK.addContract({kind = "toll", state = "offer", customerName = mill.name, offerUntil = 65535, toll = mill})
+e = find("offers", offered)
+check(e ~= nil and groupsOf("offers")["c" .. offered] == "Fabriken der Karte" and e.title == "Getreidem\195\188hle" and e.sum == "", "Betrieb unter Angebote")
+check(e.duration == "30000 l frei" and #e.actions == 1 and e.actions[1].text == "Verarbeiten lassen" and #e.actions[1].options == 1
+    and #e.actions[1].options[1].options == 4, "freies Kontingent, ein Produkt, vier Mengen")
+check(#rowsOf(e, "step") == 1 and has(e, "direkt"), "Vergleich mit dem direkten Verkauf")
+AKBookView.displayRows(e)
+AK.settings.tollQuota = 3000
+e = find("offers", offered)
+check(e.actions[1].off ~= nil and #e.actions[1].options == 0, "ausgebucht: grauer Knopf mit Grund")
+AK.settings.tollQuota = nil
+local running = AK.addContract({kind = "toll", state = "active", farmId = 1, customerName = mill.name, acceptedMonth = month, acceptedBy = "Anna",
+    toll = {stationId = "muehle", name = mill.name, x = 10, z = 20, products = mill.products, liters = 10000, delivered = 4000, dueMonth = month + 1}})
+e = find("active", running)
+check(e ~= nil and has(e, "4000") and has(e, "Anna") and e.actions[1].id == "cancel" and e.marks.places[1].stationId == "muehle", "laufender Auftrag")
+AKBookView.displayRows(e)
+AK.book.contracts[running] = nil
+table.removeElement(AK.book.order, running)
+AK.book.history[1] = {AK.fillFields({id = running, kind = "toll", state = "done", farmId = 1, customerName = mill.name, closedMonth = month,
+    toll = {stationId = "muehle", name = mill.name, products = mill.products, done = 10000, paid = 3974}}, "contract")}
+e = find("done", running)
+check(e ~= nil and e.sum == "3974 EUR" and has(e, "10000"), "erledigter Auftrag mit Lohn")
+AKBookView.displayRows(e)
+for _, customer in ipairs(AK.getBookEntries("customers", 1)) do check(customer.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden") end
+
 return finish()
