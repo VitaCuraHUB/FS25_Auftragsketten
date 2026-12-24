@@ -550,7 +550,30 @@ local function createFrame()
         self.akbPending, self.akbMessage = nil, nil
         self:akbGuard(self.akbSetupTabs)
         self:akbGuard(self.akbReload, true)
+        self:akbGuard(self.akbListExit)
         FocusManager:setFocus(self.akbList)
+    end
+
+    ---Steuerkreuz "hoch" auf dem ersten Eintrag verlaesst die Liste zu den Reitern. Sonst springt die Auswahl von der Gruppenzeile
+    ---darueber gleich zurueck, und die Reiter sind ohne Maus nicht erreichbar.
+    function cls:akbListExit()
+        local list = self.akbList
+        if not list.akbExit then
+            list.akbExit = true
+            local original = list.shouldFocusChange
+            list.shouldFocusChange = function(l, direction, ...)
+                if direction == FocusManager.TOP and (self.akbSelected or 1) <= self:akbNext(1, 1) then
+                    return true
+                end
+                if original ~= nil then
+                    return original(l, direction, ...)
+                end
+                return true
+            end
+        end
+        if FocusManager.linkElements ~= nil then
+            FocusManager:linkElements(list, FocusManager.TOP, self.akbPaging)
+        end
     end
 
     function cls:onFrameClose()
