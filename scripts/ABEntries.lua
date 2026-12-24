@@ -1,8 +1,1073 @@
 -- FS25_Auftragsketten - Auftragsbuch: macht aus AK.book die Eintraege der Menueseite
+--
+-- Hier steht, was die Seite zeigt, aber nichts von der Oberflaeche. Ein Eintrag ist entweder eine Gruppenzeile
+-- {header = true, key, title} oder ein Vertrag bzw. Kunde:
+--   key, title, listTitle, customer, sum, duration, durationColor, image, status, statusColor
+--   rows     Zeilen des Detailfelds, Arten siehe AKBookView.displayRows
+--   actions  Knoepfe {id, text, off, options = {{arg, text, confirm}}}, off = warum der Knopf grau ist
+--   marks    was "Auf Karte zeigen" zeigt: {fields = {Feldnummern}, stationId}
 
 local AK = Auftragsketten
 
----NOCH LEER: Eintraege eines Reiters ("offers", "active", "customers", "done") fuer diesen Hof
+local T = AK.text
+
+local CLOSED_COLOR = {done = "good", ended = "warn", missed = "bad", cancelled = "bad"}
+local OVER = {paid = true, skipped = true, missed = true, failed = true}
+
+---------------------------------------------------------------------------------------------------
+-- Werte als Text
+---------------------------------------------------------------------------------------------------
+
+local function monthName(monthNo)
+    return T("akb_month_" .. AK.cal.periodOf(monthNo))
+end
+
+local function number(v)
+    return g_i18n:formatNumber(math.floor(v + 0.5), 0)
+end
+
+local function area(ha)
+    return g_i18n:formatArea(ha, 1)
+end
+
+local function fillType(name)
+    return g_fillTypeManager:getFillTypeByName(name)
+end
+
+local function fillTitle(name)
+    local ft = fillType(name)
+    return ft ~= nil and ft.title or name
+end
+
+local function fruitTitle(name)
+    local desc = g_fruitTypeManager:getFruitTypeByName(name)
+    return desc ~= nil and desc.fillType ~= nil and desc.fillType.title or fillTitle(name)
+end
+
+local function farmName(farmId)
+    local farm = g_farmManager:getFarmById(farmId)
+    return farm ~= nil and farm.name or T("akb_other_farm")
+end
+
+local function stepTitle(st)
+    if st.type ~= "" then
+        return T("ak_type_" .. st.type)
+    end
+    local types = AK.splitWords(st.types)
+    return #types == 1 and T("ak_type_" .. types[1]) or T("akb_type_weeds")
+end
+
+-- alle Felder eines Vertrags, jedes einmal
+local function contractFields(c)
+    local list, seen = {}, {}
+    for _, st in ipairs(c.steps) do
+        if not seen[st.fieldId] then
+            seen[st.fieldId] = true
+            table.insert(list, st.fieldId)
+        end
+    end
+    return list
+end
+
+---Name des Vertrags und ein kuerzerer fuer die linke Liste
+local function contractTitle(c)
+    if c.delivery ~= nil then
+        local goods = fillTitle(c.delivery.fillType)
+        return T(c.shared and "akb_name_sharedDelivery" or "akb_name_delivery", goods), goods
+    end
+    local fields = contractFields(c)
+    if c.kind == "multi" then
+        return T(c.shared and "akb_name_sharedMulti" or "akb_name_multi", #fields), T("akb_short_multi", stepTitle(c.steps[1]), #fields)
+    end
+    local title = T("akb_name_" .. c.kind, fields[1])
+    return title, title
+end
+
+---Name eines Vertrags; ist er laenger als maxChars, die kurze Fassung
+function AK.getContractTitle(c, maxChars)
+    local title, short = contractTitle(c)
+    return string.len(title) <= maxChars and title or short
+end
+
+---------------------------------------------------------------------------------------------------
+-- Bilder
+---------------------------------------------------------------------------------------------------
+
+local function storeItem(filename)
+    return g_storeManager:getItemByXMLFilename(filename)
+end
+
+---Shop-Bild eines Leihgeraets, passend zu seiner Ausstattung
+local function vehicleImage(vehicle)
+    local item = storeItem(vehicle.filename)
+    if item == nil then
+        return nil
+    end
+    for name, id in pairs(vehicle.configurations or {}) do
+        local config = item.configurations ~= nil and item.configurations[name] ~= nil and item.configurations[name][id] or nil
+        if config ~= nil and config.vehicleIcon ~= nil and config.vehicleIcon ~= "" then
+            return config.vehicleIcon
+        end
+    end
+    return item.imageFilename
+end
+
+local function customerImage(key)
+    local customer = AK.getCustomer(key)
+    if customer == nil or customer.kind ~= "npc" then
+        return nil
+    end
+    local npc = g_npcManager:getNPCByName(customer.npcName)
+    return npc ~= nil and (npc.getImageFilename ~= nil and npc:getImageFilename() or npc.imageFilename) or nil
+end
+
+local function contractImage(c)
+    local item = c.vehicle ~= nil and storeItem(c.vehicle.xml) or nil
+    if item ~= nil then
+        return item.imageFilename
+    end
+    local image = c.delivery == nil and customerImage(c.customer) or nil
+    if image ~= nil and image ~= "" then
+        return image
+    end
+    local name = c.delivery ~= nil and c.delivery.fillType or c.fruit
+    local ft = name ~= "" and fillType(name) or nil
+    return ft ~= nil and ft.hudOverlayFilename or nil
+end
+
+---Leihgeraete eines Schritts: Bilder und Namen; nil = der Satz ist auf diesem PC nicht bekannt
+local function gearOf(st)
+    local vehicles = g_missionManager:getVehicleGroupFromIdentifier(st.type, st.leaseSize, st.leaseGroup)
+    if vehicles == nil then
+        return nil
+    end
+    local images, names = {}, {}
+    for _, vehicle in ipairs(vehicles) do
+        local item = storeItem(vehicle.filename)
+        if item ~= nil then
+            table.insert(images, vehicleImage(vehicle))
+            table.insert(names, AK.getVehicleName(item))
+        end
+    end
+    return images, table.concat(names, ", ")
+end
+
+---------------------------------------------------------------------------------------------------
+-- Schritte
+---------------------------------------------------------------------------------------------------
+
+---Fortschritt des laufenden Auftrags in Prozent, nil = das Auftrags-Objekt ist noch nicht da
+local function progressOf(st)
+    return st.mission ~= nil and math.floor((st.mission.completion or 0) * 100 + 0.5) or nil
+end
+
+-- Frist eines Schritts; solange er wartet, steht sie noch nicht fest und der geschaetzte Monat gilt
+local function dueOf(st)
+    return math.max(st.dueMonth, st.readyMonth)
+end
+
+local function isOwn(c, st, farmId)
+    return not c.shared or st.farmId == farmId
+end
+
+local function isFree(c, st)
+    return c.shared and st.farmId == 0 and not OVER[st.state]
+end
+
+-- noch nicht gestartet, und dieser Hof koennte es tun
+local function canStart(c, st, farmId)
+    return (st.state == "pending" or st.state == "ready") and (c.state == "offer" or isOwn(c, st, farmId) or isFree(c, st))
+end
+
+---Schritte eines Hofs, bei Gemeinschaftsvertraegen nur die uebernommenen Felder
+local function ownSteps(c, farmId)
+    local list = {}
+    for _, st in ipairs(c.steps) do
+        if isOwn(c, st, farmId) then
+            table.insert(list, st)
+        end
+    end
+    return list
+end
+
+---Geldsummen fuer diesen Hof. Bei einem Vertrag fuer mehrere Hoefe zaehlen nur seine Felder, solange er keins hat die freien:
+---AK.calcSums liefert dort den Bonus aller Hoefe zusammen.
+local function sumsOf(c, farmId)
+    if not c.shared or c.delivery ~= nil then
+        return AK.calcSums(c, farmId)
+    end
+    local sums = {bonusPercent = c.bonusPercent, fixed = 0, bonus = 0, paid = 0}
+    local hasOwn = #ownSteps(c, farmId) > 0
+    for _, st in ipairs(c.steps) do
+        local counts = isFree(c, st)
+        if hasOwn then
+            counts = st.farmId == farmId and st.state ~= "missed" and st.state ~= "failed"
+        end
+        if counts then
+            sums.fixed = sums.fixed + st.pay
+            sums.bonus = sums.bonus + AK.getSharedFieldBonus(c, st)
+            sums.paid = sums.paid + (st.state == "paid" and st.pay or 0)
+        end
+    end
+    sums.total = sums.fixed + sums.bonus
+    sums.open = sums.total - sums.paid
+    return sums
+end
+
+---Stand eines Schritts als Text und Farbe
+local function stepState(c, st, farmId)
+    local now = AK.cal.monthNo()
+    if c.state == "offer" then
+        if st.readyMonth > now then
+            return T("akb_state_pendingMonth", monthName(st.readyMonth))
+        elseif st.group == c.steps[1].group then
+            return T("akb_state_now"), "good"
+        end
+        return T("akb_state_then")
+    end
+    if CLOSED_COLOR[c.state] ~= nil and not OVER[st.state] then
+        return T("akb_state_dropped"), "dim"        -- der Vertrag war vorher zu Ende
+    elseif isFree(c, st) then
+        return T("akb_state_open"), "good"
+    end
+    local text, color
+    if st.state == "pending" then
+        text = st.readyMonth > now and T("akb_state_pendingMonth", monthName(st.readyMonth)) or T("akb_state_pending")
+    elseif st.state == "ready" then
+        text, color = T("akb_state_ready", monthName(st.dueMonth)), "warn"
+    elseif st.state == "running" then
+        local progress = progressOf(st)
+        text = progress ~= nil and T("akb_state_running", progress) or T("akb_state_runningPlain")
+    else
+        text = T("akb_state_" .. st.state)
+        color = ({finished = "good", paid = "good", missed = "bad", failed = "bad", skipped = "dim"})[st.state]
+    end
+    if isOwn(c, st, farmId) then
+        return text, color
+    elseif OVER[st.state] or st.state == "finished" then
+        return farmName(st.farmId) .. ": " .. text
+    end
+    return T("akb_state_other", farmName(st.farmId))
+end
+
+---------------------------------------------------------------------------------------------------
+-- Zeilen des Detailfelds
+---------------------------------------------------------------------------------------------------
+
+local function add(rows, kind, c1, c2, c3, color)
+    table.insert(rows, {kind = kind, c1 = c1, c2 = c2, c3 = c3, color = color})
+end
+
+---Arbeit mit Nummer, bei mehreren Feldern mit Feldnummer
+local function stepLabel(c, st, n)
+    if #contractFields(c) > 1 then
+        return T("akb_step_field", n, stepTitle(st), st.fieldId)
+    end
+    return T("akb_step_line", n, stepTitle(st))
+end
+
+local function addFieldRows(rows, c)
+    local fields = contractFields(c)
+    if #fields == 1 then
+        add(rows, "row", T("akb_row_field"), fields[1] .. ", " .. area(c.areaHa))
+    elseif #fields > 1 then
+        add(rows, "row", T("akb_row_fields"), T("akb_row_fieldValue", table.concat(fields, ", "), area(c.areaHa)))
+    end
+    if c.fruit ~= "" then
+        add(rows, "row", T("akb_row_fruit"), fruitTitle(c.fruit))
+    end
+end
+
+---Dauer in Monaten bis zum letzten Pflichtschritt und der Monat, in dem alles fertig sein muss
+local function contractSpan(c)
+    local months, last = 0, 0
+    for _, st in ipairs(c.steps) do
+        if not st.optional and not OVER[st.state] then
+            months = math.max(months, st.readyMonth - AK.cal.monthNo())
+            last = math.max(last, dueOf(st))
+        end
+    end
+    return months, last
+end
+
+local function durationText(months)
+    if months <= 0 then
+        return T("akb_duration_now")
+    elseif months == 1 then
+        return T("akb_duration_month1")
+    end
+    return T("akb_duration_months", months)
+end
+
+local function longDurationText(months)
+    local hours = math.floor(AK.cal.hoursPerMonth() * months + 0.5)
+    if hours <= 0 then
+        return durationText(months)
+    elseif months == 1 then
+        return T("akb_duration_long1", hours)
+    end
+    return T("akb_duration_long", months, hours)
+end
+
+---Pflichtschritte mit Lohn, freiwillige stehen getrennt darunter (addOptionalRows)
+local function addStepRows(rows, c, farmId)
+    add(rows, "head", T("akb_head_work"), nil, T("akb_head_pay"))
+    local n = 0
+    for _, st in ipairs(c.steps) do
+        if not st.optional then
+            n = n + 1
+            local state, color = stepState(c, st, farmId)
+            add(rows, "step", stepLabel(c, st, n), state, AK.formatMoney(st.pay), color)
+        end
+    end
+end
+
+---Zeile mit den Leihgeraeten eines Schritts
+local function addGearRow(rows, st, label)
+    if st.leaseGroup == 0 then
+        add(rows, "row", label, T("akb_gear_none"))
+        return
+    end
+    local images, names = gearOf(st)
+    if images == nil then
+        add(rows, "step", label, T("akb_gear_count", st.leaseCount), AK.formatMoney(st.leaseCost))
+    else
+        table.insert(rows, {kind = "gear", c1 = label, c3 = AK.formatMoney(st.leaseCost), images = images, names = names})
+    end
+end
+
+---Leihgeraete aller Pflichtschritte, die der Hof noch starten kann
+local function addGearRows(rows, c, farmId)
+    local total, count, n = 0, 0, 0
+    for _, st in ipairs(c.steps) do
+        if not st.optional then
+            n = n + 1
+            if canStart(c, st, farmId) then
+                if count == 0 then
+                    add(rows, "head", T("akb_head_gear"), nil, T("akb_head_rent"))
+                end
+                addGearRow(rows, st, stepLabel(c, st, n))
+                count = count + 1
+                total = total + st.leaseCost
+            end
+        end
+    end
+    if count > 1 and total > 0 then
+        add(rows, "amount", T("akb_lease_total"), nil, AK.formatMoney(total))
+    end
+end
+
+local function addOptionalRows(rows, c, farmId)
+    local first = true
+    for _, st in ipairs(ownSteps(c, farmId)) do
+        if st.optional then
+            if first then
+                first = false
+                add(rows, "head", T("akb_head_optional"), nil, T("akb_head_pay"))
+                add(rows, "text", T("akb_optional_hint"))
+            end
+            local state, color = "", nil
+            if c.state ~= "offer" then
+                state, color = stepState(c, st, farmId)
+            end
+            add(rows, "step", stepTitle(st), state, AK.formatMoney(st.pay), color)
+            if st.leaseGroup > 0 and canStart(c, st, farmId) then
+                addGearRow(rows, st, T("akb_head_gear"))
+            end
+        end
+    end
+end
+
+---Bonus und Gesamtsumme, bei Fahrzeug-Vertraegen der Wert des Fahrzeugs
+local function addTotalRows(rows, c, farmId, sums)
+    if sums.bonus > 0 then
+        add(rows, "amount", T(c.shared and "akb_bonus_field" or "akb_bonus", sums.bonusPercent), nil, AK.formatMoney(sums.bonus))
+    end
+    if c.vehicle ~= nil then
+        add(rows, "total", T("akb_total_vehicle"), nil, AK.formatMoney(c.vehicle.price), "good")
+        add(rows, "text", T("akb_vehicle_instead", c.vehicle.name, AK.formatMoney(c.vehicle.price)), nil, nil, "white")
+        add(rows, "text", T("akb_vehicle_hint", AK.formatMoney(sums.fixed + sums.bonus)))
+        return
+    end
+    local label = "akb_total"
+    if c.shared and c.state == "active" then
+        label = #ownSteps(c, farmId) > 0 and "akb_total_own" or "akb_total_free"
+    end
+    add(rows, "total", T(label), nil, AK.formatMoney(sums.total), "good")
+    if c.state == "offer" and not c.shared then
+        local extra = AK.getRepBonus(farmId, c.customer)
+        if extra > 0 and sums.bonus > 0 then
+            local level = AK.getRepLevel(AK.getRep(farmId, c.customer))
+            add(rows, "text", T("akb_bonus_rep", extra, T("akb_rep_level_" .. level), c.customerName))
+        end
+    elseif c.state == "active" and label ~= "akb_total_free" then
+        add(rows, "amount", T("akb_total_paid"), nil, AK.formatMoney(sums.paid))
+        add(rows, "amount", T("akb_total_open"), nil, AK.formatMoney(sums.open))
+    end
+end
+
+---wer bei einem Gemeinschaftsvertrag mitmacht
+local function addPartyRows(rows, c)
+    if #c.parties == 0 then
+        return
+    end
+    local all = 0
+    for _, p in ipairs(c.parties) do
+        all = all + p.amount
+    end
+    add(rows, "head", T("akb_head_parties"))
+    for _, p in ipairs(c.parties) do
+        local amount = c.delivery ~= nil and T("akb_shared_liters", number(p.amount)) or area(p.amount)
+        local percent = all > 0 and math.floor(p.amount / all * 100 + 0.5) or 0
+        add(rows, "row", T("akb_shared_part", farmName(p.farmId)), T("akb_shared_partValue", amount, percent))
+    end
+end
+
+local function addHints(rows, c, farmId)
+    local sows, harvest = false, nil
+    for _, st in ipairs(c.steps) do
+        sows = sows or st.type == "sowMission"
+        if canStart(c, st, farmId) then
+            if st.type == "harvestMission" and harvest == nil then
+                harvest = st
+            end
+            if st.state == "ready" and st.note ~= "" then
+                add(rows, "text", AK.argText("@" .. st.note), nil, nil, "warn")
+            end
+        end
+    end
+    if harvest ~= nil then
+        add(rows, "text", T("akb_harvest_hint", monthName(dueOf(harvest))), nil, nil, "white")
+        if sows and harvest.state == "pending" and c.kind == "season" then
+            add(rows, "text", T("akb_season_hint"))
+        end
+    end
+    if c.shared then
+        add(rows, "text", T("akb_shared_hint"))
+        add(rows, "text", T("akb_shared_bonus", AK.formatMoney(AK.getSharedExtra(c))))
+    end
+end
+
+local function deliveryRows(c)
+    local rows, d = {}, c.delivery
+    add(rows, "text", T("akb_delivery_what", number(d.liters), fillTitle(d.fillType), c.customerName), nil, nil, "white")
+    if c.state ~= "offer" then
+        add(rows, "row", T("akb_delivery_progress"), T("akb_delivery_progressValue", number(d.delivered), number(d.liters)),
+            nil, d.delivered >= d.liters and "good" or nil)
+    end
+    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(d.dueMonth)))
+    add(rows, "head", T("akb_delivery_got"))
+    add(rows, "amount", T("akb_delivery_value"), nil, AK.formatMoney(d.liters * d.price))
+    add(rows, "total", T("akb_delivery_premium", d.premiumPercent), nil, AK.formatMoney(d.premium), "good")
+    add(rows, "text", T("akb_delivery_hint"))
+    add(rows, "text", T("akb_delivery_noDirect"))
+    if c.shared then
+        add(rows, "text", T("akb_shared_split"))
+        addPartyRows(rows, c)
+    end
+    return rows
+end
+
+local function fieldRows(c, farmId, sums)
+    local rows = {}
+    local months, last = contractSpan(c)
+    add(rows, "row", T("akb_row_customer"), c.customerName)
+    addFieldRows(rows, c)
+    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(last)))
+    if c.state == "offer" then
+        add(rows, "row", T("akb_row_duration"), longDurationText(months))
+        local class = AK.getFactorClass(c.payFactor)
+        if class == "good" or class == "top" then
+            add(rows, "row", T("akb_row_rating"), T("akb_rating_" .. class), nil, "good")
+        end
+    end
+    addStepRows(rows, c, farmId)
+    addTotalRows(rows, c, farmId, sums)
+    add(rows, "gap")
+    addHints(rows, c, farmId)
+    addGearRows(rows, c, farmId)
+    addOptionalRows(rows, c, farmId)
+    addPartyRows(rows, c)
+    if c.acceptedBy ~= "" then
+        add(rows, "gap")
+        add(rows, "row", T("akb_row_acceptedBy"), c.acceptedBy)
+    end
+    return rows
+end
+
+---------------------------------------------------------------------------------------------------
+-- Knoepfe
+---------------------------------------------------------------------------------------------------
+
+-- Diese Aktionen teilen sich zwei Tasten: es gibt immer nur ein Paar, das erste moegliche von oben
+local PAIRS = {{"settle"}, {"start", "startLease"}, {"take", "takeLease"}, {"join"}, {"accept", "acceptLease"}}
+local LEASE = {startLease = true, takeLease = true, acceptLease = true}
+
+---erstes Paar mit einem Knopf, der geht (onlyEnabled) oder den es ueberhaupt gibt
+local function pickPair(byId, onlyEnabled)
+    for _, pair in ipairs(PAIRS) do
+        for _, id in ipairs(pair) do
+            if byId[id] ~= nil and (#byId[id].options > 0 or not onlyEnabled) then
+                return pair
+            end
+        end
+    end
+    return nil
+end
+
+---gilt fuer den Spieler an diesem PC; der Server prueft dasselbe noch einmal
+local function playerOff(farmId)
+    if farmId == FarmManager.SPECTATOR_FARM_ID then
+        return "akb_off_noFarm"
+    elseif not g_currentMission:getHasPlayerPermission("manageContracts") then
+        return "akb_off_permission"
+    end
+    return nil
+end
+
+local function leaseConfirm(st)
+    if not AK.cfg("leaseConfirm") then
+        return nil
+    end
+    local _, names = gearOf(st)
+    if names == nil or names == "" then
+        names = T("akb_gear_count", st.leaseCount)
+    end
+    return T("akb_confirm_lease", names, AK.formatMoney(st.leaseCost))
+end
+
+local function cancelConfirm(c, farmId, sums)
+    local parts = {}
+    local paid, lease = 0, 0
+    for _, st in ipairs(ownSteps(c, farmId)) do
+        if st.state == "paid" then
+            paid = paid + st.pay
+        elseif st.useLease and (st.state == "running" or st.state == "finished") then
+            lease = lease + st.leaseCost
+        end
+    end
+    if c.shared then
+        table.insert(parts, T(c.delivery ~= nil and "akb_confirm_cancelSharedDelivery" or "akb_confirm_cancelShared"))
+    elseif c.delivery ~= nil then
+        table.insert(parts, T("akb_confirm_cancelDelivery", AK.formatMoney(c.delivery.premium)))
+    elseif c.vehicle ~= nil then
+        table.insert(parts, T("akb_confirm_cancelVehicle", c.vehicle.name, AK.formatMoney(paid)))
+    else
+        table.insert(parts, T("akb_confirm_cancel", AK.formatMoney(paid), AK.formatMoney(sums.bonus)))
+    end
+    if lease > 0 then
+        table.insert(parts, T("akb_confirm_cancelLease", AK.formatMoney(lease)))
+    end
+    if AK.cfg("bookCustomers") then
+        table.insert(parts, T("akb_confirm_cancelRep", c.customerName))
+    end
+    return table.concat(parts, "\n")
+end
+
+---Knoepfe eines Vertrags aus AK.getActions. Gleiche Aktion fuer mehrere Felder = ein Knopf mit Auswahl.
+local function contractActions(c, farmId, sums)
+    local byId, off = {}, playerOff(farmId)
+    for _, a in ipairs(AK.getActions(c, farmId)) do
+        local button = byId[a.id]
+        if button == nil then
+            button = {id = a.id, text = T("akb_btn_" .. a.id), options = {}}
+            byId[a.id] = button
+        end
+        if off ~= nil then
+            button.off = T(off)
+        elseif a.off ~= nil then
+            local args = {}
+            for i, v in ipairs(a.offArgs or {}) do
+                args[i] = AK.argText(v)
+            end
+            button.off = button.off or T(a.off, unpack(args))
+        else
+            local st = c.steps[a.arg or 0]
+            local option = {arg = a.arg or 0}
+            if st ~= nil then
+                option.text = T("akb_choice_field", st.fieldId, stepTitle(st), AK.formatMoney(st.pay))
+            end
+            if a.id == "cancel" then
+                option.confirm = cancelConfirm(c, farmId, sums)
+            elseif LEASE[a.id] then
+                option.confirm = leaseConfirm(st or c.steps[1])
+            end
+            table.insert(button.options, option)
+        end
+    end
+    local list = {}
+    local function put(id)
+        local button = byId[id]
+        if button ~= nil then
+            if #button.options > 0 then
+                button.off = nil        -- ein Feld ist grau, ein anderes geht
+            end
+            table.insert(list, button)
+        end
+    end
+    for _, id in ipairs(pickPair(byId, true) or pickPair(byId, false) or {}) do
+        put(id)
+    end
+    put("cancel")
+    return list
+end
+
+---------------------------------------------------------------------------------------------------
+-- Eintraege
+---------------------------------------------------------------------------------------------------
+
+-- Felder, an denen noch etwas zu tun ist
+local function openFields(c, farmId)
+    local list, seen = {}, {}
+    for _, st in ipairs(c.steps) do
+        local mine = c.state == "offer" or isOwn(c, st, farmId) or isFree(c, st)
+        if mine and not OVER[st.state] and not seen[st.fieldId] then
+            seen[st.fieldId] = true
+            table.insert(list, st.fieldId)
+        end
+    end
+    return list
+end
+
+local function baseEntry(c)
+    local title, short = contractTitle(c)
+    return {
+        key = "c" .. c.id,
+        title = title,
+        listTitle = AKBookView.firstFit("title", title, short),
+        customer = AKBookView.firstFit("customer", c.customerName),
+        image = contractImage(c),
+        actions = {}
+    }
+end
+
+---Betrag, der in der Liste steht: Praemie, Wert des Fahrzeugs oder Gesamtsumme
+local function valueOf(c, sums)
+    if c.delivery ~= nil then
+        return c.delivery.premium
+    end
+    return c.vehicle ~= nil and c.vehicle.price or sums.total
+end
+
+---Eintrag eines Angebots oder laufenden Vertrags, ohne Dauer und Stand
+local function openEntry(c, farmId)
+    local e, sums = baseEntry(c), sumsOf(c, farmId)
+    e.actions = contractActions(c, farmId, sums)
+    e.sum = AK.formatMoney(valueOf(c, sums))
+    if c.delivery ~= nil then
+        e.rows = deliveryRows(c)
+        e.marks = {fields = {}, stationId = c.delivery.stationId}
+    else
+        e.rows = fieldRows(c, farmId, sums)
+        e.marks = {fields = openFields(c, farmId), stationId = ""}
+    end
+    return e
+end
+
+local function offerEntry(c, farmId)
+    local e = openEntry(c, farmId)
+    if c.delivery ~= nil then
+        e.duration = T("akb_until", monthName(c.delivery.dueMonth))
+    else
+        e.duration = durationText((contractSpan(c)))
+    end
+    if c.state == "offer" then
+        e.status = T("akb_status_offer", monthName(c.offerUntil))
+        e.statusColor = c.offerUntil <= AK.cal.monthNo() and "warn" or nil
+    else
+        e.status, e.statusColor = T("akb_status_sharedOpen"), "good"
+    end
+    return e
+end
+
+---wichtigster Schritt eines laufenden Vertrags in dieser Reihenfolge
+local URGENT = {finished = 1, ready = 2, running = 3, queued = 4, pending = 5}
+
+local function currentStep(c, farmId)
+    local best = nil
+    for _, st in ipairs(ownSteps(c, farmId)) do
+        local rank = URGENT[st.state]
+        -- ein freiwilliger Schritt, der vielleicht nie kommt, ist nicht das Naechste
+        if rank ~= nil and not (st.optional and st.state == "pending") then
+            if best == nil or rank < URGENT[best.state] or (rank == URGENT[best.state] and dueOf(st) < dueOf(best)) then
+                best = st
+            end
+        end
+    end
+    return best
+end
+
+local function hasFreeField(c)
+    for _, st in ipairs(c.steps) do
+        if isFree(c, st) then
+            return true
+        end
+    end
+    return false
+end
+
+---laufender Vertrag: Eintrag, ob es etwas zu tun gibt, Monat der naechsten Frist
+local function activeEntry(c, farmId)
+    local e = openEntry(c, farmId)
+    if c.delivery ~= nil then
+        local d = c.delivery
+        e.status = T("akb_status_delivery", number(math.max(0, d.liters - d.delivered)), monthName(d.dueMonth))
+        e.duration = T("akb_until", monthName(d.dueMonth))
+        if d.dueMonth <= AK.cal.monthNo() then
+            e.statusColor, e.durationColor = "warn", "warn"
+        end
+        return e, true, d.dueMonth
+    end
+    local st = currentStep(c, farmId)
+    if st == nil then
+        local free = hasFreeField(c)
+        e.status = T(free and "akb_status_free" or "akb_status_others")
+        e.duration = ""
+        return e, free, math.huge
+    end
+    local title, month = stepTitle(st), monthName(dueOf(st))
+    e.duration = T("akb_until", month)
+    if st.state == "finished" then
+        e.status, e.statusColor = T("akb_status_finished", title), "good"
+        e.duration, e.durationColor = T("akb_short_settle"), "good"
+    elseif st.state == "queued" then
+        e.status = T("akb_status_queued", title)
+    elseif st.state == "pending" then
+        e.status = T("akb_status_next", title)
+        e.duration = T("akb_short_wait")
+        if st.readyMonth > AK.cal.monthNo() then
+            e.status = T("akb_status_waiting", title, monthName(st.readyMonth))
+            e.duration = T("akb_state_pendingMonth", monthName(st.readyMonth))
+        end
+        return e, false, dueOf(st)
+    else
+        e.status = T("akb_status_" .. st.state, title, month)
+        if dueOf(st) <= AK.cal.monthNo() then
+            e.statusColor, e.durationColor = "warn", "warn"
+        end
+    end
+    return e, true, dueOf(st)
+end
+
+---Lohn, Bonus und abgezogene Miete eines geschlossenen Vertrags fuer diesen Hof
+local function earnings(c, farmId)
+    local pay, lease, bonus = 0, 0, c.bonus
+    for _, st in ipairs(ownSteps(c, farmId)) do
+        if st.state == "paid" then
+            pay = pay + st.pay
+            lease = lease + (st.useLease and st.leaseCost or 0)
+        end
+    end
+    if c.shared then
+        bonus = 0
+        for _, p in ipairs(c.parties) do
+            if p.farmId == farmId then
+                bonus = p.share
+            end
+        end
+    end
+    return pay, lease, bonus
+end
+
+local function doneEntry(c, farmId)
+    local e, rows = baseEntry(c), {}
+    local pay, lease, bonus = earnings(c, farmId)
+    local got = pay + bonus - lease
+    local asVehicle = c.vehicle ~= nil and c.state == "done"
+    e.sum = AK.formatMoney(asVehicle and c.vehicle.price or got)
+    e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
+    e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
+    add(rows, "row", T("akb_row_customer"), c.customerName)
+    if c.closeReason ~= "" then
+        add(rows, "row", T("akb_row_reason"), AK.argText("@" .. c.closeReason))
+    end
+    if c.delivery ~= nil then
+        add(rows, "row", T("akb_row_goods"), fillTitle(c.delivery.fillType))
+        add(rows, "row", T("akb_delivery_progress"),
+            T("akb_delivery_progressValue", number(c.delivery.delivered), number(c.delivery.liters)))
+    else
+        addFieldRows(rows, c)
+    end
+    if c.acceptedBy ~= "" then
+        add(rows, "row", T("akb_row_acceptedBy"), c.acceptedBy)
+    end
+    if #c.steps > 0 then
+        addStepRows(rows, c, farmId)
+        for _, st in ipairs(ownSteps(c, farmId)) do
+            if st.optional and st.state == "paid" then
+                add(rows, "step", stepTitle(st), stepState(c, st, farmId), AK.formatMoney(st.pay), "good")
+            end
+        end
+    else
+        add(rows, "gap")
+    end
+    if asVehicle then
+        add(rows, "total", T("akb_total_vehicle"), nil, AK.formatMoney(c.vehicle.price), "good")
+        add(rows, "text", T("akb_vehicle_got", c.vehicle.name, AK.formatMoney(c.vehicle.price)), nil, nil, "white")
+    else
+        if bonus > 0 then
+            local label = c.delivery ~= nil and "akb_delivery_got" or "akb_bonus_got"
+            add(rows, "amount", T(c.shared and "akb_shared_got" or label), nil, AK.formatMoney(bonus))
+        end
+        if lease > 0 then
+            add(rows, "amount", T("akb_lease_paid"), nil, AK.formatMoney(-lease))
+        end
+        add(rows, "total", T("akb_total_got"), nil, AK.formatMoney(got), "good")
+    end
+    addPartyRows(rows, c)
+    e.rows = rows
+    return e
+end
+
+---------------------------------------------------------------------------------------------------
+-- Reiter
+---------------------------------------------------------------------------------------------------
+
+---Gruppen mit ihren Eintraegen zu einer flachen Liste, leere Gruppen fallen weg
+local function flatten(order, groups)
+    local list = {}
+    for _, name in ipairs(order) do
+        if groups[name] ~= nil then
+            table.insert(list, {header = true, key = "h_" .. name, title = T("akb_group_" .. name)})
+            for _, e in ipairs(groups[name]) do
+                table.insert(list, e)
+            end
+        end
+    end
+    return list
+end
+
+local function addTo(groups, name, entry)
+    groups[name] = groups[name] or {}
+    table.insert(groups[name], entry)
+end
+
+local function sortedContracts()
+    local list = {}
+    for _, c in pairs(AK.book.contracts) do
+        table.insert(list, c)
+    end
+    table.sort(list, function(a, b) return a.id < b.id end)
+    return list
+end
+
+local function isParty(c, farmId)
+    for _, p in ipairs(c.parties) do
+        if p.farmId == farmId then
+            return true
+        end
+    end
+    for _, st in ipairs(c.steps) do
+        if st.farmId == farmId then
+            return true
+        end
+    end
+    return false
+end
+
+---Vertrag gehoert zu den laufenden dieses Hofs
+local function isActiveFor(c, farmId)
+    if c.state ~= "active" or farmId == FarmManager.SPECTATOR_FARM_ID then
+        return false
+    end
+    return c.shared and isParty(c, farmId) or c.farmId == farmId
+end
+
+---Vertrag steht fuer diesen Hof unter Angebote
+local function isOfferFor(c, farmId)
+    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") then
+        return false
+    end
+    if c.state == "offer" then
+        return c.forFarmId == 0 or c.forFarmId == farmId
+    end
+    return c.shared and c.state == "active" and not isActiveFor(c, farmId) and (c.delivery ~= nil or hasFreeField(c))
+end
+
+local function offerGroup(c)
+    if c.shared then
+        return "shared"
+    elseif c.kind == "multi" or c.kind == "delivery" then
+        return c.kind
+    elseif c.kind == "evening" or c.kind ~= "season" and contractSpan(c) <= 0 then
+        return "evening"
+    end
+    return "long"
+end
+
+local tabs = {}
+
+function tabs.offers(farmId)
+    local groups = {}
+    for _, c in ipairs(sortedContracts()) do
+        if isOfferFor(c, farmId) then
+            addTo(groups, offerGroup(c), offerEntry(c, farmId))
+        end
+    end
+    return flatten({"evening", "long", "multi", "delivery", "shared"}, groups)
+end
+
+function tabs.active(farmId)
+    local groups, dueMonths = {}, {}
+    for _, c in ipairs(sortedContracts()) do
+        if isActiveFor(c, farmId) then
+            local e, todo, due = activeEntry(c, farmId)
+            dueMonths[e] = {due, c.id}
+            addTo(groups, todo and "todo" or "waiting", e)
+        end
+    end
+    for _, group in pairs(groups) do
+        table.sort(group, function(a, b)
+            local x, y = dueMonths[a], dueMonths[b]
+            if x[1] ~= y[1] then
+                return x[1] < y[1]
+            end
+            return x[2] < y[2]
+        end)
+    end
+    return flatten({"todo", "waiting"}, groups)
+end
+
+function tabs.done(farmId)
+    local list = {}
+    for _, c in ipairs(AK.book.history[farmId] or {}) do
+        table.insert(list, doneEntry(c, farmId))
+    end
+    return list
+end
+
+---alle Kunden, mit denen der Hof zu tun hat oder haben koennte: Punkte, Angebote, laufende und erledigte Vertraege
+local function collectCustomers(farmId)
+    local byKey, order = {}, {}
+    local function get(key, name)
+        if byKey[key] == nil then
+            byKey[key] = {key = key, name = name, offers = {}, active = {}, done = {}}
+            table.insert(order, byKey[key])
+        elseif byKey[key].name == "" then
+            byKey[key].name = name
+        end
+        return byKey[key]
+    end
+    for _, c in ipairs(sortedContracts()) do
+        if isActiveFor(c, farmId) then
+            table.insert(get(c.customer, c.customerName).active, c)
+        elseif isOfferFor(c, farmId) then
+            table.insert(get(c.customer, c.customerName).offers, c)
+        end
+    end
+    for _, c in ipairs(AK.book.history[farmId] or {}) do
+        table.insert(get(c.customer, c.customerName).done, c)
+    end
+    for key in pairs(AK.book.rep[farmId] or {}) do
+        local customer = AK.getCustomer(key)
+        get(key, customer ~= nil and customer.name or "")
+    end
+    for _, k in ipairs(order) do
+        k.points = AK.getRep(farmId, k.key)
+        k.name = k.name ~= "" and k.name or T("akb_customer_unknown")
+    end
+    table.sort(order, function(a, b)
+        if a.points ~= b.points then
+            return a.points > b.points
+        elseif a.name ~= b.name then
+            return a.name < b.name
+        end
+        return a.key < b.key
+    end)
+    return order
+end
+
+local function addPerkRows(rows, farmId, k, isStation)
+    local perks = {}
+    local bonus = AK.getRepBonus(farmId, k.key)
+    if isStation then
+        -- den Satz einer Verkaufsstelle kennt nur ein Liefervertrag von ihr
+        for _, c in ipairs(k.offers) do
+            if c.delivery ~= nil and not c.shared then
+                perks[1] = T("akb_rep_perk_premium", c.delivery.premiumPercent)
+            end
+        end
+    elseif bonus > 0 then
+        table.insert(perks, T("akb_rep_perk_bonus", bonus))
+    end
+    if AK.canTakeTier(farmId, k.key, "large") then
+        table.insert(perks, T("akb_rep_perk_large"))
+    end
+    if AK.getRepExtraMonths(farmId, k.key) > 0 then
+        table.insert(perks, T("akb_rep_perk_time"))
+    end
+    if #perks > 0 then
+        add(rows, "head", T("akb_head_perks"))
+        for _, perk in ipairs(perks) do
+            add(rows, "row", perk)
+        end
+    end
+end
+
+---kurze Zeilen mit den Vertraegen eines Kunden
+local function addContractList(rows, headKey, list, value)
+    if #list == 0 then
+        return
+    end
+    add(rows, "head", T(headKey))
+    for _, c in ipairs(list) do
+        local title = contractTitle(c)
+        add(rows, "amount", title, nil, AK.formatMoney(value(c)))
+    end
+end
+
+local function customerEntry(k, farmId)
+    local customer = AK.getCustomer(k.key)
+    local isStation = customer ~= nil and customer.kind == "station"
+    local level, toNext = AK.getRepLevel(k.points)
+    local levelText, rows = T("akb_rep_level_" .. level), {}
+    local nextText = T("akb_rep_max")
+    if toNext == 1 then
+        nextText = T("akb_rep_next1", T("akb_rep_level_" .. (level + 1)))
+    elseif toNext ~= nil then
+        nextText = T("akb_rep_next", toNext, T("akb_rep_level_" .. (level + 1)))
+    end
+    local fulfilled = 0
+    for _, c in ipairs(k.done) do
+        fulfilled = fulfilled + (c.state == "done" and 1 or 0)
+    end
+    add(rows, "row", T("akb_row_rep"), levelText, nil, "good")
+    add(rows, "row", T("akb_rep_done"), tostring(fulfilled))
+    addPerkRows(rows, farmId, k, isStation)
+    local function openValue(c)
+        return valueOf(c, sumsOf(c, farmId))
+    end
+    addContractList(rows, "akb_tab_offers", k.offers, openValue)
+    addContractList(rows, "akb_tab_active", k.active, openValue)
+    addContractList(rows, "akb_tab_done", k.done, function(c)
+        local pay, lease, bonus = earnings(c, farmId)
+        return c.vehicle ~= nil and c.state == "done" and c.vehicle.price or pay + bonus - lease
+    end)
+    local kind = T(isStation and "akb_customer_station" or "akb_customer_farmer")
+    return {
+        key = "k" .. k.key,
+        title = k.name,
+        listTitle = AKBookView.firstFit("title", k.name),
+        customer = kind,
+        sum = levelText,
+        duration = "",
+        image = customerImage(k.key),
+        status = nextText,
+        rows = rows,
+        actions = {},
+        marks = isStation and {fields = {}, stationId = customer.stationId} or nil
+    }
+end
+
+function tabs.customers(farmId)
+    local list = {}
+    for _, k in ipairs(collectCustomers(farmId)) do
+        table.insert(list, customerEntry(k, farmId))
+    end
+    return list
+end
+
+---Eintraege eines Reiters ("offers", "active", "customers", "done") fuer diesen Hof
 function AK.getBookEntries(tab, farmId)
-    return {}
+    return tabs[tab](farmId)
 end

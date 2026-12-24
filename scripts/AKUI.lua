@@ -1,5 +1,6 @@
--- FS25_Auftragsketten - what the players see: tags in the contracts menu, details, the question
--- before leasing vehicles, messages
+-- FS25_Auftragsketten - Einzelauftraege im Auftragsmenue des Spiels: Marken, Details, Frage vor den Leihgeraeten, Meldungen
+--
+-- Das Auftragsbuch hat eine eigene Seite (AKBookMenu.lua). Hier steht nur der Hinweis bei einem Auftrag, der dazugehoert.
 
 local AK = Auftragsketten
 
@@ -10,40 +11,19 @@ AK.client = {
 }
 
 ---------------------------------------------------------------------------------------------------
--- State from the server
+-- Stand vom Server
 ---------------------------------------------------------------------------------------------------
 
+---ev = AKStateEvent: settings, factors, vehicleRewards
 function AK.onStateReceived(ev)
-    local s = {}
-    for k, v in pairs(AK.DEFAULTS) do
-        s[k] = v
-    end
-    s.leaseConfirm = ev.leaseConfirm
-    s.bonusPercent = ev.bonusPercent
-    s.nonFieldMediumReward = ev.nonFieldMediumReward
-    s.nonFieldLargeReward = ev.nonFieldLargeReward
-    s.bonusMax = ev.bonusMax
-    -- float32 on the way: round to the written precision
-    for _, name in ipairs({"rewardFloor", "rewardFloorExp", "rndGoodMin", "rndTopMin"}) do
-        if ev[name] ~= nil then
-            s[name] = math.floor(ev[name] * 1000 + 0.5) / 1000
-        end
-    end
-    AK.settings = s
-    AK.factors = ev.factors or {}
-    AK.vehicleRewards = ev.vehicleRewards or {}
-    AK.chains = {}
-    AK.chainOrder = {}
-    for _, c in ipairs(ev.chains) do
-        AK.chains[c.id] = c
-        table.insert(AK.chainOrder, c.id)
-    end
-    AK.rebuildIndex()
+    AK.settings = ev.settings
+    AK.factors = ev.factors
+    AK.vehicleRewards = ev.vehicleRewards
     AK.client.received = true
     AK.refreshContractsMenu()
 end
 
----the contracts page is open right now (the game reloads it by itself when it is opened)
+---die Auftragsseite ist gerade offen (beim Oeffnen laedt das Spiel sie selbst neu)
 function AK.isContractsPageOpen()
     local menu = g_inGameMenu
     local page = menu ~= nil and menu.pageContracts or nil
@@ -66,7 +46,7 @@ function AK.isContractsPageOpen()
     return false
 end
 
----new chain data: reload the contracts list only while the contracts page is open
+---neuer Stand: die offene Auftragsseite neu laden
 function AK.refreshContractsMenu()
     if AK.isContractsPageOpen() and g_inGameMenu.pageContracts.updateList ~= nil then
         pcall(g_inGameMenu.pageContracts.updateList, g_inGameMenu.pageContracts)
@@ -74,63 +54,66 @@ function AK.refreshContractsMenu()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Messages
+-- Meldungen
 ---------------------------------------------------------------------------------------------------
 
-local MONEY_ARG = {ak_notify_done = 2, ak_notify_ended = 2, ak_notify_vehicleMoney = 2}
+local MONEY_ARG = {ak_notify_vehicleMoney = 2}
 
-function AK.showNotification(farmId, key, args)
-    if g_currentMission == nil or g_currentMission.addIngameNotification == nil then
-        return
+-- rot: hier ging etwas verloren oder schief; akb_err_* und akb_off_* sind immer rot
+local CRITICAL = {ak_notify_failed = true, ak_notify_spaceBlocked = true, ak_notify_limit = true, ak_notify_vehicleBlocked = true,
+    akb_farm_missed = true, akb_farm_lastDay = true}
+-- blau: zur Kenntnis; alles andere ist gruen
+local INFO = {ak_notify_takenContract = true, ak_notify_collectedContract = true, akb_farm_accepted = true, akb_farm_started = true,
+    akb_farm_ready = true, akb_farm_ripe = true, akb_farm_ended = true, akb_farm_cancelled = true, akb_farm_login = true,
+    akb_farm_loginNoDue = true, akb_farm_deliveryHalf = true, akb_all_shared = true}
+
+function AK.getNotificationKind(key)
+    if CRITICAL[key] or string.sub(key, 1, 8) == "akb_err_" or string.sub(key, 1, 8) == "akb_off_" then
+        return FSBaseMission.INGAME_NOTIFICATION_CRITICAL
     end
-    if farmId ~= nil and farmId ~= 0 and g_currentMission.getFarmId ~= nil and g_currentMission:getFarmId() ~= farmId then
+    return INFO[key] and FSBaseMission.INGAME_NOTIFICATION_INFO or FSBaseMission.INGAME_NOTIFICATION_OK
+end
+
+---farmId 0 = an alle; args: bis zu vier Werte, uebersetzt wird hier (AK.argText)
+function AK.showNotification(farmId, key, args)
+    if farmId ~= nil and farmId ~= 0 and g_currentMission:getFarmId() ~= farmId then
         return
     end
     local a = {}
     for i = 1, 4 do
-        a[i] = args[i] or ""
-        -- texts of the mod and money are translated on this PC
-        if type(a[i]) == "string" then
-            a[i] = AK.argText(a[i])
-        end
+        a[i] = AK.argText(args[i] or "")
     end
     local mi = MONEY_ARG[key]
-    if mi ~= nil and tonumber(a[mi]) ~= nil and g_i18n ~= nil then
-        a[mi] = g_i18n:formatMoney(tonumber(a[mi]), 0, true, true)
+    if mi ~= nil and tonumber(a[mi]) ~= nil then
+        a[mi] = AK.formatMoney(tonumber(a[mi]))
     end
     local text = AK.text(key, a[1], a[2], a[3], a[4])
-    local kind = FSBaseMission.INGAME_NOTIFICATION_OK
-    if key == "ak_notify_failed" or key == "ak_notify_spaceBlocked" or key == "ak_notify_limit" or key == "ak_notify_vehicleBlocked" then
-        kind = FSBaseMission.INGAME_NOTIFICATION_CRITICAL
-    elseif key == "ak_notify_nextReady" or key == "ak_notify_accepted" or key == "ak_notify_acceptedMulti" or key == "ak_notify_acceptedBy"
-        or key == "ak_notify_parallel" or key == "ak_notify_takenContract" or key == "ak_notify_takenChain"
-        or key == "ak_notify_collectedContract" or key == "ak_notify_collectedChain" or key == "ak_notify_partDone" or key == "ak_notify_fieldNext" or key == "ak_notify_stepDone" then
-        kind = FSBaseMission.INGAME_NOTIFICATION_INFO or FSBaseMission.INGAME_NOTIFICATION_OK
-    end
-    g_currentMission:addIngameNotification(kind, text)
+    g_currentMission:addIngameNotification(AK.getNotificationKind(key), text)
+    AKBookMenu.showMessage(text)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Tags in the contracts list: "[Klein]", "[Mittel]", "[Gross]", "[Kette 2/3]", "[Grossauftrag 1/3]"
+-- Auftraege, die zu einem Vertrag gehoeren
 ---------------------------------------------------------------------------------------------------
 
-function AK.getTag(mission)
-    local tag = nil
-    local chain, index = AK.getEntry(mission)
-    if chain ~= nil then
-        local n = AK.getVisibleStepNumber(chain, index)
-        local total = AK.countVisibleSteps(chain)
-        if chain.kind == AK.KIND_MULTI then
-            tag = AK.text("ak_tag_multi", #chain.steps)
-        else
-            tag = AK.text("ak_tag_chain", n, total)
-        end
-    else
-        local size = AK.getSizeClass(mission)
-        if size ~= nil then
-            tag = AK.text("ak_tag_" .. size)
+---Vertrag eines Spiel-Auftrags oder nil
+function AK.getContractOfMission(mission)
+    for _, c in pairs(AK.book.contracts) do
+        for _, st in ipairs(c.steps) do
+            if st.mission == mission then
+                return c
+            end
         end
     end
+    return nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- Marken in der Auftragsliste: "[Klein]", "[Mittel]", "[Gross]", "[Fahrzeug]", "[Top]", "[Vertrag]"
+---------------------------------------------------------------------------------------------------
+
+---[Fahrzeug] und [Top] vor die Marke setzen
+function AK.addTagMarks(mission, tag)
     if AK.getVehicleReward(mission) ~= nil then
         tag = AK.text("ak_tag_vehicle") .. (tag ~= nil and (" " .. tag) or "")
     end
@@ -138,6 +121,14 @@ function AK.getTag(mission)
         tag = AK.text("ak_tag_top") .. (tag ~= nil and (" " .. tag) or "")
     end
     return tag
+end
+
+function AK.getTag(mission)
+    if AK.getContractOfMission(mission) ~= nil then
+        return AK.text("akb_tag_contract")
+    end
+    local size = AK.getSizeClass(mission)
+    return AK.addTagMarks(mission, size ~= nil and AK.text("ak_tag_" .. size) or nil)
 end
 
 AK.wrappedTitle = {}
@@ -168,63 +159,9 @@ local function wrapTitle(cls)
     end
 end
 
----one short line per step: "Grubbern (fertig)", "Saeen (jetzt)", "Duengen (falls noetig)"
-function AK.getStepLines(chain, index)
-    local lines = {}
-    local current = AK.getGroup(chain, index)
-    for g = 1, AK.getGroupCount(chain) do
-        if not AK.isGroupSkipped(chain, g) then
-            local parts = AK.getGroupParts(chain, g)
-            local st = chain.steps[parts[1]]
-            for _, i in ipairs(parts) do
-                if chain.steps[i].type ~= nil then
-                    st = chain.steps[i]
-                    break
-                end
-            end
-            local allDone = true
-            for _, i in ipairs(parts) do
-                local s = chain.steps[i].state
-                if s ~= "done" and s ~= "skipped" then
-                    allDone = false
-                end
-            end
-            local t = st.type or (st.types ~= nil and st.types[1]) or ""
-            local name = AK.getStepTypeTitle(t)
-            if allDone then
-                name = name .. " " .. AK.text("ak_doneMark")
-            elseif g == current then
-                name = name .. " " .. AK.text("ak_nowMark")
-            elseif st.optional and st.type == nil then
-                name = name .. " " .. AK.text("ak_optional")
-            end
-            table.insert(lines, name)
-        end
-    end
-    return lines
-end
-
-function AK.formatFields(fieldIds)
-    local ha = 0
-    local names = {}
-    for _, id in ipairs(fieldIds) do
-        ha = ha + AK.getFieldAreaHa(id)
-        table.insert(names, tostring(id))
-    end
-    local v = table.concat(names, ", ")
-    if ha > 0 and g_i18n ~= nil and g_i18n.formatArea ~= nil then
-        v = v .. " (" .. g_i18n:formatArea(ha, 1) .. ")"
-    end
-    return v
-end
-
----expected normal sum of the chain: the server sends it; fall back to our own estimate
-function AK.getChainSum(chain)
-    if chain.estSum ~= nil and chain.estSum > 0 then
-        return chain.estSum
-    end
-    return AK.estimateChainSum(chain)
-end
+---------------------------------------------------------------------------------------------------
+-- Details in der Auftragsliste
+---------------------------------------------------------------------------------------------------
 
 function AK.shortText(s, n)
     s = tostring(s or "")
@@ -241,152 +178,58 @@ function AK.formatMoney(v)
     return tostring(math.floor(v))
 end
 
----rows of a chain or vehicle reward: they go to the top, the menu cuts the list off after 6-7 rows
-local function addTopDetails(mission, top)
-    local vehicle, forBonus = AK.getVehicleReward(mission)
-    local chain, index = AK.getEntry(mission)
-    local function addVehicle()
-        if vehicle == nil then
-            return
-        end
-        local vTitle = AK.text("ak_details_vehicle")
-        if forBonus and chain ~= nil then
-            if chain.kind == AK.KIND_MULTI then
-                vTitle = AK.text("ak_details_vehicleAll", #chain.steps)
-            else
-                vTitle = AK.text("ak_details_vehicleChain")
-            end
-        end
-        table.insert(top, {title = vTitle, value = AK.shortText(vehicle.name, 22)})
-        table.insert(top, {title = AK.text("ak_details_vehicleValue"), value = AK.text("ak_details_approx", AK.formatMoney(vehicle.price or 0))})
+---Zeilen ganz oben, das Menue schneidet nach 6 bis 7 Zeilen ab
+local function getTopRows(mission)
+    local c = AK.getContractOfMission(mission)
+    if c ~= nil then
+        return {
+            {title = AK.text("akb_details_contract"), value = AK.getContractTitle(c, 22)},
+            {title = AK.text("akb_details_settle"), value = AK.text("akb_details_settleValue")}
+        }
     end
-    if chain == nil then
-        addVehicle()
-        return
+    local vehicle = AK.getVehicleReward(mission)
+    if vehicle == nil then
+        return {}
     end
-    -- short values: the details column of the contracts menu is narrow (about 22 characters)
-    local sum = AK.getChainSum(chain)
-    local bonus = AK.calcBonus(chain, sum)
-    local running = chain.status == "active" or chain.status == "done"
-    local multi = chain.kind == AK.KIND_MULTI
-    local fields = AK.getChainFields(chain)
-    local function addBonus()
-        -- with a vehicle there is no money bonus: the vehicle replaces the whole pay
-        if vehicle ~= nil then
-            addVehicle()
-            return
-        end
-        table.insert(top, {title = AK.text("ak_details_bonusPct", chain.bonusPercent or AK.cfg("bonusPercent")),
-            value = AK.text("ak_details_approx", AK.formatMoney(bonus))})
-    end
+    return {
+        {title = AK.text("ak_details_vehicle"), value = AK.shortText(vehicle.name, 22)},
+        {title = AK.text("ak_details_vehicleValue"), value = AK.text("ak_details_approx", AK.formatMoney(vehicle.price or 0))}
+    }
+end
 
-    if multi then
-        local t = chain.steps[1] ~= nil and chain.steps[1].type or ""
-        if running then
-            local done, rows = 0, {}
-            for _, st in ipairs(chain.steps) do
-                local pm = AK.findMission(st.type, st.fieldId)
-                local v = nil
-                if st.state == "done" or (pm ~= nil and pm.status == MissionStatus.FINISHED and pm.finishState == MissionFinishState.SUCCESS) then
-                    v = AK.text("ak_details_partDone")
-                    done = done + 1
-                elseif pm ~= nil then
-                    local c = pm.completion
-                    if pm.getCompletion ~= nil then
-                        local okC, cc = pcall(pm.getCompletion, pm)
-                        if okC and type(cc) == "number" then
-                            c = cc
-                        end
-                    end
-                    v = string.format("%d %%", math.floor((tonumber(c) or 0) * 100 + 0.5))
-                end
-                if v ~= nil then
-                    table.insert(rows, {title = AK.text("ak_details_fieldN", tostring(st.fieldId)), value = v})
-                end
-            end
-            table.insert(top, {title = AK.text("ak_details_progress"), value = AK.text("ak_details_progressFields", done, #chain.steps)})
-            for _, r in ipairs(rows) do
-                table.insert(top, r)
-            end
-            addBonus()
-        else
-            table.insert(top, {title = AK.text("ak_details_kind_multi"),
-                value = AK.text("ak_details_multiValue", AK.getStepTypeTitle(t), #chain.steps)})
-            table.insert(top, {title = AK.text("ak_details_multiHint"), value = AK.text("ak_details_multiHintValue")})
-            table.insert(top, {title = AK.text("ak_details_fields"), value = AK.formatFields(fields)})
-            addBonus()
-        end
-        if vehicle == nil then
-            -- the list shows the whole contract; the pay of this one field goes here
-            table.insert(top, {title = AK.text("ak_details_fieldPay"),
-                value = AK.text("ak_details_approx", AK.formatMoney(AK.round100(AK.getMissionReward(mission))))})
-        end
-    else
-        local lines = AK.getStepLines(chain, index)
-        if running then
-            local done, total = 0, 0
-            for g = 1, AK.getGroupCount(chain) do
-                if not AK.isGroupSkipped(chain, g) then
-                    total = total + 1
-                    local all = true
-                    for _, i in ipairs(AK.getGroupParts(chain, g)) do
-                        local s = chain.steps[i].state
-                        if s ~= "done" and s ~= "skipped" then
-                            all = false
-                        end
-                    end
-                    if all then
-                        done = done + 1
-                    end
-                end
-            end
-            table.insert(top, {title = AK.text("ak_details_progress"), value = AK.text("ak_details_progressSteps", done, total)})
-        else
-            table.insert(top, {title = AK.text("ak_details_kind_chain"), value = AK.text("ak_details_kindValue_" .. chain.kind)})
-            if #fields > 1 then
-                table.insert(top, {title = AK.text("ak_details_multiHint"), value = AK.text("ak_details_pairHintValue")})
-            end
-        end
-        if #fields > 1 then
-            table.insert(top, {title = AK.text("ak_details_fields"), value = AK.formatFields(fields)})
-        end
-        addBonus()
-        for n, line in ipairs(lines) do
-            table.insert(top, {title = AK.text("ak_details_stepN", n), value = line})
-        end
+---Zeile "Bezahlung: Gut bezahlt (+20 %)"
+function AK.addRatingRow(mission, details)
+    local f = AK.getFactor(mission)
+    if f ~= 1 then
+        local pct = math.floor((f - 1) * 100 + 0.5)
+        table.insert(details, {title = AK.text("ak_details_rating"),
+            value = AK.text("ak_rating_" .. AK.getFactorClass(f)) .. string.format(" (%+d %%)", pct)})
     end
-    table.insert(top, {title = AK.text("ak_details_tier"),
-        value = AK.text("ak_size_" .. (chain.tier or "small")) .. ", " .. AK.text("ak_details_approx", AK.formatMoney(AK.round100(sum + bonus)))})
 end
 
 function AK.addDetails(mission, details)
     if type(details) ~= "table" then
         return
     end
-    local top = {}
-    addTopDetails(mission, top)
-    for i, row in ipairs(top) do
+    for i, row in ipairs(getTopRows(mission)) do
         table.insert(details, i, row)
     end
+    if AK.getContractOfMission(mission) ~= nil then
+        return      -- der Lohn steht fest, Groesse und Zufall zaehlen nicht
+    end
     local size = AK.getSizeClass(mission)
-    if size ~= nil and AK.getEntry(mission) == nil then
+    if size ~= nil then
         local v = AK.text("ak_size_" .. size)
         local ha = AK.getAreaHa(mission)
-        if ha > 0 and g_i18n ~= nil and g_i18n.formatArea ~= nil then
+        if ha > 0 then
             v = v .. " (" .. g_i18n:formatArea(ha, 1) .. ")"
         end
         table.insert(details, {title = AK.text("ak_details_size"), value = v})
     end
-    local f = AK.getFactor(mission)
-    if f ~= 1 then
-        local pct = math.floor((f - 1) * 100 + 0.5)
-        local sign = pct >= 0 and "+" or ""
-        table.insert(details, {title = AK.text("ak_details_rating"),
-            value = AK.text("ak_rating_" .. AK.getFactorClass(f)) .. " (" .. sign .. pct .. " %)"})
-    end
+    AK.addRatingRow(mission, details)
 end
 
----collect dialog: say that the money is replaced by the vehicle
+---Abrechnung: das Fahrzeug ersetzt das Geld
 function AK.addFinishedDetails(mission, details)
     if type(details) ~= "table" or mission.finishState ~= MissionFinishState.SUCCESS or not AK.isPaidAsVehicle(mission) then
         return
@@ -447,42 +290,7 @@ local function wrapDetails(cls)
     end
 end
 
----amount for the contracts menu: a big contract shows its whole pay (all fields + bonus), a chain or
----big contract with a vehicle shows the vehicle value; nil = the normal reward. Only for offered and
----running contracts (the tally of a finished contract stays the real pay)
-function AK.getDisplayReward(mission)
-    if mission.status ~= MissionStatus.CREATED and mission.status ~= MissionStatus.RUNNING then
-        return nil
-    end
-    local chain = AK.getEntry(mission)
-    if chain == nil then
-        return nil
-    end
-    if chain.vehicle ~= nil and (chain.vehicle.price or 0) > 0 then
-        return chain.vehicle.price
-    end
-    if chain.kind == AK.KIND_MULTI then
-        local sum = AK.getChainSum(chain)
-        if sum > 0 then
-            return AK.round100(sum + AK.calcBonus(chain, sum))
-        end
-    end
-    return nil
-end
-
----menu hooks: while the list cell or the details are drawn, getReward gives the display value
-function AK.withDisplay(superFunc, self, ...)
-    local before = AK.displayActive
-    AK.displayActive = true
-    local res = {pcall(superFunc, self, ...)}
-    AK.displayActive = before
-    if not res[1] then
-        error(res[2])
-    end
-    return unpack(res, 2)
-end
-
----title and details of all contract types
+---Titel und Details aller Auftragsarten
 function AK.wrapMissionClasses()
     for _, cls in ipairs(AK.getMissionClasses()) do
         wrapTitle(cls)
@@ -492,8 +300,19 @@ function AK.wrapMissionClasses()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Question before leasing vehicles
+-- Frage vor den Leihgeraeten
 ---------------------------------------------------------------------------------------------------
+
+---Text der Frage; space: true = Platz am Shop frei, false = belegt, nil = unbekannt
+function AK.getLeaseQuestion(mission, space)
+    local text = AK.text("ak_lease_question")
+    if space == true then
+        text = text .. "\n\n" .. AK.text("ak_lease_spaceFree")
+    elseif space == false then
+        text = text .. "\n\n" .. AK.text("ak_lease_spaceBlocked")
+    end
+    return text
+end
 
 function AK.onLeaseDialog(yes)
     local p = AK.pendingLease
@@ -522,7 +341,7 @@ function AK.startContractHook(frame, superFunc, wantsLease, ...)
     if mission == nil then
         return superFunc(frame, wantsLease, ...)
     end
-    -- the farm limit and the like are checked by the game first: no question if it would fail anyway
+    -- Grenze des Hofs erreicht: das Spiel lehnt selbst ab, dann nicht erst fragen
     if g_missionManager ~= nil and g_currentMission ~= nil and g_missionManager:hasFarmReachedMissionLimit(g_currentMission:getFarmId()) then
         return superFunc(frame, wantsLease, ...)
     end
@@ -534,18 +353,8 @@ function AK.startContractHook(frame, superFunc, wantsLease, ...)
             space = free
         end
     end
-    local text = AK.text("ak_lease_question")
-    if space == true then
-        text = text .. "\n\n" .. AK.text("ak_lease_spaceFree")
-    elseif space == false then
-        text = text .. "\n\n" .. AK.text("ak_lease_spaceBlocked")
-    end
-    local chain = AK.getEntry(mission)
-    if chain ~= nil and chain.kind == AK.KIND_MULTI then
-        text = text .. "\n\n" .. AK.text("ak_lease_multi")
-    end
     AK.pendingLease = {frame = frame, superFunc = superFunc, wantsLease = wantsLease}
-    local ok, err = pcall(YesNoDialog.show, AK.onLeaseDialog, nil, text, AK.text("ak_lease_title"),
+    local ok, err = pcall(YesNoDialog.show, AK.onLeaseDialog, nil, AK.getLeaseQuestion(mission, space), AK.text("ak_lease_title"),
         AK.text("ak_lease_yes"), AK.text("ak_lease_no"))
     if not ok then
         AK.log("Rueckfrage nicht moeglich (%s) - starte direkt", tostring(err))
