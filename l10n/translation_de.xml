@@ -353,6 +353,7 @@
         <text name="akb_reason_away" text="von eurem Hof war in der Zeit niemand da"/>
         <text name="akb_reason_station" text="die Verkaufsstelle gibt es nicht mehr"/>
         <text name="akb_reason_stationOwned" text="die Verkaufsstelle gehört jetzt einem Hof"/>
+        <text name="akb_reason_field" text="auf dem Feld geht diese Arbeit nicht mehr"/>
         <text name="akb_reason_farm" text="der Hof wurde aufgelöst"/>
 
         <!-- Auftragsmenue des Spiels: Schritt eines Vertrags -->

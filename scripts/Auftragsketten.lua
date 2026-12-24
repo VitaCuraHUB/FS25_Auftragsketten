@@ -82,8 +82,6 @@ AK.DEFAULTS = {
 }
 
 AK.settings = nil
--- UEBERGANG: nur fuer AKEvents.lua und AKUI.lua bis 0.4.2, faellt beim Zusammenbau weg
-AK.chains, AK.chainOrder = {}, {}
 AK.forcing = false      -- server: we are generating a contract on a chosen field
 AK.dirty = false
 AK.isInitialized = false

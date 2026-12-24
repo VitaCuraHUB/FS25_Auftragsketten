@@ -113,7 +113,7 @@ AK.callModules("onStartMission")
 T.listener:deleteMap()
 Mission00.loadMission00Finished()
 g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
-AK.addContract({kind = "season", state = "active", farmId = 1})
+AK.addContract({kind = "delivery", state = "active", farmId = 1, delivery = {fillType = "WHEAT", liters = 10, dueMonth = 3}})
 run(10000)
 check(#T.notifications == 0, "erst nach dem naechsten Ladebildschirm")
 

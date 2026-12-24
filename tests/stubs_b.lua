@@ -125,6 +125,12 @@ function T.fakeBook()
     T.paid, T.farmNews, T.allNews, T.progressSent = {}, {}, {}, {}
     T.seen = nil    -- Funktion(farmId, from, to), sonst waren immer alle da
 
+    -- die echten Vertraege aus Paket A bleiben hier aus
+    local own = {Schritte = true, Vertraege = true, Fahrzeuge = true}
+    for i = #AK.modules, 1, -1 do
+        if own[AK.modules[i].name] then table.remove(AK.modules, i) end
+    end
+
     AK.pay = function(farmId, amount)
         if T.farms[farmId] == nil then return false end
         table.insert(T.paid, {farmId = farmId, amount = amount})

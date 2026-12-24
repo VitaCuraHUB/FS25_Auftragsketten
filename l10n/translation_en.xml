@@ -353,6 +353,7 @@
         <text name="akb_reason_away" text="nobody from your farm was there during that time"/>
         <text name="akb_reason_station" text="the selling station does not exist any more"/>
         <text name="akb_reason_stationOwned" text="the selling station belongs to a farm now"/>
+        <text name="akb_reason_field" text="this work is no longer possible on the field"/>
         <text name="akb_reason_farm" text="the farm was closed down"/>
 
         <!-- the game's own contracts menu: step of a contract -->
