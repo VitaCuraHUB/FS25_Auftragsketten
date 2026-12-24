@@ -87,11 +87,12 @@ for seed = 1, 3 do
         if hour % 7 == 0 then sim.settle() end
         sim.hour()
         if hour == 100 or hour == 200 then
+            -- Warteschlange leeren, dann eine Stunde fuer die Fristen
             T.gearFails = false
-            sim.settle()
+            for _ = 1, 5 do sim.settle() end
+            sim.hour()
             local states = {}
             for _, c in ipairs(sim.contracts(nil, "active")) do states[c.id] = string.gsub(sim.states(c), "queued", "ready") end
-            for farmId = 1, 2 do closed[farmId] = nil end
             sim.restart()
             sim.only({offerEvening = 2, offerPrep = 2, offerSeason = 2, offerBale = 1, offerMulti = 2})
             AK.settings.randomReward, AK.settings.vehicleReward, AK.settings.vehicleShare = true, true, 0.2
@@ -100,11 +101,11 @@ for seed = 1, 3 do
                 check(c ~= nil and sim.states(c) == before, "Neustart in Stunde " .. hour .. ": Zustaende bleiben, " .. before .. " / " .. (c ~= nil and sim.states(c) or "weg"))
             end
         end
+        if hour == 12 * 24 then sim.settle() end
         for farmId = 1, 2 do
             for _, c in ipairs(AK.book.history[farmId] or {}) do closed[c.id] = c end
         end
     end
-    sim.settle()
     local expected = {0, 0}
     for _, c in pairs(closed) do
         closedStates[c.state] = (closedStates[c.state] or 0) + 1

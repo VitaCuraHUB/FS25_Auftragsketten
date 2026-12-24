@@ -182,6 +182,10 @@ local function startStep(c, index)
     if AK.countServerMissions() > AK.cfg("maxRunningServer") then
         return "akb_off_server"
     end
+    local dueMonth = AK.getFinishMonth(st)
+    if dueMonth < AK.cal.monthNo() then
+        return "akb_err_field"      -- der Monat wechselte, waehrend der Start noch wartete
+    end
     AK.removeOpenMission(field)
     local fruit = AK.getSowFruit(c, st, field)
     if st.type == "sowMission" and fruit == nil then
@@ -199,7 +203,6 @@ local function startStep(c, index)
             return note
         end
     end
-    local dueMonth = AK.getFinishMonth(st)
     AK.setMissionDeadline(mission, dueMonth)
     AK.forcing = true
     g_missionManager:registerMission(mission, missionType)
@@ -366,7 +369,9 @@ function AK.abortStep(c, index)
     local st = c.steps[index]
     local mission = st.mission
     st.state = "failed"
-    if mission ~= nil and exists(mission) then
+    if mission == nil then
+        st.useLease = false     -- noch nicht gestartet: keine Miete
+    elseif exists(mission) then
         g_missionManager:cancelMission(mission)
         dismiss(mission)
     end

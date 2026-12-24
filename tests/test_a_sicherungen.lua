@@ -91,6 +91,37 @@ for _, group in ipairs(g_missionManager.missionVehicles.harvestMission.large) do
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Ein wartender Start hat noch keine Geraete: Kuendigen kostet keine Miete, im Buch steht auch keine
+---------------------------------------------------------------------------------------------------
+c = evening()
+sim.act(1, "acceptLease", c, 0)
+sim.act(1, "cancel", c, 0)
+check(c.state == "cancelled" and c.steps[1].state == "failed" and not c.steps[1].useLease and sim.money(1) == 0, "gekuendigt vor dem Start: keine Miete")
+
+---------------------------------------------------------------------------------------------------
+-- Der Monat wechselt, waehrend ein Start noch wartet: ohne Schuld zurueck, nicht gestartet und sofort verpasst
+---------------------------------------------------------------------------------------------------
+c = evening()
+sim.act(1, "accept", c, 0); sim.run(3000)
+sim.work(c, 1); sim.act(1, "settle", c, 1); sim.settle()
+sim.toHour(22)
+check(not c.steps[2].optional and c.steps[2].state == "ready", "Schritt 2 ist Pflicht und bereit: " .. sim.states(c))
+c.steps[2].dueMonth = AK.cal.monthNo()
+T.preparingHangs = true
+single = AK.generateOnField("mowMission", AK.getFieldById(2))
+g_missionManager:registerMission(single, g_missionManager:getMissionType("mowMission"))
+g_missionManager:startMission(single, 2, false)
+check(sim.act(1, "startLease", c, 2), "angestellt, ein anderer Auftrag wird noch vorbereitet")
+sim.month(); sim.run(1000)
+check(c.steps[2].state == "queued", "wartet ueber den Monatswechsel: " .. sim.states(c))
+T.preparingHangs = false
+single:finish(MissionFinishState.FAILED)
+g_missionManager:dismissMission(single)
+local balance = sim.money(1)
+sim.settle(); sim.hour()
+check(c.state == "ended" and c.closeReason == "akb_reason_field" and c.bonus > 0 and sim.money(1) == balance + c.bonus, "ohne Schuld beendet, keine Miete: " .. c.state .. " " .. c.closeReason)
+
+---------------------------------------------------------------------------------------------------
 -- Der Auftrag eines fertigen Schritts verschwindet: Lohn minus Miete, wie beim Abrechnen
 ---------------------------------------------------------------------------------------------------
 c = evening()
