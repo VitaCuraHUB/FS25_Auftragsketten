@@ -67,7 +67,8 @@ placed later), and the grain mill and the dairy of Zielonka. In the tab "Offers"
 - A farm that buys the building ends the business; running orders are paid.
 - Bought goods never make a profit: the pay per liter is capped below 1.1 times the best monthly price of the goods.
   In the months with high prices the advantage is therefore smaller.
-- Only products that bring more than selling the goods directly are offered, at most three per ingredient.
+- Only products that bring more than selling the goods directly are offered, at most three per ingredient. The grain mill and the dairy
+  always pay at least 8 % more than selling at the base price (`tollMinGain`).
 
 ### Pay
 

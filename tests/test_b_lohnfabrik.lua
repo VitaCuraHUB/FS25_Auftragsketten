@@ -367,4 +367,16 @@ for _, x in ipairs(AK.getBookEntries("customers", 1)) do
     check(x.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
 end
 
+-- teure Ernte (z. B. FS25_R3_HarvestProfit): die Muehle bietet trotzdem Mehl und Oel an, mit mindestens 8 % Vorteil
+local cheap = {}
+for _, name in ipairs({"WHEAT", "BARLEY", "OAT", "SORGHUM", "CANOLA", "SUNFLOWER"}) do cheap[name] = GOODS[name][2]; GOODS[name][2] = cheap[name] * 1.5 end
+world(6)
+local c = offer("mill")
+check(productIndex(c, "CANOLA", "CANOLA_OIL") ~= nil and productIndex(c, "WHEAT", "FLOUR") ~= nil, "teure Ernte: Raps zu Oel und Weizen zu Mehl im Angebot")
+for _, product in ipairs(c.toll.products) do
+    local gain = product.parts[1].ratio * GOODS[product.output][2] * 0.8 / GOODS[product.input][2]
+    check(gain >= 1.079, product.input .. ": mindestens 8 % mehr als direkt, " .. gain)
+end
+for name, price in pairs(cheap) do GOODS[name][2] = price end
+
 return finish()

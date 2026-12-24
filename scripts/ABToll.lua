@@ -22,9 +22,10 @@ AK.registerDefaults({
     tollFeeLoyal = 15,              -- ... fuer Stammkunden
     tollLoyalLiters = 100000,       -- ab so viel Litern eines Hofs bei diesem Betrieb
     tollUpgradeLiters = 200000,     -- so viel von allen Hoefen: Kontingent verdoppelt sich dauerhaft, 0 = nie
-    tollCap = 1.09                  -- hoechster Lohn je Liter Hauptzutat, mal ihr bester Monatspreis (unter 1,1 bleiben)
+    tollCap = 1.09,                 -- hoechster Lohn je Liter Hauptzutat, mal ihr bester Monatspreis (unter 1,1 bleiben)
+    tollMinGain = 1.08              -- Muehle und Molkerei der Karte: so viel bringt jedes Produkt mindestens gegenueber dem Verkauf
 })
-AK.FLOAT_KEYS.tollCap = true
+AK.FLOAT_KEYS.tollCap, AK.FLOAT_KEYS.tollMinGain = true, true
 
 toll.AMOUNTS = {5000, 10000, 20000, 30000}
 local MAX_PER_INPUT = 3         -- Produkte je Betrieb und Zutat
@@ -255,6 +256,11 @@ local function templateCandidates(template)
         if basePrice(r[1]) ~= nil and basePrice(r[2]) ~= nil then
             local product = newProduct(r[1], {{fillType = r[2], ratio = r[3]}})
             if product ~= nil then
+                -- teure Ernte (Mod oder Karte): die Ausbeute waechst mit, sonst haette die Muehle nichts anzubieten
+                local gain = r[3] * basePrice(r[2]) * (1 - AK.cfg("tollFee") / 100) / basePrice(r[1])
+                if gain < AK.cfg("tollMinGain") then
+                    product.parts[1].ratio = math.ceil(r[3] * AK.cfg("tollMinGain") / gain * 100) / 100
+                end
                 table.insert(list, product)
             end
         end
