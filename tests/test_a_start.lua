@@ -1,0 +1,225 @@
+-- Starten: Warteschlange, Geraete, Ablehnungen, Doppelklick, fremde Auftraege auf Vertragsfeldern
+local AK, sim = Auftragsketten, T.sim
+local check, finish = T.suite()
+
+sim.neutral()
+sim.listen()
+sim.planRates()
+T.npcWork, T.fieldDelay = true, 3000
+
+local function twoFields()
+    sim.field({id = 1, ha = 5, ripe = true, fruit = 1})
+    sim.field({id = 2, ha = 5, ripe = true, fruit = 1})
+end
+
+---Grossauftrag: Ernte auf n Feldern
+local function harvest(n, online)
+    sim.begin(6, {offerMulti = 1, multiTypes = "harvestMission", multiMinFields = n, multiMaxFields = n}, function()
+        for i = 1, n do sim.field({id = i, ha = 5, ripe = true, fruit = 1}) end
+    end, online)
+    return sim.contracts("multi", "offer")[1]
+end
+
+---------------------------------------------------------------------------------------------------
+-- Geraetefehler (F8, F9, Gefahr 3)
+---------------------------------------------------------------------------------------------------
+local c = harvest(2)
+local st = c.steps[1]
+local group = g_missionManager.missionVehicles.harvestMission[st.leaseSize][st.leaseGroup]
+check(st.leaseCount == 5 and st.leaseCost == 1300 and group.variant == "GRAIN", "Geraete stehen schon im Angebot")
+local files = st.leaseFiles
+T.gearFails = true
+sim.act(1, "acceptLease", c, 0)
+sim.run(1000)
+local mission = st.mission
+check(mission ~= nil and mission.vehiclesToLoad ~= group.vehicles and mission.vehicleGroupIdentifier == st.leaseGroup, "eigene Liste, derselbe Satz")
+sim.run(4000)
+check(st.state == "ready" and st.note == "akb_err_gear" and st.uniqueId == "" and st.mission == nil, "Geraetefehler: Schritt wieder bereit, mit Grund")
+check(c.state == "active" and sim.money(1) == 0 and sim.noted(1, "akb_err_gear") == 1, "Vertrag lebt, kostet nichts, eine Meldung")
+check(#group.vehicles == 5, "der gemeinsame Satz ist noch voll")
+check(mission.isDeleted and #g_missionManager.missions == 0 and g_fieldManager.fields[1].state.ripe, "Auftrag weg, das Feld ist noch reif")
+T.gearFails = false
+check(sim.act(1, "startLease", c, 1), "noch einmal")
+sim.run(4000)
+check(st.state == "running" and st.leaseFiles == files and #st.mission.vehicles == 5 and st.note == "", "zweiter Versuch laeuft mit demselben Satz")
+sim.work(c, 1); sim.act(1, "settle", c, 1)
+check(sim.money(1) == 15430 - 1300, "Lohn minus Miete")
+
+-- der Satz aus dem Angebot fehlt nach einer Aenderung der Mods: ein anderer passt auch
+c = harvest(2)
+st = c.steps[1]
+st.leaseFiles, st.leaseGroup = "gibtsnicht.xml", 99
+sim.act(1, "acceptLease", c, 0); sim.run(4000)
+check(st.state == "running" and st.leaseGroup ~= 99 and string.find(st.leaseFiles, "harvestMission_large_GRAIN") ~= nil, "Ersatz fuer einen fehlenden Satz")
+
+-- gar kein Satz: grauer Knopf, ohne Miete geht es
+c = harvest(2)
+for _, s in ipairs(c.steps) do s.leaseCount, s.leaseGroup = 0, 0 end
+check(sim.button(c, 1, "acceptLease").off == "akb_off_noGear" and sim.button(c, 1, "accept").off == nil, "ohne Geraetesatz nur mit eigenen Maschinen")
+
+-- Platz am Shop belegt
+T.spawnBlocked = true
+sim.act(1, "accept", c, 0); sim.run(3000)
+check(c.steps[1].state == "running", "ohne Miete egal")
+c = harvest(2)
+T.spawnBlocked = true
+sim.act(1, "acceptLease", c, 0); sim.run(3000)
+check(c.steps[1].state == "ready" and c.steps[1].note == "akb_off_space" and #g_missionManager.missions == 0, "Ausgabeplatz belegt: wieder bereit, mit Grund")
+T.spawnBlocked = false
+sim.act(1, "startLease", c, 1); sim.run(4000)
+check(c.steps[1].state == "running", "danach geht es")
+
+---------------------------------------------------------------------------------------------------
+-- Zwei Hoefe in derselben Sekunde (F11), haengende und abgelehnte Starts (F13, Gefahr 8)
+---------------------------------------------------------------------------------------------------
+local function twoChains()
+    sim.begin(6, {offerEvening = 2}, twoFields, {1, 2})
+    return sim.contracts("evening")[1], sim.contracts("evening")[2]
+end
+local a, b = twoChains()
+local _, key = sim.act(1, "accept", a, 0)
+check(key == "akb_ok_accepted", "Hof 1 nimmt an")
+sim.act(2, "acceptLease", b, 0)
+sim.run(5000)
+check(a.steps[1].state == "running" and b.steps[1].state == "running", "beide laufen, nacheinander gestartet")
+check(a.steps[1].mission.farmId == 1 and b.steps[1].mission.farmId == 2, "jeder fuer seinen Hof")
+
+a, b = twoChains()
+local broken = AK.getFieldById(a.steps[1].fieldId)
+sim.act(1, "accept", a, 0)
+broken.isMissionAllowed = false
+local validate = AbstractFieldMission.validate
+function AbstractFieldMission:validate() return validate(self) and self.field ~= broken end     -- das Spiel loescht ihn bei jedem Start
+sim.act(2, "accept", b, 0)
+sim.run(3000)
+check(a.steps[1].state == "queued" and b.steps[1].state == "running", "ein abgelehnter Start haelt den naechsten nicht auf")
+sim.run(130000)
+check(a.steps[1].state == "ready" and a.steps[1].note == "akb_err_field", "nach 60 Versuchen: bereit mit Grund (" .. a.steps[1].state .. ")")
+check(a.state == "active" and sim.noted(1, "akb_err_field") == 1, "eine Meldung, der Vertrag lebt")
+AbstractFieldMission.validate = validate
+sim.act(1, "start", a, 1); sim.run(3000)
+check(a.steps[1].state == "running", "spaeter klappt es")
+
+-- jemand anderes bereitet ewig vor
+a, b = twoChains()
+T.preparingHangs = true
+sim.act(1, "accept", a, 0); sim.run(2000)
+_, key = sim.act(2, "accept", b, 0)
+check(key == "akb_ok_accepted" and b.steps[1].state == "queued", "steht an")
+sim.run(70000)
+check(b.steps[1].state == "ready" and b.steps[1].note == "akb_off_server", "nach einer Minute zurueck an den Hof")
+_, key = sim.act(2, "start", b, 1)
+check(key == "akb_err_busy", "Antwort: es laeuft gerade ein anderer Start")
+T.preparingHangs = false
+sim.run(4000)
+check(b.steps[1].state == "running", "danach von selbst")
+
+-- alle Nummern vergeben: der Auftrag bleibt im Spiel liegen und muss weg
+a = twoChains()
+T.noFreeId = true
+sim.act(1, "accept", a, 0); sim.run(3000)
+check(a.steps[1].state == "ready" and a.steps[1].note == "akb_off_server" and #g_missionManager.missions == 0, "keine freie Nummer: aufgeraeumt")
+T.noFreeId = false
+
+---------------------------------------------------------------------------------------------------
+-- Doppelklick, zwei Spieler desselben Hofs, fremde Hoefe
+---------------------------------------------------------------------------------------------------
+a = twoChains()
+local ok
+check(sim.act(1, "accept", a, 0), "erster Klick")
+ok, key = sim.act(1, "accept", a, 0)
+check(not ok and key == "akb_err_already", "zweiter Klick auf Annehmen")
+ok, key = sim.act(2, "accept", a, 0)
+check(not ok and key == "akb_err_taken", "anderer Hof war zu langsam")
+sim.run(3000)
+ok, key = sim.act(1, "start", a, 1)
+check(not ok and key == "akb_err_already", "laeuft schon")
+check(#g_missionManager.missions == 1, "nur ein Auftrag im Spiel")
+check(#AK.getActions(a, 2) == 0 and not sim.act(2, "cancel", a, 0) and not sim.act(2, "settle", a, 1), "ein anderer Hof kann nichts tun")
+sim.work(a, 1)
+check(sim.act(1, "settle", a, 1), "abrechnen")
+ok, key = sim.act(1, "settle", a, 1)
+check(not ok and key == "akb_err_already" and sim.money(1) == 15430, "zweites Abrechnen: nichts doppelt")
+ok, key = AK.runBookAction(1, "accept", "c999", "Anna", 0)
+check(not ok and key == "akb_err_gone", "unbekannter Vertrag")
+check(not AK.runBookAction(1, "gibtsnicht", "c" .. a.id, "Anna", 0) and not AK.runBookAction(1, "accept", "unsinn", "Anna", nil), "Unsinn wird abgelehnt")
+check(sim.button(sim.contracts("evening", "offer")[1], 0, "accept").off == "akb_off_noFarm", "Zuschauer: grau")
+
+---------------------------------------------------------------------------------------------------
+-- Grenzen: 3 Einzelauftraege (F19), 4 Schritte, 3 Vertraege, 14 auf dem Server
+---------------------------------------------------------------------------------------------------
+sim.begin(6, {offerEvening = 4}, function()
+    for i = 1, 4 do sim.field({id = i, ha = 5, ripe = true, fruit = 1}) end
+    for i = 11, 14 do sim.field({id = i, ha = 1, grass = true}) end
+end)
+for i = 11, 13 do
+    local mt = g_missionManager:getMissionType("mowMission")
+    local m = AK.generateOnField("mowMission", AK.getFieldById(i))
+    g_missionManager:registerMission(m, mt)
+    check(g_missionManager:startMission(m, 1, false) == MissionStartState.OK, "Einzelauftrag " .. i)
+    sim.run(1000)
+end
+check(g_missionManager:hasFarmReachedMissionLimit(1), "drei Einzelauftraege: Grenze des Spiels")
+local list = sim.contracts("evening", "offer")
+check(#list == 4, "vier Angebote")
+for i = 1, 3 do sim.act(1, "accept", list[i], 0); sim.run(3000) end
+check(list[1].steps[1].state == "running" and list[3].steps[1].state == "running", "Vertragsschritte laufen trotzdem")
+local button = sim.button(list[4], 1, "accept")
+check(button.off == "akb_off_limit" and button.offArgs[1] == 3, "vierter Vertrag: grau")
+AK.settings.maxActiveChainsPerFarm, AK.settings.maxRunningSteps = 9, 3
+button = sim.button(list[4], 1, "accept")
+check(button.off == "akb_off_steps" and button.offArgs[1] == 3, "zu viele laufende Schritte")
+AK.settings.maxRunningSteps, AK.settings.maxRunningServer = 9, 6
+check(sim.button(list[4], 2, "accept").off == "akb_off_server" and AK.countServerMissions() == 6, "Server voll: gilt fuer alle Hoefe")
+AK.settings.maxRunningServer = 7
+check(sim.act(1, "accept", list[4], 0), "einer passt noch")
+sim.run(3000)
+check(list[4].steps[1].state == "running", "und laeuft")
+
+---------------------------------------------------------------------------------------------------
+-- Binden nur ueber uniqueId, Vertragsfelder sind reserviert (F12, Gefahr 4)
+---------------------------------------------------------------------------------------------------
+c = harvest(3)
+sim.act(1, "accept", c, 0); sim.run(3000)
+sim.work(c, 1); sim.act(1, "settle", c, 1); sim.settle()
+local field = AK.getFieldById(c.steps[1].fieldId)
+check(c.state == "active" and field.currentMission == nil, "ein Feld ist abgerechnet, der Vertrag laeuft weiter")
+for _ = 1, 20 do
+    local f = g_fieldManager:getFieldForMission()
+    check(f == nil or not AK.isReservedField(f:getId()), "das Spiel bekommt kein Vertragsfeld")
+end
+field.state.cut, field.state.ripe = false, true
+field:updateState()
+local m = AK.generateOnField("harvestMission", field)
+g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMission"))
+check(AK.getEntry(m) == nil and c.steps[1].state == "paid" and c.steps[1].uniqueId == "", "ein neuer Auftrag gleicher Art auf dem Feld gehoert nicht zum Vertrag")
+check(m:getReward() ~= c.steps[1].pay or AK.getEntry(m) == nil, "und bekommt seinen eigenen Lohn")
+check(g_missionManager:startMission(m, 2, false) == MissionStartState.OK, "ein anderer Hof kann ihn annehmen")
+sim.run(1000)
+m:finish(MissionFinishState.SUCCESS)
+g_missionManager:dismissMission(m)
+check(c.steps[1].state == "paid" and sim.money(1) == 15430 and sim.money(2) > 0, "sein Abrechnen aendert den Vertrag nicht")
+
+-- das eigene Menue des Spiels: Schritte lassen sich dort nicht annehmen, aber abrechnen
+sim.act(1, "start", c, 2); sim.run(3000)
+sim.work(c, 2)
+g_missionManager:dismissMission(c.steps[2].mission)
+check(c.steps[2].state == "paid" and sim.money(1) == 2 * 15430, "Abrechnen im Menue des Spiels zahlt denselben Lohn")
+
+-- ein nicht angenommener Auftrag des Spiels auf dem Feld stoert den Start nicht
+c = harvest(2)
+m = AK.generateOnField("harvestMission", AK.getFieldById(1))
+g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMission"))
+sim.act(1, "accept", c, 0); sim.act(1, "start", c, 2); sim.run(5000)
+check(m.isDeleted and sim.states(c) == "running running", "das Feld gehoert jetzt dem Vertrag: " .. sim.states(c))
+
+---------------------------------------------------------------------------------------------------
+-- Einzelauftrag und Angebot auf demselben Feld: wer zuerst beginnt, bekommt es
+---------------------------------------------------------------------------------------------------
+a, b = twoChains()
+m = AK.generateOnField("harvestMission", AK.getFieldById(a.steps[1].fieldId))
+g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMission"))
+check(g_missionManager:startMission(m, 2, false) == MissionStartState.OK, "Einzelauftrag angenommen")
+check(AK.getContract(a.id) == nil and AK.getContract(b.id) == b, "nur das Angebot auf diesem Feld ist weg")
+
+return finish()

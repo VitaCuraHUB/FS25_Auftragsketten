@@ -411,7 +411,15 @@ local function makeType(name, rewardPerHa, avail, apply, variant)
     end
     function cls:finish(state)
         AbstractFieldMission.finish(self, state)
-        if state == MissionFinishState.SUCCESS and cls.apply ~= nil then cls.apply(self.field, self) end
+        if state == MissionFinishState.SUCCESS and cls.apply ~= nil and T.fieldDelay == nil then cls.apply(self.field, self) end
+    end
+    -- wie im Spiel: Abrechnen macht das Feld fertig, auch nach einem Fehlschlag. T.fieldDelay: erst so viele Millisekunden danach
+    function cls:dismiss()
+        local isNew = self.status ~= MissionStatus.DISMISSED
+        AbstractMission.dismiss(self)
+        if isNew and cls.apply ~= nil and (self.finishState ~= MissionFinishState.SUCCESS or T.fieldDelay ~= nil) then
+            table.insert(T.fieldTasks, {wait = T.fieldDelay or 0, run = function() cls.apply(self.field, self) end})
+        end
     end
     return cls
 end
@@ -590,7 +598,8 @@ g_dedicatedServer = {}
 
 -- player requests (names in messages): the game's events call the mission manager
 T.users = {}
-g_currentMission.userManager = {getUserByConnection = function(_, c)
+g_fillTypeManager = {getFillTypeIndexByName = function() return nil end}
+g_currentMission.userManager = {getUsers = function() return {} end, getUserByConnection = function(_, c)
     local n = T.users[c]
     if n == nil then return nil end
     return {getNickname = function() return n end}
@@ -686,12 +695,26 @@ function VehicleLoadingData:load(cb, target, args)
     cb(target, {v}, T.loadFails and VehicleLoadingState.ERROR or VehicleLoadingState.OK, args)
 end
 
+T.fieldTasks = {}
+local function runFieldTasks(ms)
+    for i = #T.fieldTasks, 1, -1 do
+        local task = T.fieldTasks[i]
+        task.wait = task.wait - ms
+        if task.wait <= 0 then
+            table.remove(T.fieldTasks, i)
+            task.run()
+        end
+    end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Spielwelt mit Uhr, Wachstum, Hoefen und Spielern:
 --   T.sim.world{period = 6, online = {1}}   leere Karte im Monat 6, Hof 1 bis 3, wer gerade spielt
 --   T.sim.field{id = 5, ha = 3, ripe = true, fruit = 1, ...}    Feld mit Zustand (siehe Field)
 --   T.sim.start()                           Mod laden, Spielstand ist da
 --   T.sim.run(ms), T.sim.hour(n), T.sim.toHour(h), T.sim.month(n)     Zeit laeuft: Auftraege, Mod, Monatswechsel, Wachstum
+--   T.sim.settle()                          die Mod hat nach einem Monatswechsel oder Abrechnen alle Felder gemessen
+--   T.sim.restart()                         speichern, Server neu starten, laden
 ---------------------------------------------------------------------------------------------------
 
 local HOUR_MS = 60 * 60 * 1000
@@ -740,6 +763,7 @@ function T.sim.run(ms)
         g_missionManager:updateMissions()
         for _, m in ipairs({unpack(g_missionManager.missions)}) do if not m.isDeleted then m:update(500) end end
         T.listener:update(500)
+        runFieldTasks(500)
     end
 end
 
@@ -819,4 +843,151 @@ function T.sim.money(farmId)
     local sum = 0
     for _, m in ipairs(T.money) do if m.farmId == farmId then sum = sum + m.amount end end
     return sum
+end
+
+function T.sim.settle() T.sim.run(13000) end
+
+---Ruf und Rollen (ABCustomers.lua) sollen das Ergebnis nicht aendern: jeder darf alles, kein Zuschlag
+function T.sim.neutral()
+    local AK = Auftragsketten
+    function AK.canTakeTier() return true end
+    function AK.getRepBonus() return 0 end
+    function AK.roleAllows() return true end
+end
+
+---Loehne je ha aus dem Bauplan, Abschnitt 4
+function T.sim.planRates()
+    for name, rate in pairs({harvestMission = 2750, baleMission = 2420, cultivateMission = 2530, sowMission = 2200, plowMission = 3080,
+        stonePickMission = 2420, fertilizeMission = 1650, herbicideMission = 1650}) do T.types[name].rewardPerHa = rate end
+end
+
+-- nur was laut AK.SCHEMA im Spielstand steht
+local function copySaved(t, schemaName)
+    local AK, copy = Auftragsketten, {}
+    local function copyValue(f, v)
+        if f.typ == "record" then return v ~= nil and copySaved(v, f.of) or nil end
+        if f.typ == "list" then local list = {} for i, item in ipairs(v) do list[i] = copySaved(item, f.of) end return list end
+        return v
+    end
+    local function copyKeys(f, v, depth)
+        if depth > #f.keys then return copyValue(f, v) end
+        local out = {}
+        for key, sub in pairs(v) do out[key] = copyKeys(f, sub, depth + 1) end
+        return out
+    end
+    for _, f in ipairs(AK.SCHEMA[schemaName]) do
+        if f.save then copy[f.name] = f.keys ~= nil and copyKeys(f, t[f.name], 1) or f.keys == nil and copyValue(f, t[f.name]) or nil end
+    end
+    return AK.fillFields(copy, schemaName)
+end
+
+---Speichern und Neustart. Ohne die echte Speicherdatei (Paket C) merkt sich der Nachbau das Buch nach AK.SCHEMA.
+---Fertige, nicht abgerechnete Auftraege stehen danach nicht mehr in der Auftragskarte (wie im Spiel).
+function T.sim.restart()
+    local AK = Auftragsketten
+    local book, order = copySaved(AK.book, "book"), {unpack(AK.book.order)}
+    FSCareerMissionInfo:saveToXMLFile()
+    T.listener:deleteMap()
+    AK.stepByUid = {}
+    for _, m in ipairs(g_missionManager.missions) do
+        if m.status == MissionStatus.FINISHED then m.isInMissionMap = false end
+    end
+    if T.files["/sg/auftragsbuch.xml"] == nil then
+        function AK.loadBook()
+            book.order = order
+            AK.book = book
+            return true
+        end
+    end
+    T.sim.start()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Das Auftragsbuch bedienen wie ein Spieler
+---------------------------------------------------------------------------------------------------
+
+---nur diese Angebotsarten, jede Groesse, ein fester Lohn ohne Zufall und keine Fahrzeuge. Nach T.sim.start rufen, danach T.sim.hour() oder settle
+function T.sim.only(kinds)
+    local s = Auftragsketten.settings
+    s.offerEvening, s.offerPrep, s.offerSeason, s.offerBale, s.offerMulti = 0, 0, 0, 0, 0
+    s.tierProbSmall, s.tierProbMedium, s.tierProbLarge, s.largeMaxOffers, s.largeCooldownHours = 0, 0, 1, 99, 0
+    for name, n in pairs(kinds) do s[name] = n end
+    s.randomReward, s.vehicleReward = false, false
+end
+
+---Neue Spielwelt mit frischer Mod: Monat, nur diese Angebote (siehe T.sim.only), fields() legt die Felder an.
+---online: Hoefe, von denen jemand spielt. Danach ist eine Stunde vergangen, die ersten Angebote stehen im Buch.
+function T.sim.begin(period, offers, fields, online)
+    local AK = Auftragsketten
+    if AK.isInitialized then T.listener:deleteMap() end
+    for _, m in ipairs({unpack(g_missionManager.missions)}) do m:delete() end
+    T.files, T.money, T.fieldTasks, T.leased, g_messageCenter.subs = {}, {}, {}, {}, {}
+    T.gearFails, T.preparingHangs, T.noFreeId, T.spawnBlocked = false, false, false, false
+    T.makeGear()
+    T.sim.world({period = period, online = online or {1}})
+    AK.learnedRates, AK.factors, AK.vehicleRewards, AK.vehicleStats, AK.pendingVehicles, AK.largeCooldownUntil = {}, {}, {}, {}, {}, 0
+    -- nach T.sim.restart steht hier der Ersatz fuer die Speicherdatei
+    T.sim.loadBook = T.sim.loadBook or AK.loadBook
+    AK.loadBook = T.sim.loadBook
+    fields()
+    T.sim.start()
+    T.sim.only(offers)
+    AK.book.contracts, AK.book.order = {}, {}
+    T.sim.hour()
+    if T.sim.notes ~= nil then T.sim.notes = {} end
+end
+
+---Meldungen an Hoefe mitschreiben: T.sim.notes = {{farmId, key, a, b, c, d}}
+function T.sim.listen()
+    local AK = Auftragsketten
+    local notifyFarm = AK.notifyFarm
+    T.sim.notes = {}
+    function AK.notifyFarm(...)
+        table.insert(T.sim.notes, {...})
+        return notifyFarm(...)
+    end
+end
+
+---Anzahl dieser Meldung an diesen Hof
+function T.sim.noted(farmId, key)
+    local n = 0
+    for _, note in ipairs(T.sim.notes) do if note[1] == farmId and note[2] == key then n = n + 1 end end
+    return n
+end
+
+---laufende oder angebotene Vertraege dieser Art in Anlage-Reihenfolge
+function T.sim.contracts(kind, state)
+    local list = {}
+    for _, id in ipairs(Auftragsketten.book.order) do
+        local c = Auftragsketten.getContract(id)
+        if (kind == nil or c.kind == kind) and (state == nil or c.state == state) then table.insert(list, c) end
+    end
+    return list
+end
+
+---Knopf druecken: ok, Textschluessel, Werte
+function T.sim.act(farmId, action, c, arg) return Auftragsketten.runBookAction(farmId, action, "c" .. c.id, "Anna", arg) end
+
+---Knopf aus der Liste der Seite; nil = es gibt ihn nicht
+function T.sim.button(c, farmId, action, arg)
+    for _, a in ipairs(Auftragsketten.getActions(c, farmId)) do
+        if a.id == action and (arg == nil or a.arg == arg) then return a end
+    end
+    return nil
+end
+
+---die Arbeit auf dem Feld ist getan
+function T.sim.work(c, index) c.steps[index].mission:finish(MissionFinishState.SUCCESS) end
+
+---Zustaende aller Schritte als Text, "paid ready pending"
+function T.sim.states(c)
+    local list = {}
+    for i, st in ipairs(c.steps) do list[i] = st.state end
+    return table.concat(list, " ")
+end
+
+function T.sim.types(c)
+    local list = {}
+    for i, st in ipairs(c.steps) do list[i] = string.gsub(st.type, "Mission", "") end
+    return table.concat(list, " ")
 end

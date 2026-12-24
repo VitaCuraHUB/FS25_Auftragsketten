@@ -1,70 +1,52 @@
--- Offer mix on the real field sizes of the BR-163 map (areas and positions from the map's field
--- polygons). Run: python -I tests\run.py br163
-dofileFn("alte_welt.lua")
-local AK = Auftragsketten
-local fails, passes = 0, 0
-local function check(cond, msg)
-    if cond then passes = passes + 1 else fails = fails + 1; realPrintFn("  FEHLER: " .. msg) end
-end
-
+-- Angebote auf den echten Feldgroessen der Karte BR-163 (Flaechen und Lage aus den Feldumrissen der Karte), jeden Monat des Jahres.
+--   python -I tests\run.py br163
+local AK, sim = Auftragsketten, T.sim
+local check, finish = T.suite()
+sim.neutral()
 local list = dofileFn("br163_fields.lua")
-math.randomseed(11)
-for i, d in ipairs(list) do
-    local f = Field.new(d.id, d.x, d.z, d.ha, false)
-    -- mixed field states so that every kind can be offered
-    local r = i % 4
-    if r == 0 then f.state.ripe = true
-    elseif r == 1 then f.state.stones = (i % 8 == 1)
-    elseif r == 2 then f.state.grass = true
-    else f.state.plowed = true end
-    g_fieldManager.fields[d.id] = f
-end
+sim.planRates()
 
-Mission00.loadMission00Finished()
-g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
-
-local stats = {small = {}, medium = {}, large = {}}
-local kinds = {"multi", "prep", "season", "bale"}
-local perKind = {}
-pairs2 = 0
-for round = 1, 60 do
-    local kind = kinds[(round % 4) + 1]
-    local c = AK.generateOffer(kind)
-    if c ~= nil then
-        local total = c.estSum + AK.calcBonus(c, c.estSum)
-        table.insert(stats[c.tier], total)
-        perKind[kind] = (perKind[kind] or 0) + 1
-        if c.kind ~= "multi" and #AK.getChainFields(c) > 1 then pairs2 = pairs2 + 1 end
-        check(c.estSum >= AK.cfg("chainMinSum"), "Mindestsumme")
-    end
-    -- like in the game: about 5 chain offers at the same time, the oldest one expires
-    if #AK.chainOrder > 5 then
-        local old = AK.chains[AK.chainOrder[1]]
-        for _, st in ipairs(old.steps) do
-            local m = AK.findMission(st.type, st.fieldId)
-            if m ~= nil then m:delete() end
+local totals, perKind, months = {small = {}, medium = {}, large = {}}, {}, {}
+for period = 1, 12 do
+    math.randomseed(period)
+    sim.begin(period, {offerEvening = 2, offerPrep = 2, offerSeason = 2, offerBale = 1, offerMulti = 3, tierProbSmall = 0.55, tierProbMedium = 0.35,
+        tierProbLarge = 0.10, largeMaxOffers = 1}, function()
+        for i, d in ipairs(list) do
+            local kind = i % 4
+            sim.field({id = d.id, x = d.x, z = d.z, ha = d.ha, ripe = kind == 0, cut = kind == 1, grass = kind == 2, plowed = kind == 3, fruit = kind ~= 3 and 1 or nil})
         end
-        AK.removeChain(old.id)
+    end)
+    AK.settings.randomReward = true
+    -- viele Runden: nach jeder verschwinden alle Angebote
+    for _ = 1, 8 do
+        AK.book.contracts, AK.book.order = {}, {}
+        AK.updateOffers()
+        for _, c in ipairs(sim.contracts()) do
+            table.insert(totals[c.tier], AK.calcSums(c, 1).total)
+            perKind[c.kind] = (perKind[c.kind] or 0) + 1
+            months[c.kind] = months[c.kind] or {}
+            months[c.kind][period] = true
+        end
     end
 end
 
 local function range(t)
-    if #t == 0 then return "-" end
     table.sort(t)
-    return string.format("%d Angebote, %d - %d EUR (Mitte %d)", #t, t[1], t[#t], t[math.ceil(#t / 2)])
+    return #t == 0 and "-" or string.format("%d Angebote, %d bis %d EUR (Mitte %d)", #t, t[1], t[#t], t[math.ceil(#t / 2)])
 end
-realPrintFn("  Stufe klein:  " .. range(stats.small))
-realPrintFn("  Stufe mittel: " .. range(stats.medium))
-realPrintFn("  Stufe gross:  " .. range(stats.large))
-realPrintFn(string.format("  je Art: Grossauftrag %d, herrichten %d, Saison %d, Gras %d",
-    perKind.multi or 0, perKind.prep or 0, perKind.season or 0, perKind.bale or 0))
--- grass chains have 3-4 steps of at least 5,000 (minimum reward): never "small", so fewer of them
-for _, k in ipairs(kinds) do check((perKind[k] or 0) >= ((k == "bale") and 3 or 6), "genug Angebote: " .. k) end
-realPrintFn("  Ketten mit 2 Feldern nacheinander: " .. pairs2)
-check(#stats.small > 0 and #stats.medium > 0 and #stats.large > 0, "alle drei Stufen kommen vor")
-local n = #stats.small + #stats.medium + #stats.large
-check(n > 0 and #stats.large / n <= 0.25, "grosse Ketten selten")
-for _, v in ipairs(stats.large) do check(v <= 110000, "grosse Kette hoechstens ca. 100.000 EUR (" .. v .. ")") end
+for _, tier in ipairs({"small", "medium", "large"}) do realPrintFn("  " .. tier .. ": " .. range(totals[tier])) end
+for _, kind in ipairs({"evening", "prep", "season", "grass", "multi"}) do
+    local n = 0
+    for _ in pairs(months[kind] or {}) do n = n + 1 end
+    realPrintFn(string.format("  %s: %d Angebote in %d Monaten", kind, perKind[kind] or 0, n))
+end
+for kind, n in pairs({evening = 12, grass = 12, multi = 12, prep = 8, season = 6}) do
+    local found = 0
+    for _ in pairs(months[kind] or {}) do found = found + 1 end
+    check(found >= n, kind .. ": Angebote in mindestens " .. n .. " Monaten, gefunden " .. found)
+end
+check(#totals.small > 0 and #totals.medium > 0 and #totals.large > 0, "alle drei Stufen kommen vor")
+check(#totals.large / (#totals.small + #totals.medium + #totals.large) <= 0.2, "grosse Vertraege bleiben selten")
+for _, sum in ipairs(totals.large) do check(sum <= 157500 + 40000, "Obergrenze: " .. sum) end
 
-realPrintFn(string.format("Ergebnis: %d ok, %d Fehler", passes, fails))
-return fails
+return finish()
