@@ -6,13 +6,15 @@ math.randomseed(4711)
 -- Feste Liste aller Felder (Bauplan Abschnitt 2): ein neues oder umbenanntes Feld faellt hier auf. Hinter / steht, wohin es
 -- geht: S = Spielstand, N = Netz
 local FIELDS = {
-    book = "contracts/SN nextId/S monthNo/SN rep/SN sold/S farmSeen/S history/SN broken/N",
+    book = "contracts/SN nextId/S monthNo/SN rep/SN sold/S farmSeen/S history/SN "
+        .. "market/SN marketNext/SN marketSince/SN lotDrawn/S broken/N",
     contract = "id/SN rev/N kind/SN shared/SN state/SN farmId/SN forFarmId/SN customer/SN customerName/SN fruit/SN areaHa/SN tier/SN "
         .. "payFactor/SN bonusPercent/SN bonus/SN bonusPaid/S createdMonth/SN offerUntil/SN acceptedMonth/SN acceptedBy/SN closedMonth/SN "
-        .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN",
+        .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN lot/SN",
     step = "type/SN types/SN fieldId/SN group/SN optional/SN state/SN pay/SN farmId/SN by/SN readyMonth/SN dueMonth/SN useLease/SN "
         .. "leaseSize/SN leaseVariant/SN leaseGroup/SN leaseCount/SN leaseCost/SN leaseFiles/S extra/SN uniqueId/S mission/N note/SN",
     delivery = "stationId/SN x/SN z/SN fillType/SN liters/SN delivered/SN price/SN premiumPercent/SN premium/SN dueMonth/SN harvest/N",
+    lot = "fillType/SN price/SN percent/SN liters/SN delivered/SN topUp/SN draw/SN sowFrom/SN sowTo/SN harvest/SN dueMonth/SN",
     party = "farmId/SN amount/SN pay/SN share/SN joinedBy/SN",
     vehicle = "xml/SN name/SN price/SN kind/SN",
     sold = "month0/S month1/S month2/S"

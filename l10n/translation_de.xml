@@ -324,6 +324,44 @@
         <text name="akb_reason_field" text="auf dem Feld geht diese Arbeit nicht mehr"/>
         <text name="akb_reason_farm" text="der Hof wurde aufgelöst"/>
 
+        <!-- Das Anbaujahr: Marktbericht und Lose -->
+        <text name="akb_group_lots" text="Das Anbaujahr"/>
+        <text name="akb_name_lot" text="Los: %s"/>
+        <text name="akb_market_title" text="Marktbericht"/>
+        <text name="akb_market_short" text="Gefragt: %s"/>
+        <text name="akb_market_status" text="Gefragt: %s. Schwach: %s."/>
+        <text name="akb_market_good" text="Dieses Jahr gefragt"/>
+        <text name="akb_market_bad" text="Dieses Jahr schwach"/>
+        <text name="akb_market_normal" text="Wie immer"/>
+        <text name="akb_market_next" text="Schon bekannt fürs nächste Jahr"/>
+        <text name="akb_market_value" text="%s %%"/>
+        <text name="akb_market_hint" text="Der Wert gilt das ganze Jahr für jeden Verkauf dieser Frucht. Gelost wird im Januar, ganz ohne Blick auf die Höfe."/>
+        <text name="akb_lot_short" text="%s je 1.000 l"/>
+        <text name="akb_lot_what" text="Baut %s an und verkauft bis zu %s Liter zum Festpreis, egal an welcher Verkaufsstelle."/>
+        <text name="akb_lot_price" text="Festpreis je 1.000 Liter"/>
+        <text name="akb_lot_now" text="Bester Preis im Handel gerade"/>
+        <text name="akb_lot_sow" text="Säen"/>
+        <text name="akb_lot_span" text="%s bis %s"/>
+        <text name="akb_lot_harvest" text="Ernten ab"/>
+        <text name="akb_lot_until" text="Verkaufen bis"/>
+        <text name="akb_lot_total" text="Alles zum Festpreis"/>
+        <text name="akb_lot_topUp" text="Davon Aufschlag bisher"/>
+        <text name="akb_lot_hint" text="Zahlt der Handel mehr als den Festpreis, bekommt ihr mehr. Liefert ihr weniger, passiert nichts."/>
+        <text name="akb_lot_choice" text="Je Ziehung nehmt ihr ein Los, mit viel eigenem Acker zwei."/>
+        <text name="akb_status_lot" text="Säen bis Ende %s"/>
+        <text name="akb_status_lotActive" text="Noch %s Liter zum Festpreis, bis Ende %s"/>
+        <text name="akb_confirm_cancelLot" text="Los zurückgeben? Was ihr schon verkauft habt, bleibt bezahlt."/>
+        <text name="akb_off_lotHave" text="Dieses Los habt ihr schon."/>
+        <text name="akb_off_lotLimit" text="Bei dieser Ziehung sind es höchstens %s."/>
+        <text name="akb_ok_lotTaken" text="Los genommen: %s. Es steht jetzt unter Laufende."/>
+        <text name="akb_farm_lotTaken" text="%s hat das Los %s genommen."/>
+        <text name="akb_farm_lotDone" text="Los %s erfüllt. Der Festpreis hat euch %s extra gebracht."/>
+        <text name="akb_farm_lotOver" text="Das Los %s ist abgelaufen. Der Festpreis hat euch %s extra gebracht."/>
+        <text name="akb_farm_market" text="Marktbericht: gefragt %s, schwach %s. Neue Lose im Auftragsbuch: %s."/>
+        <text name="akb_farm_marketNext" text="Ausblick aufs nächste Jahr: gefragt %s, schwach %s. Lose für die Herbstsaat: %s."/>
+        <text name="akb_farm_lots" text="Neue Lose im Auftragsbuch: %s."/>
+        <text name="akb_reason_lotOver" text="die Zeit für das Los ist um"/>
+
         <!-- Auftragsmenue des Spiels: Schritt eines Vertrags -->
         <text name="akb_tag_contract" text="[Vertrag]"/>
         <text name="akb_details_contract" text="Vertrag"/>

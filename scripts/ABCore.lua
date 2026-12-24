@@ -132,7 +132,7 @@ end
 --         keys = {"u8", "str"} heisst feld[farmId][name]
 -- Ausser node und record ist nie etwas nil: leer ist 0, "" oder false (AK.fillFields).
 
-AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery"}
+AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery", "lot"}
 AK.GONE_FARM = 255      -- so eine Hofnummer vergibt das Spiel nie; die Nummer eines geloeschten Hofs bekommt der naechste neue
 
 local S, N, NO = true, true, false
@@ -150,6 +150,10 @@ AK.SCHEMA = {
         F("sold", "record", S, NO, "sold", {"u8", "str"}),          -- sold[farmId][Name der Ware]
         F("farmSeen", "u16", S, NO, nil, {"u8"}),                   -- letzter Monat, in dem jemand vom Hof da war
         F("history", "list", S, N, "contract", {"u8"}),             -- geschlossene Vertraege je Hof, neueste zuerst
+        F("market", "i32", S, N, nil, {"str"}),                     -- Marktbericht: market[Ware] = Prozent in diesem Jahr
+        F("marketNext", "i32", S, N, nil, {"str"}),                 -- schon angekuendigt fuers naechste Jahr (Herbstsaat)
+        F("marketSince", "u16", S, N),                              -- monthNo + 1 der letzten Ziehung, 0 = noch nie
+        F("lotDrawn", "i32", S, NO, nil, {"str"}),                  -- wie oft eine Frucht schon ausgelost wurde
         F("broken", "bool", NO, N)                                  -- der Spielstand des Buchs war nicht lesbar, alles ruht
     },
     contract = {
@@ -180,7 +184,8 @@ AK.SCHEMA = {
         F("heldPaid", "bool", S, NO),           -- wird vor dem Zahlen gesetzt
         F("steps", "list", S, N, "step"),
         F("delivery", "record", S, N, "delivery"),
-        F("parties", "list", S, N, "party")
+        F("parties", "list", S, N, "party"),
+        F("lot", "record", S, N, "lot")
     },
     step = {
         F("type", "str", S, N),                 -- Auftragsart des Spiels, "" = noch offen
@@ -218,6 +223,19 @@ AK.SCHEMA = {
         F("premium", "i32", S, N),
         F("dueMonth", "u16", S, N),
         F("harvest", "bool", NO, N)             -- hier laeuft gerade ein Ernteauftrag mit dieser Ware: er bekommt jede Ladung zuerst
+    },
+    lot = {                                     -- Los: Festpreis fuer eine ausgeloste Frucht
+        F("fillType", "str", S, N),
+        F("price", "f32", S, N),                -- Festpreis je Liter
+        F("percent", "u8", S, N),               -- so viel ueber dem besten Monat des Jahres
+        F("liters", "i32", S, N),               -- 0 beim Angebot: die Menge haengt am Hof
+        F("delivered", "f32", S, N),
+        F("topUp", "i32", S, N),                -- schon gezahlter Aufschlag
+        F("draw", "u16", S, N),                 -- Monat der Ziehung
+        F("sowFrom", "u16", S, N),
+        F("sowTo", "u16", S, N),
+        F("harvest", "u16", S, N),              -- ab hier ist die Ernte reif
+        F("dueMonth", "u16", S, N)              -- letzter Monat, in dem der Festpreis gilt
     },
     party = {
         F("farmId", "u8", S, N),

@@ -7,4 +7,6 @@ for name, v in pairs({chainMinSum = 8000, tierMediumSum = 19000, tierMediumMaxSu
     AK.DEFAULTS[name] = v
 end
 AK.WORK_WEIGHT = {}
+-- Marktbericht und Lose: test_b_lose.lua
+AK.DEFAULTS.marketReport, AK.DEFAULTS.bookLots = false, false
 return 0

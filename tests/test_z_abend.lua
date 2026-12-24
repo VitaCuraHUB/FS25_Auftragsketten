@@ -384,7 +384,7 @@ for _, c in pairs(all) do
     together = together + (c.shared and #c.parties == 2 and c.parties[1].share > 0 and c.parties[2].share > 0 and 1 or 0)
 end
 check(together > 0, "Vertraege, an denen beide Hoefe verdient haben: " .. together)
-for _, kind in ipairs({"gemeinsam multi", "gemeinsam delivery", unpack(AK.KINDS)}) do check(isDone[kind], "erfuellt: " .. kind) end
+for _, kind in ipairs({"gemeinsam multi", "gemeinsam delivery", unpack(AK.KINDS)}) do check(isDone[kind] or kind == "lot", "erfuellt: " .. kind) end
 
 local names = {}
 for name, count in pairs(counts) do table.insert(names, name .. " " .. count) end

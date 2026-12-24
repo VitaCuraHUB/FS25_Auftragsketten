@@ -57,7 +57,7 @@ local function count(c, farmId, liters)
 end
 
 ---Server, bei jedem Verkauf an einer Verkaufsstelle, beim Abladen also in jedem Bild
-function AK.onSold(station, farmId, fillTypeIndex, liters)
+function AK.onSold(station, farmId, fillTypeIndex, liters, pricePerLiter)
     if g_server == nil or not AK.isInitialized or not ((liters or 0) > 0) or not trade.farmExists(farmId) then
         return
     end
@@ -67,6 +67,7 @@ function AK.onSold(station, farmId, fillTypeIndex, liters)
     sold[farmId][fillType] = sold[farmId][fillType] or AK.fillFields({}, "sold")
     sold[farmId][fillType].month0 = sold[farmId][fillType].month0 + liters
 
+    AK.lots.onSold(farmId, fillTypeIndex, liters, pricePerLiter)
     local stationId = trade.getStationId(station)
     for _, c in pairs(AK.book.contracts) do
         if c.kind == "delivery" and c.state == "active" and c.delivery.fillType == fillType and c.delivery.stationId == stationId then
@@ -78,8 +79,8 @@ end
 local hookFailed = false
 
 ---Alles nach dem Verkauf des Spiels. "..." ist, was das Spiel zurueckgegeben hat, und geht unveraendert weiter.
-local function afterSale(station, farmId, fillTypeIndex, liters, ...)
-    local ok, err = pcall(AK.onSold, station, farmId, fillTypeIndex, liters)
+local function afterSale(station, farmId, fillTypeIndex, liters, pricePerLiter, ...)
+    local ok, err = pcall(AK.onSold, station, farmId, fillTypeIndex, liters, pricePerLiter)
     if not ok and not hookFailed then
         hookFailed = true
         AK.log("Fehler beim Zaehlen eines Verkaufs: %s", tostring(err))
@@ -90,7 +91,9 @@ end
 -- GEFAHR: Bekommt das Spiel hier keinen Preis zurueck oder bricht der Haken ab, gilt die Ladung als nicht verkauft.
 -- Dann verkauft und bezahlt es sie in jedem Bild noch einmal. Darum erst das Spiel, dann zaehlen, und immer den Preis des Spiels zurueckgeben.
 AK.hookOverwrite(SellingStation, "sellFillType", function(station, superFunc, farmId, liters, fillTypeIndex, ...)
-    return afterSale(station, farmId, fillTypeIndex, liters, superFunc(station, farmId, liters, fillTypeIndex, ...))
+    -- vor dem Verkauf fragen: danach sinkt der Preis schon
+    local ok, pricePerLiter = pcall(station.getEffectiveFillTypePrice, station, fillTypeIndex)
+    return afterSale(station, farmId, fillTypeIndex, liters, ok and pricePerLiter or nil, superFunc(station, farmId, liters, fillTypeIndex, ...))
 end, "SellingStation.sellFillType")
 
 ---------------------------------------------------------------------------------------------------

@@ -75,6 +75,10 @@ local function contractTitle(c)
         local goods = fillTitle(c.delivery.fillType)
         return T(c.shared and "akb_name_sharedDelivery" or "akb_name_delivery", goods), goods
     end
+    if c.lot ~= nil then
+        local goods = fillTitle(c.lot.fillType)
+        return T("akb_name_lot", goods), goods
+    end
     local fields = contractFields(c)
     if c.kind == "multi" then
         return T(c.shared and "akb_name_sharedMulti" or "akb_name_multi", #fields), T("akb_short_multi", stepTitle(c.steps[1]), #fields)
@@ -126,11 +130,12 @@ local function contractImage(c)
     if item ~= nil then
         return item.imageFilename
     end
-    local image = c.delivery == nil and customerImage(c.customer) or nil
+    local goods = c.delivery or c.lot
+    local image = goods == nil and customerImage(c.customer) or nil
     if image ~= nil and image ~= "" then
         return image
     end
-    local name = c.delivery ~= nil and c.delivery.fillType or c.fruit
+    local name = goods ~= nil and goods.fillType or c.fruit
     local ft = name ~= "" and fillType(name) or nil
     return ft ~= nil and ft.hudOverlayFilename or nil
 end
@@ -476,6 +481,115 @@ local function addHints(rows, c, farmId)
     end
 end
 
+local function pricePer1000(price)
+    return AK.formatMoney(math.floor(price * 1000 + 0.5))
+end
+
+---bester Preis, den gerade eine Verkaufsstelle zahlt, die keinem Hof gehoert; nil = keine nimmt die Ware
+local function bestPrice(name)
+    local best, ft = nil, fillType(name)
+    for _, s in ipairs(ft ~= nil and AK.trade.getStations() or {}) do
+        if not s.owned and s.station.acceptedFillTypes ~= nil and s.station.acceptedFillTypes[ft.index] then
+            best = math.max(best or 0, s.station:getEffectiveFillTypePrice(ft.index) or 0)
+        end
+    end
+    return best
+end
+
+local function monthSpan(from, to)
+    return to > from and T("akb_lot_span", monthName(from), monthName(to)) or monthName(from)
+end
+
+local function lotRows(c, farmId)
+    local rows, lot = {}, c.lot
+    local liters = AK.lots.getLiters(c, farmId)
+    add(rows, "text", T("akb_lot_what", fillTitle(lot.fillType), number(liters)), nil, nil, "white")
+    add(rows, "row", T("akb_lot_price"), pricePer1000(lot.price), nil, "good")
+    local best = bestPrice(lot.fillType)
+    if best ~= nil then
+        add(rows, "row", T("akb_lot_now"), pricePer1000(best))
+    end
+    if c.state == "offer" or c.state == "active" then
+        add(rows, "row", T("akb_lot_sow"), monthSpan(lot.sowFrom, lot.sowTo))
+        add(rows, "row", T("akb_lot_harvest"), monthName(lot.harvest))
+        add(rows, "row", T("akb_lot_until"), T("akb_monthEnd", monthName(lot.dueMonth)))
+    end
+    if c.state ~= "offer" then
+        add(rows, "row", T("akb_delivery_progress"), T("akb_delivery_progressValue", number(lot.delivered), number(lot.liters)),
+            nil, lot.delivered >= lot.liters and "good" or nil)
+    end
+    add(rows, "gap")
+    add(rows, "total", T("akb_lot_total"), nil, AK.formatMoney(math.floor(liters * lot.price + 0.5)), "good")
+    if c.state ~= "offer" then
+        add(rows, "amount", T("akb_lot_topUp"), nil, AK.formatMoney(lot.topUp))
+    end
+    add(rows, "text", T("akb_lot_hint"))
+    if c.state == "offer" then
+        add(rows, "text", T("akb_lot_choice"))
+    end
+    return rows
+end
+
+local function signed(percent)
+    return T("akb_market_value", (percent > 0 and "+" or "") .. percent)
+end
+
+---Fruechte einer Seite des Berichts mit ihren Prozenten
+local function marketRows(rows, headKey, list, color)
+    if #list > 0 then
+        add(rows, "head", T(headKey))
+        for _, m in ipairs(list) do
+            add(rows, "row", fillTitle(m.name), signed(m.percent), nil, color)
+        end
+    end
+end
+
+local MARKET_LIMIT = 5      -- ab so viel Prozent zaehlt eine Frucht als gefragt oder schwach
+
+local function titles(list, count)
+    local names = {}
+    for i = 1, math.min(count, #list) do
+        names[i] = fillTitle(list[i].name)
+    end
+    return #names > 0 and table.concat(names, ", ") or "-"
+end
+
+---der Marktbericht als erster Eintrag unter Angebote; nil = es gibt keinen
+local function marketEntry()
+    local market, following = AK.book.market, AK.book.marketNext
+    if not AK.cfg("marketReport") or next(market) == nil then
+        return nil
+    end
+    local good, bad = AK.lots.getMovers(market, true, MARKET_LIMIT), AK.lots.getMovers(market, false, MARKET_LIMIT)
+    local rows, normal = {}, {}
+    for name, percent in pairs(market) do
+        if math.abs(percent) < MARKET_LIMIT then
+            table.insert(normal, fillTitle(name))
+        end
+    end
+    table.sort(normal)
+    marketRows(rows, "akb_market_good", good, "good")
+    marketRows(rows, "akb_market_bad", bad, "bad")
+    if #normal > 0 then
+        add(rows, "head", T("akb_market_normal"))
+        add(rows, "text", table.concat(normal, ", "))
+    end
+    if next(following) ~= nil then
+        local list = {}
+        for name, percent in pairs(following) do
+            table.insert(list, {name = name, percent = percent})
+        end
+        table.sort(list, function(a, b) return a.percent > b.percent or a.percent == b.percent and a.name < b.name end)
+        marketRows(rows, "akb_market_next", list)
+    end
+    add(rows, "gap")
+    add(rows, "text", T("akb_market_hint"))
+    local title = T("akb_market_title")
+    return {key = "market", title = title, listTitle = title, customer = AKBookView.firstFit("customer", T("akb_market_short", titles(good, 2))),
+        sum = "", duration = "", status = T("akb_market_status", titles(good, 3), titles(bad, 3)), rows = rows, actions = {},
+        image = contractImage({steps = {}, customer = "", fruit = #good > 0 and good[1].name or next(market)}), marks = {fields = {}, places = {}}}
+end
+
 local function deliveryRows(c)
     local rows, d = {}, c.delivery
     add(rows, "text", T("akb_delivery_what", number(d.liters), fillTitle(d.fillType), c.customerName), nil, nil, "white")
@@ -589,6 +703,8 @@ local function cancelConfirm(c, farmId, sums)
     end
     if c.shared then
         table.insert(parts, T(c.delivery ~= nil and "akb_confirm_cancelSharedDelivery" or "akb_confirm_cancelShared"))
+    elseif c.lot ~= nil then
+        return T("akb_confirm_cancelLot")
     elseif c.delivery ~= nil then
         table.insert(parts, T("akb_confirm_cancelDelivery", AK.formatMoney(c.delivery.premium)))
     elseif c.vehicle ~= nil then
@@ -711,6 +827,8 @@ end
 local function valueOf(c, sums)
     if c.delivery ~= nil then
         return c.delivery.premium
+    elseif c.lot ~= nil then
+        return sums.total
     end
     return c.vehicle ~= nil and c.vehicle.price or sums.total
 end
@@ -723,6 +841,10 @@ local function openEntry(c, farmId)
     if c.delivery ~= nil then
         e.rows = deliveryRows(c)
         e.marks = {fields = {}, places = {deliveryPlace(c)}}
+    elseif c.lot ~= nil then
+        e.rows = lotRows(c, farmId)
+        e.marks = {fields = {}, places = {}}
+        e.customer = AKBookView.firstFit("customer", T("akb_lot_short", pricePer1000(c.lot.price)))
     else
         e.rows = fieldRows(c, farmId, sums)
         e.marks = {fields = openFields(c, farmId), places = dropOffs(c, farmId)}
@@ -734,6 +856,11 @@ local function offerEntry(c, farmId)
     local e = openEntry(c, farmId)
     if c.delivery ~= nil then
         e.duration = T("akb_until", monthName(c.delivery.dueMonth))
+    elseif c.lot ~= nil then
+        e.duration = T("akb_until", monthName(c.lot.dueMonth))
+        e.status = T("akb_status_lot", monthName(c.lot.sowTo))
+        e.statusColor = c.offerUntil <= AK.cal.monthNo() and "warn" or nil
+        return e
     else
         e.duration = durationText((contractSpan(c)))
     end
@@ -775,6 +902,15 @@ end
 ---laufender Vertrag: Eintrag, ob es etwas zu tun gibt, Monat der naechsten Frist
 local function activeEntry(c, farmId)
     local e = openEntry(c, farmId)
+    if c.lot ~= nil then
+        local lot = c.lot
+        e.status = T("akb_status_lotActive", number(math.max(0, lot.liters - lot.delivered)), monthName(lot.dueMonth))
+        e.duration = T("akb_until", monthName(lot.dueMonth))
+        if lot.dueMonth <= AK.cal.monthNo() then
+            e.statusColor, e.durationColor = "warn", "warn"
+        end
+        return e, lot.delivered > 0 or lot.sowFrom <= AK.cal.monthNo(), lot.dueMonth
+    end
     if c.delivery ~= nil then
         local d = c.delivery
         e.status = T("akb_status_delivery", number(math.max(0, d.liters - d.delivered)), monthName(d.dueMonth))
@@ -843,6 +979,13 @@ end
 
 local function doneEntry(c, farmId)
     local e, rows = baseEntry(c), {}
+    if c.lot ~= nil then
+        e.sum = AK.formatMoney(c.lot.topUp)
+        e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
+        e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
+        e.rows = lotRows(c, farmId)
+        return e
+    end
     local sums = earnings(c, farmId)
     e.sum = AK.formatMoney(sums.asVehicle and c.vehicle.price or sums.got)
     e.sumColor = not sums.asVehicle and sums.got < 0 and "bad" or nil
@@ -932,7 +1075,7 @@ end
 
 ---Vertrag steht fuer diesen Hof unter Angebote
 local function isOfferFor(c, farmId)
-    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") then
+    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") or c.lot ~= nil and not AK.cfg("bookLots") then
         return false
     end
     if c.state == "offer" then
@@ -944,6 +1087,8 @@ end
 local function offerGroup(c)
     if c.shared then
         return "shared"
+    elseif c.lot ~= nil then
+        return "lots"
     elseif c.kind == "multi" or c.kind == "delivery" then
         return c.kind
     elseif c.kind == "evening" or c.kind ~= "season" and contractSpan(c) <= 0 then
@@ -956,12 +1101,16 @@ local tabs = {}
 
 function tabs.offers(farmId)
     local groups = {}
+    local market = marketEntry()
+    if market ~= nil then
+        addTo(groups, "lots", market)
+    end
     for _, c in ipairs(sortedContracts()) do
         if isOfferFor(c, farmId) then
             addTo(groups, offerGroup(c), offerEntry(c, farmId))
         end
     end
-    return flatten({"evening", "long", "multi", "delivery", "shared"}, groups)
+    return flatten({"lots", "evening", "long", "multi", "delivery", "shared"}, groups)
 end
 
 function tabs.active(farmId)
@@ -1006,14 +1155,18 @@ local function collectCustomers(farmId)
         return byKey[key]
     end
     for _, c in ipairs(sortedContracts()) do
-        if AK.isTakingPart(c, farmId) then
+        if c.lot ~= nil then
+            -- ein Los hat keinen Kunden
+        elseif AK.isTakingPart(c, farmId) then
             table.insert(get(c.customer, c.customerName).active, c)
         elseif isOfferFor(c, farmId) then
             table.insert(get(c.customer, c.customerName).offers, c)
         end
     end
     for _, c in ipairs(AK.book.history[farmId] or {}) do
-        table.insert(get(c.customer, c.customerName).done, c)
+        if c.lot == nil then
+            table.insert(get(c.customer, c.customerName).done, c)
+        end
     end
     for key in pairs(AK.book.rep[farmId] or {}) do
         local customer = AK.getCustomer(key)

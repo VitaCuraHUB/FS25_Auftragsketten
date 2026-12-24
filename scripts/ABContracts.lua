@@ -253,6 +253,8 @@ end
 function AK.getNameArg(c)
     if c.kind == "delivery" or c.shared then
         return AK.trade.getTitle(c)
+    elseif c.kind == "lot" then
+        return "@akb_name_lot|" .. AK.lots.getTitle(c)
     end
     local fields = {}
     for _, st in ipairs(c.steps) do
@@ -444,7 +446,7 @@ end
 ---stage: kurz nach dem Abrechnen zeigt das Feld evtl. noch den alten Zustand. "early" = ein Nein zaehlt noch nicht,
 ---"late" = freiwillige Schritte duerfen wegfallen, aber der Vertrag endet nicht, nil = alles zaehlt.
 function AK.checkContract(c, stage)
-    if c.state ~= "active" or c.kind == "delivery" then
+    if c.state ~= "active" or AK.kindHandlers[c.kind] ~= nil then
         return
     end
     checkOwned(c)
@@ -539,7 +541,9 @@ end
 
 ---Bonus, den es fuer diesen Ausgang gibt
 local function getFinalBonus(c, state)
-    if c.kind == "delivery" then
+    if c.kind == "lot" then
+        return 0        -- der Aufschlag kam schon bei jedem Verkauf
+    elseif c.kind == "delivery" then
         return (state == "done" or state == "ended") and AK.calcSums(c, c.farmId).bonus or 0
     elseif c.shared then
         return getPaidDuty(c) > 0 and AK.getSharedBonus(c) or 0     -- verpasst ein Hof sein Feld, behalten die anderen ihren
@@ -568,6 +572,9 @@ local function payOut(c, state)
 end
 
 local function notifyClosed(c, state)
+    if c.kind == "lot" then
+        return      -- meldet sich selbst (ABLots.lua)
+    end
     if state == "done" and c.vehicle ~= nil then
         AK.notifyFarm(c.farmId, "akb_farm_doneVehicle", AK.getNameArg(c), c.vehicle.name)
     elseif state == "done" and c.kind ~= "delivery" then
@@ -669,7 +676,7 @@ end
 local function countContracts(farmId)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.kind ~= "delivery" and AK.isTakingPart(c, farmId) and hasOpenWork(c, farmId) then
+        if AK.kindHandlers[c.kind] == nil and AK.isTakingPart(c, farmId) and hasOpenWork(c, farmId) then
             n = n + 1
         end
     end
@@ -865,6 +872,10 @@ local function registerPair(id, func)
 end
 
 registerPair("accept", function(farmId, c, arg, playerName, useLease)
+    local handler = AK.kindHandlers[c.kind]
+    if handler ~= nil and handler.accept ~= nil then
+        return handler.accept(c, farmId, playerName)
+    end
     activate(c, farmId, playerName)
     AK.notifyFarm(farmId, "akb_farm_accepted", playerName, AK.getNameArg(c), "$" .. AK.calcSums(c, farmId).total)
     if c.kind ~= "delivery" then
@@ -1097,9 +1108,9 @@ end
 local function onFarmDeleted(farmId)
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
-        if c.kind ~= "delivery" and c.farmId == farmId then
+        if AK.kindHandlers[c.kind] == nil and c.farmId == farmId then
             AK.closeContract(c, "ended", "akb_reason_farm")
-        elseif c.kind ~= "delivery" and c.shared then
+        elseif AK.kindHandlers[c.kind] == nil and c.shared then
             for _, st in ipairs(c.steps) do
                 if st.farmId == farmId and st.state == "ready" then
                     st.farmId = FarmManager.SPECTATOR_FARM_ID

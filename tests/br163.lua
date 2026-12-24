@@ -3,6 +3,7 @@
 local AK, sim = Auftragsketten, T.sim
 local check, finish = T.suite()
 sim.neutral()
+AK.DEFAULTS.marketReport, AK.DEFAULTS.bookLots = false, false
 local list = dofileFn("br163_fields.lua")
 sim.planRates()
 

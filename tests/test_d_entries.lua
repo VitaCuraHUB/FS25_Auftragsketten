@@ -263,4 +263,27 @@ AK.getContract(16).delivery.fillType = "GIBTSNICHT"
 check(find("active", 16).title == "GIBTSNICHT liefern", "Ware aus einer entfernten Mod: Name statt Fehler")
 AK.book = AK.newBook()
 for _, tab in ipairs(AKBookMenu.TABS) do check(#AK.getBookEntries(tab, 1) == 0, "leeres Buch: " .. tab) end
+---------------------------------------------------------------- Das Anbaujahr: Marktbericht und Lose
+
+AK.settings.marketReport, AK.settings.bookLots = true, true
+AK.book.market, AK.book.marketNext = {WHEAT = -12, FLOUR = 2, STRAW = 9}, {WHEAT = 7}
+AK.lots.getOwnArea = function() return 4 end
+g_fruitTypeManager.getFruitTypeByName = function() return {name = "WHEAT", literPerSqm = 0.89, fillType = g_fillTypeManager:getFillTypeByName("WHEAT")} end
+local month = AK.cal.monthNo()
+local lot = AK.addContract({kind = "lot", state = "offer", fruit = "WHEAT", offerUntil = month + 2,
+    lot = {fillType = "WHEAT", price = 0.85, percent = 15, draw = month, sowFrom = month + 1, sowTo = month + 2, harvest = month + 8, dueMonth = month + 15}})
+local e = find("offers", "market")
+check(AK.getBookEntries("offers", 1)[1].header and AK.getBookEntries("offers", 1)[2] == nil or AK.getBookEntries("offers", 1)[2].key == "market", "Marktbericht steht ganz oben")
+check(e ~= nil and #e.actions == 0 and has(e, "+9 %") and has(e, "-12 %") and has(e, "+7 %"), "Bericht: gefragt, schwach und das naechste Jahr mit Vorzeichen")
+e = find("offers", lot)
+check(e ~= nil and e.sum == "36550 EUR" and has(e, "850 EUR") and has(e, "43000"), "Los: Festpreis je 1.000 l, Menge und Summe: " .. e.sum)
+check(#e.actions >= 1 and e.actions[1].off == nil, "Los: annehmen geht")
+local mine = AK.addContract({kind = "lot", state = "active", farmId = 1, forFarmId = 1, fruit = "WHEAT",
+    lot = {fillType = "WHEAT", price = 0.85, percent = 15, liters = 43000, delivered = 13000, topUp = 3300, draw = month, sowFrom = month, sowTo = month + 2, harvest = month + 8, dueMonth = month + 15}})
+e = find("active", mine)
+check(e ~= nil and has(e, "13000") and has(e, "3300 EUR"), "laufendes Los: Menge und Aufschlag")
+for _, customer in ipairs(AK.getBookEntries("customers", 1)) do check(customer.key ~= "" and customer.title ~= AK.text("akb_customer_unknown"), "Lose machen keinen Kunden ohne Namen") end
+AK.settings.bookLots, AK.settings.marketReport = false, false
+check(find("offers", "market") == nil and find("offers", lot) == nil, "abgeschaltet: nichts davon zu sehen")
+
 return finish()

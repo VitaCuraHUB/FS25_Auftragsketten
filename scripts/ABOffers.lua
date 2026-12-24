@@ -40,7 +40,7 @@ end
 
 ---ein grosser Feldvertrag wurde angenommen: Pause bis zum naechsten grossen Angebot
 function AK.onLargeAccepted(c)
-    if c.tier == "large" and c.kind ~= "delivery" then
+    if c.tier == "large" and AK.kindHandlers[c.kind] == nil then
         AK.largeCooldownUntil = AK.getGameHours() + AK.cfg("largeCooldownHours")
     end
 end
@@ -48,7 +48,7 @@ end
 local function isLargeAllowed()
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.state == "offer" and c.tier == "large" and c.kind ~= "delivery" then
+        if c.state == "offer" and c.tier == "large" and AK.kindHandlers[c.kind] == nil then
             n = n + 1
         end
     end
@@ -444,7 +444,7 @@ end
 function AK.updateOffers()
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
-        if c.state == "offer" and c.kind ~= "delivery" and not isOfferValid(c) then
+        if c.state == "offer" and AK.kindHandlers[c.kind] == nil and not isOfferValid(c) then
             AK.dropOffer(c)
         end
     end

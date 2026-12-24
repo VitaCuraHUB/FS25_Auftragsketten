@@ -324,6 +324,44 @@
         <text name="akb_reason_field" text="this work is no longer possible on the field"/>
         <text name="akb_reason_farm" text="the farm was closed down"/>
 
+        <!-- The crop year: market report and lots -->
+        <text name="akb_group_lots" text="The crop year"/>
+        <text name="akb_name_lot" text="Lot: %s"/>
+        <text name="akb_market_title" text="Market report"/>
+        <text name="akb_market_short" text="In demand: %s"/>
+        <text name="akb_market_status" text="In demand: %s. Weak: %s."/>
+        <text name="akb_market_good" text="In demand this year"/>
+        <text name="akb_market_bad" text="Weak this year"/>
+        <text name="akb_market_normal" text="As usual"/>
+        <text name="akb_market_next" text="Already known for next year"/>
+        <text name="akb_market_value" text="%s %%"/>
+        <text name="akb_market_hint" text="The value counts all year for every sale of this crop. It is drawn in January, without looking at any farm."/>
+        <text name="akb_lot_short" text="%s per 1,000 l"/>
+        <text name="akb_lot_what" text="Grow %s and sell up to %s litres at a fixed price, at any selling point."/>
+        <text name="akb_lot_price" text="Fixed price per 1,000 litres"/>
+        <text name="akb_lot_now" text="Best market price right now"/>
+        <text name="akb_lot_sow" text="Sow"/>
+        <text name="akb_lot_span" text="%s to %s"/>
+        <text name="akb_lot_harvest" text="Harvest from"/>
+        <text name="akb_lot_until" text="Sell until"/>
+        <text name="akb_lot_total" text="All at the fixed price"/>
+        <text name="akb_lot_topUp" text="Extra paid so far"/>
+        <text name="akb_lot_hint" text="If the market pays more than the fixed price, you get more. If you deliver less, nothing happens."/>
+        <text name="akb_lot_choice" text="You take one lot per draw, two if you own a lot of land."/>
+        <text name="akb_status_lot" text="Sow until the end of %s"/>
+        <text name="akb_status_lotActive" text="%s litres left at the fixed price, until the end of %s"/>
+        <text name="akb_confirm_cancelLot" text="Give the lot back? What you have sold stays paid."/>
+        <text name="akb_off_lotHave" text="You already have this lot."/>
+        <text name="akb_off_lotLimit" text="You can take %s at most from this draw."/>
+        <text name="akb_ok_lotTaken" text="Lot taken: %s. You find it under Running."/>
+        <text name="akb_farm_lotTaken" text="%s took the lot %s."/>
+        <text name="akb_farm_lotDone" text="Lot %s fulfilled. The fixed price earned you %s extra."/>
+        <text name="akb_farm_lotOver" text="The lot %s has expired. The fixed price earned you %s extra."/>
+        <text name="akb_farm_market" text="Market report: in demand %s, weak %s. New lots in the contract book: %s."/>
+        <text name="akb_farm_marketNext" text="Outlook for next year: in demand %s, weak %s. Lots for autumn sowing: %s."/>
+        <text name="akb_farm_lots" text="New lots in the contract book: %s."/>
+        <text name="akb_reason_lotOver" text="the time for the lot is over"/>
+
         <!-- the game's own contracts menu: step of a contract -->
         <text name="akb_tag_contract" text="[Contract]"/>
         <text name="akb_details_contract" text="Contract"/>

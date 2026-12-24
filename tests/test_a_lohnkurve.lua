@@ -3,6 +3,7 @@
 local AK, sim = Auftragsketten, T.sim
 local check, finish = T.suite()
 sim.neutral()
+AK.DEFAULTS.marketReport, AK.DEFAULTS.bookLots = false, false     -- siehe test_b_lose.lua
 sim.planRates()
 local OWN = {[2] = 8528, [3.6] = 9728, [5] = 10232, [8] = 10770, [12] = 11094, [15] = 11212}
 local HOURS = {harvestMission = 1 / 4 + 0.08, baleMission = 1 / 5, cultivateMission = 1 / 4, sowMission = 1 / 4, plowMission = 1 / 2.2, fertilizeMission = 1 / 12}

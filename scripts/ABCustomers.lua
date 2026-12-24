@@ -239,7 +239,9 @@ local RESULTS = {done = true, missed = false, cancelled = false}  -- ended: kein
 
 AK.registerModule("kunden", {
     onContractClosed = function(c, state)
-        if c.shared then
+        if c.kind == "lot" then
+            return      -- Lose haben keinen Kunden
+        elseif c.shared then
             for _, party in ipairs(c.parties) do
                 trade.addResult(party.farmId, c, trade.getPartyResult(c, party, state))
             end

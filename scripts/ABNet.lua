@@ -241,7 +241,7 @@ local progress = {}     -- Server: id -> true, Menge seit dem letzten Versand ge
 -- diese Felder eines Vertrags gehen mit, alles Weitere kommt mit dem ganzen Stand
 local PROGRESS_FIELDS = {}
 for _, field in ipairs(AK.SCHEMA.contract) do
-    if field.name == "id" or field.name == "rev" or field.name == "delivery" or field.name == "parties" then
+    if field.name == "id" or field.name == "rev" or field.name == "delivery" or field.name == "parties" or field.name == "lot" then
         table.insert(PROGRESS_FIELDS, field)
     end
 end
@@ -282,7 +282,7 @@ function ABProgressEvent:run(connection)
         for _, new in ipairs(self.contracts) do
             local c = AK.getContract(new.id)
             if c ~= nil then
-                c.rev, c.delivery, c.parties = new.rev, new.delivery, new.parties
+                c.rev, c.delivery, c.parties, c.lot = new.rev, new.delivery, new.parties, new.lot
             end
         end
         AKBookMenu.onDataChanged()
