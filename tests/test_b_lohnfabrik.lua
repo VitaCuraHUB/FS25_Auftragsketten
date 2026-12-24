@@ -120,8 +120,8 @@ check(#sim.contracts("toll", "offer") == 4, "vier Betriebe: " .. #sim.contracts(
 check(offer("mill") ~= nil and offer("dairy") ~= nil and offer("bakery") ~= nil and offer("saw") ~= nil, "Muehle, Molkerei, Baeckerei, Saegewerk")
 check(offer("bahn") == nil and offer("eigen") == nil, "keine gewoehnliche Verkaufsstelle, kein Gebaeude eines Hofs")
 local c = offer("mill")
-check(productIndex(c, "WHEAT", "FLOUR") and productIndex(c, "BARLEY", "FLOUR") and productIndex(c, "CANOLA", "CANOLA_OIL")
-    and productIndex(c, "SUNFLOWER", "SUNFLOWER_OIL") and productIndex(c, "OAT", "CEREAL"), "Muehle: Mehl, Oel und Muesli")
+check(productIndex(c, "WHEAT", "FLOUR") and productIndex(c, "BARLEY", "FLOUR") and productIndex(c, "OAT", "CEREAL"), "Muehle: Mehl und Muesli")
+check(productIndex(c, "CANOLA", "CANOLA_OIL") == nil and productIndex(c, "SUNFLOWER", "SUNFLOWER_OIL") == nil, "eine Getreidemuehle macht kein Oel")
 check(#offer("bakery").toll.products == 1 and offer("bakery").toll.products[1].input == "FLOUR",
     "abgeschaltete Rezepte und Waren ohne Preis fallen weg")
 check(#offer("saw").toll.products[1].parts == 2 and offer("saw").toll.products[1].output == "BOARDS", "Nebenprodukt zaehlt mit")
@@ -367,12 +367,12 @@ for _, x in ipairs(AK.getBookEntries("customers", 1)) do
     check(x.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
 end
 
--- teure Ernte (z. B. FS25_R3_HarvestProfit): die Muehle bietet trotzdem Mehl und Oel an, mit mindestens 8 % Vorteil
+-- teure Ernte (z. B. FS25_R3_HarvestProfit): die Muehle bietet trotzdem Mehl an, mit mindestens 8 % Vorteil
 local cheap = {}
 for _, name in ipairs({"WHEAT", "BARLEY", "OAT", "SORGHUM", "CANOLA", "SUNFLOWER"}) do cheap[name] = GOODS[name][2]; GOODS[name][2] = cheap[name] * 1.5 end
 world(6)
 local c = offer("mill")
-check(productIndex(c, "CANOLA", "CANOLA_OIL") ~= nil and productIndex(c, "WHEAT", "FLOUR") ~= nil, "teure Ernte: Raps zu Oel und Weizen zu Mehl im Angebot")
+check(productIndex(c, "WHEAT", "FLOUR") ~= nil and productIndex(c, "BARLEY", "FLOUR") ~= nil, "teure Ernte: Weizen und Gerste zu Mehl im Angebot")
 for _, product in ipairs(c.toll.products) do
     local gain = product.parts[1].ratio * GOODS[product.output][2] * 0.8 / GOODS[product.input][2]
     check(gain >= 1.079, product.input .. ": mindestens 8 % mehr als direkt, " .. gain)

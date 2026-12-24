@@ -38,7 +38,7 @@ local SETTLE_SECONDS = 5        -- so lange nach dem Laden gilt ein fehlendes Ge
 toll.TEMPLATES = {
     {file = "sellingpoints/grainmill/grainmill.xml", recipes = {
         {"WHEAT", "FLOUR", 4 / 5}, {"BARLEY", "FLOUR", 22 / 30}, {"OAT", "FLOUR", 1}, {"OAT", "CEREAL", 8 / 30},
-        {"SORGHUM", "FLOUR", 13 / 15}, {"CANOLA", "CANOLA_OIL", 1 / 2}, {"SUNFLOWER", "SUNFLOWER_OIL", 1 / 2}}},
+        {"SORGHUM", "FLOUR", 13 / 15}}},
     {file = "mapeu/dairy/dairy.xml", recipes = {
         {"MILK", "BUTTER", 13 / 15}, {"MILK", "CHEESE", 2 / 3}, {"MILK", "MILK_BOTTLED", 2}, {"GOATMILK", "GOATCHEESE", 2},
         {"GOATMILK", "BUTTER", 10 / 3}, {"BUFFALOMILK", "BUFFALOMOZZARELLA", 2 / 3}, {"BUFFALOMILK", "BUTTER", 15}}}
