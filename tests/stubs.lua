@@ -88,8 +88,15 @@ function Field:getName() return tostring(self.id) end
 function Field:getAreaHa() return self.ha end
 function Field:getHasOwner() return self.owned end
 function Field:getIndicatorPosition() return self.x, self.z end
-function Field:setMission(m) self.currentMission = m end
-function Field:getFieldState() return {fruitTypeIndex = (self.state ~= nil and self.state.fruit) or 1} end
+function Field:setMission(m) self.currentMission = m; self:updateState() end
+-- like the game: one cached table; growth 4 / 8 = grass / wheat standing, 5 / 10 = cut
+function Field:updateState()
+    local st = self.state or {}
+    self.fs = self.fs or {}
+    self.fs.fruitTypeIndex = st.grass and 4 or st.fruit or 1
+    self.fs.growthState = st.grass and (st.mowed and 5 or 4) or (st.ripe and 8 or (st.cut and 10 or 0))
+end
+function Field:getFieldState() self:updateState(); return self.fs end
 
 FieldManager = {}
 function FieldManager:getFieldForMission()
@@ -238,8 +245,10 @@ T.fruits = {
     {index = 3, name = "POTATO", allowsSeeding = true, useForFieldMissions = true, periods = {[1] = true, [7] = true}},
     {index = 4, name = "GRASS", allowsSeeding = true, useForFieldMissions = false, periods = {[7] = true}},
 }
-for _, ft in ipairs(T.fruits) do ft.getIsPlantableInPeriod = function(self, p) return self.periods[p] == true end end
-g_fruitTypeManager = {getFruitTypes = function() return T.fruits end}
+for _, ft in ipairs(T.fruits) do ft.getIsPlantableInPeriod = function(self, mode, p) return p == nil or self.periods[p] == true end end -- like the game: without a month always true
+T.fruits[1].cutState, T.fruits[1].maxHarvestingGrowthState = 10, 8
+T.fruits[4].cutState, T.fruits[4].maxHarvestingGrowthState = 5, 4
+g_fruitTypeManager = {getFruitTypes = function() return T.fruits end, getFruitTypeByIndex = function(self, i) return T.fruits[i] end}
 
 T.titles = {harvestMission = "Ernte", plowMission = "Pfluegen", cultivateMission = "Grubbern", sowMission = "Saat",
     fertilizeMission = "Duengen", herbicideMission = "Spritzen", stonePickMission = "Steine", mowMission = "Maehen",
@@ -248,7 +257,7 @@ T.titles = {harvestMission = "Ernte", plowMission = "Pfluegen", cultivateMission
 local S = function(f) return f.state end
 T.types = {
     harvestMission = makeType("harvestMission", 2000, function(f) return S(f).ripe and not S(f).grass end,
-        function(f) S(f).ripe = false; S(f).sown = false; S(f).plowed = false end),
+        function(f) S(f).ripe = false; S(f).sown = false; S(f).plowed = false; S(f).cut = true end),
     plowMission = makeType("plowMission", 2800, function(f) return not S(f).plowed and not S(f).sown and not S(f).ripe and not S(f).grass end,
         function(f) S(f).plowed = true end),
     cultivateMission = makeType("cultivateMission", 2300, function(f) return not S(f).plowed and not S(f).sown and not S(f).ripe and not S(f).grass end,
@@ -264,11 +273,12 @@ T.types = {
         function(f) S(f).stones = false end),
     mowMission = makeType("mowMission", 1200, function(f) return S(f).grass and not S(f).mowed end,
         function(f) S(f).mowed = true end),
-    tedderMission = makeType("tedderMission", 800, function(f) return S(f).grass and S(f).mowed and not S(f).tedded end,
+    -- like the game (measured 2026-12-24): only on standing grass; the game cuts it and lays the grass out itself
+    tedderMission = makeType("tedderMission", 800, function(f) return S(f).grass and f.fs ~= nil and f.fs.growthState == 4 end,
         function(f) S(f).tedded = true end),
-    baleMission = makeType("baleMission", 1500, function(f) return S(f).grass and S(f).mowed and not S(f).baled end,
+    baleMission = makeType("baleMission", 1500, function(f) return not S(f).grass and f.fs ~= nil and f.fs.fruitTypeIndex == 1 and f.fs.growthState == 8 end, -- straw only
         function(f) S(f).baled = true end),
-    baleWrapMission = makeType("baleWrapMission", 900, function(f) return S(f).baled and not S(f).wrapped end,
+    baleWrapMission = makeType("baleWrapMission", 900, function(f) return S(f).grass and f.fs ~= nil and f.fs.growthState == 4 end,
         function(f) S(f).wrapped = true end)
 }
 

@@ -9,6 +9,12 @@ is done.
 > bonus, vehicle reward, save and load in the middle of a chain). Season and grass chains and several
 > players at the same time are only tested in part. Use at your own risk; back up your savegame.
 
+## 0.4.1
+
+- Sowing steps: the crop is now really checked against the current month (0.4.0 asked the game in the wrong way and could plan maize or oats in September; the step then did not appear). A plan made for another season is replaced.
+- Grass chains now really work to the end: mow → ted → wrap. The game offers tedding and wrapping only on standing grass (it cuts the field and lays out grass and bales itself) and has no baling contract for grass, so the old chain stopped after mowing.
+- Season chains get a last step "bale straw" after wheat, barley and oats; other crops pay the bonus right after the harvest.
+
 ## 0.4.0
 
 - Contract details: chain, big contract and vehicle lines are at the top (the game cuts the list off), with the progress of a running chain.
@@ -24,8 +30,8 @@ is done.
 |---|---|---|
 | Big contract (multi field) | Harvest fields 12, 13 and 15 | 2–4 neighbouring fields (from 0.5 ha) with the same work and the same crop. Shown as **one entry** in the contracts list (0.3.5); accepting it starts all fields for your farm, collecting it collects all finished fields. Leased vehicles come once and stay until the last field is collected; the lease costs are paid once. Counts as one contract for the farm limit |
 | Prepare a field | stones (if needed) → plow/cultivate → sow | the next step is offered to your farm as soon as the previous one is collected |
-| Season | sow → fertilize (if needed) → weeds (if needed) → harvest | the harvest step comes when the crop is ripe (several in-game days) |
-| Grass | mow → ted (if needed) → bale → wrap (if needed) | no storing, no loading |
+| Season | sow → fertilize (if needed) → weeds (if needed) → harvest → bale straw (wheat, barley, oats) | the harvest step comes when the crop is ripe (several in-game days) |
+| Grass | mow → ted → wrap | the game lays out grass and bales itself; no storing, no loading |
 
 - **Reward:** each step pays the normal game reward. Finishing the whole chain pays
   `bonusPercent` (default 25 %) of the sum of all step rewards on top, rounded to 100.

@@ -10,7 +10,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.4.0"
+AK.VERSION = "0.4.1"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"
 
@@ -31,15 +31,19 @@ AK.TEMPLATES = {
         {types = {"sowMission"}},
         {types = {"fertilizeMission"}, optional = true},
         {types = {"herbicideMission", "weedMission", "hoeMission"}, optional = true},
-        {types = {"harvestMission"}}
+        {types = {"harvestMission"}},
+        {types = {"baleMission"}, optional = true} -- straw of wheat, barley and oats
     },
     bale = {
         {types = {"mowMission"}},
         {types = {"tedderMission"}, optional = true},
-        {types = {"baleMission"}},
-        {types = {"baleWrapMission"}, optional = true}
+        {types = {"baleWrapMission"}} -- the game puts the bales on the field; its baling contract is for straw only
     }
 }
+
+-- the game offers these only on a standing crop, although it cuts the crop and puts the grass, straw or
+-- bales on the field itself: as a follow-up step on a field that was just cut they must be allowed too
+AK.ON_CUT_FIELD = {tedderMission = true, baleMission = true, baleWrapMission = true}
 
 -- defaults; the server writes them to modSettings/FS25_Auftragsketten/auftragsketten.xml once
 AK.DEFAULTS = {

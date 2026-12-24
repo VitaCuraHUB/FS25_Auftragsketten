@@ -32,7 +32,7 @@
         <text name="ak_type_stonePickMission" text="Steine sammeln"/>
         <text name="ak_type_mowMission" text="Mähen"/>
         <text name="ak_type_tedderMission" text="Wenden"/>
-        <text name="ak_type_baleMission" text="Pressen"/>
+        <text name="ak_type_baleMission" text="Stroh pressen"/>
         <text name="ak_type_baleWrapMission" text="Wickeln"/>
         <text name="ak_optional" text="(ggf.)"/>
         <text name="ak_doneMark" text="(fertig)"/>

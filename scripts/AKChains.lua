@@ -217,14 +217,31 @@ AK.EASY_SEED = {WHEAT = true, BARLEY = true, OAT = true, CANOLA = true, SORGHUM 
 ---the game refuses every sowing contract on a field without a planned fruit (plannedFruitTypeIndex 0). After our
 -- plowing step that is the normal case, so the chain would wait until it gives up. Pick a fruit that can be sown now.
 -- Returns true if the field got a fruit (the caller takes it back when no contract came out of it).
+---can the crop be sown this month? (the game asks with growth mode AND month; with one value it always says yes)
+function AK.canSowNow(ft)
+    local mission = g_currentMission
+    if ft == nil or ft.getIsPlantableInPeriod == nil or mission == nil or mission.environment == nil
+        or mission.environment.currentPeriod == nil or mission.missionInfo == nil then
+        return ft ~= nil
+    end
+    local ok, can = pcall(ft.getIsPlantableInPeriod, ft, mission.missionInfo.growthMode, mission.environment.currentPeriod)
+    return ok and can == true
+end
+
 function AK.planFruitForSowing(field)
     local unknown = FruitType ~= nil and FruitType.UNKNOWN or 0
-    if field == nil or type(field.plannedFruitTypeIndex) ~= "number" or field.plannedFruitTypeIndex ~= unknown
+    if field == nil or type(field.plannedFruitTypeIndex) ~= "number"
         or g_fruitTypeManager == nil or g_fruitTypeManager.getFruitTypes == nil then
         return false
     end
-    local env = g_currentMission ~= nil and g_currentMission.environment or nil
-    local period = env ~= nil and env.currentPeriod or nil
+    if field.plannedFruitTypeIndex ~= unknown then
+        -- a plan that fits the month stays; one for another season would block the step for months
+        for _, ft in pairs(g_fruitTypeManager:getFruitTypes() or {}) do
+            if ft.index == field.plannedFruitTypeIndex and AK.canSowNow(ft) then
+                return false
+            end
+        end
+    end
     local last = nil
     if field.getFieldState ~= nil then
         local okState, state = pcall(field.getFieldState, field)
@@ -234,11 +251,7 @@ function AK.planFruitForSowing(field)
     local groups = {{}, {}, {}}
     for _, ft in pairs(g_fruitTypeManager:getFruitTypes() or {}) do
         if ft.allowsSeeding and ft.useForFieldMissions and ft.index ~= nil and ft.index ~= unknown then
-            local ok, can = true, true
-            if period ~= nil and ft.getIsPlantableInPeriod ~= nil then
-                ok, can = pcall(ft.getIsPlantableInPeriod, ft, period)
-            end
-            if ok and can then
+            if AK.canSowNow(ft) then
                 local g = not AK.EASY_SEED[ft.name or ""] and 3 or (ft.index == last and 2 or 1)
                 table.insert(groups[g], ft.index)
             end
@@ -253,11 +266,39 @@ function AK.planFruitForSowing(field)
     return true
 end
 
+---grass chains saved before 0.4.1 have a baling step that the game never offers on grass: pass over it
+function AK.fixOldStep(kind, st)
+    if kind == AK.KIND_BALE and st.types ~= nil and st.types[1] == "baleMission" then
+        st.optional = true
+    end
+end
+
+---follow-up step on a field that the step before has just cut (see AK.ON_CUT_FIELD)
+function AK.tryGenerateFollowUp(typeName, field)
+    if not AK.ON_CUT_FIELD[typeName] or field == nil or field.getFieldState == nil
+        or g_fruitTypeManager == nil or g_fruitTypeManager.getFruitTypeByIndex == nil then
+        return AK.tryGenerateOnField(typeName, field)
+    end
+    if field.updateState ~= nil then
+        pcall(field.updateState, field)
+    end
+    local ok, state = pcall(field.getFieldState, field)
+    local ft = ok and type(state) == "table" and g_fruitTypeManager:getFruitTypeByIndex(state.fruitTypeIndex or 0) or nil
+    if ft == nil or ft.cutState == nil or ft.maxHarvestingGrowthState == nil or state.growthState ~= ft.cutState then
+        return AK.tryGenerateOnField(typeName, field)
+    end
+    state.growthState = ft.maxHarvestingGrowthState
+    local okGen, mission = pcall(AK.tryGenerateOnField, typeName, field)
+    state.growthState = ft.cutState
+    return okGen and mission or nil
+end
+
 function AK.tryGenerateOnField(typeName, field)
+    local before = field ~= nil and field.plannedFruitTypeIndex or nil
     local planned = typeName == "sowMission" and field ~= nil and field.currentMission == nil and AK.planFruitForSowing(field)
     local mission = AK.tryGenerateOnFieldNow(typeName, field)
     if mission == nil and planned then
-        field.plannedFruitTypeIndex = FruitType ~= nil and FruitType.UNKNOWN or 0
+        field.plannedFruitTypeIndex = before
     end
     return mission
 end
@@ -1092,7 +1133,7 @@ function AK.advance(chain)
                         end
                     end
                     for _, t in ipairs(types) do
-                        if AK.tryGenerateOnField(t, field) ~= nil then
+                        if AK.tryGenerateFollowUp(t, field) ~= nil then
                             st.type = t
                             st.state = "offered"
                             madeType = madeType or t
@@ -1132,8 +1173,20 @@ function AK.advance(chain)
         if started or chain.fieldBusy or not AK.isGroupOptional(chain, g) then
             return false
         end
+        -- straw: right after the harvest or never (other crops have none) - do not hold back the bonus
+        if g == chain.current and g == groups and AK.isStrawGroup(chain, g) then
+            AK.setGroupWaiting(chain, g, "skipped")
+            AK.groupFinished(chain, g, false)
+            return false
+        end
     end
     return false
+end
+
+function AK.isStrawGroup(chain, g)
+    local first = AK.getGroupParts(chain, g)[1]
+    local types = first ~= nil and chain.steps[first].types or nil
+    return types ~= nil and #types == 1 and types[1] == "baleMission"
 end
 
 function AK.getWaitLimit(chain)
@@ -1627,6 +1680,7 @@ function AK.load()
                 reward = getXMLFloat(xml, sk .. "#reward") or 0,
                 noRewardId = getXMLString(xml, sk .. "#noRewardId")
             })
+            AK.fixOldStep(c.kind, c.steps[#c.steps])
             j = j + 1
         end
         c.vehicle = AK.loadVehicleData(xml, k .. ".vehicle")

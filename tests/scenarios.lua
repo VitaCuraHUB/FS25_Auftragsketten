@@ -236,8 +236,12 @@ if sc ~= nil then
     local hm = missionOf(sc.steps[sc.current])
     check(hm ~= nil and hm.type.name == "harvestMission", "Ernte angeboten nach Reife (Unkraut uebersprungen)")
     check(sc.steps[3].state == "skipped", "Unkraut-Schritt uebersprungen")
-    check(string.find(hm:getTitle(), "Kette 3/3") ~= nil, "Zaehlung ohne uebersprungene Schritte: " .. hm:getTitle())
+    check(string.find(hm:getTitle(), "Kette 3/4") ~= nil, "Zaehlung ohne uebersprungene Schritte: " .. hm:getTitle())
     g_missionManager:startMission(hm, 3, false); finishAndDismiss(hm)
+    run(3000)
+    local st = missionOf(sc.steps[sc.current])
+    check(sc.status == "active" and st ~= nil and st.type.name == "baleMission", "Stroh pressen nach der Weizenernte")
+    if st ~= nil then g_missionManager:startMission(st, 3, false); finishAndDismiss(st) end
     check(sc.status == "done", "Saison fertig")
 end
 
@@ -1103,6 +1107,63 @@ if c2 ~= nil then
     for _, row in ipairs(d) do check(string.len(row.value) <= 24, "Detail kurz genug: " .. row.value) end
 end
 
+-- grass chain to the end; the game allows tedding and wrapping only on standing grass (seen on 2026-12-24: the
+-- chain never got past mowing), and a season chain without straw pays right after the harvest
+do
+    AK.settings.offerMulti, AK.settings.offerPrep, AK.settings.offerSeason, AK.settings.offerBale = 0, 0, 0, 0
+    local function chainOn(kind, setup)
+        local f = Field.new(kind == "bale" and 9911 or 9912, 5000, 5000, 6, false)
+        setup(f)
+        local all = g_fieldManager.fields
+        g_fieldManager.fields = {f}
+        local c
+        for _ = 1, 40 do if c == nil then c = AK.generateSequential(kind, "small", 1) or AK.generateSequential(kind, "medium", 1) end end
+        return c, f, function() g_fieldManager.fields = all end
+    end
+    wipe()
+    local c, f, back = chainOn("bale", function(f) f.state.grass = true end)
+    check(c ~= nil and #c.steps == 3, "Graskette: 3 Schritte")
+    local names = {}
+    for _ = 1, 3 do
+        local m = c ~= nil and missionOf(c.steps[c.current]) or nil
+        if m ~= nil then
+            names[#names + 1] = m.type.name
+            check(g_missionManager:startMission(m, 7, false) == MissionStartState.OK, "Graskette: Schritt angenommen " .. m.type.name)
+            finishAndDismiss(m); run(3000)
+        end
+    end
+    check(table.concat(names, " ") == "mowMission tedderMission baleWrapMission", "Graskette laeuft durch: " .. table.concat(names, " "))
+    check(c ~= nil and c.status == "done" and f:getFieldState().growthState == 5, "Graskette fertig, Feldzustand unveraendert")
+    -- an old chain (0.4.0) with the impossible baling step goes on with wrapping
+    f.state.mowed = false; f:updateState()
+    local old = nil
+    for _ = 1, 40 do old = old or AK.generateSequential("bale", "small", 1) or AK.generateSequential("bale", "medium", 1) end
+    if old ~= nil then
+        table.insert(old.steps, 3, {types = {"baleMission"}, fieldId = f.id, group = 3, optional = false, state = "pending", reward = 0})
+        old.steps[4].group = 4
+        for _, st in ipairs(old.steps) do AK.fixOldStep(old.kind, st) end
+        for _ = 1, 3 do local m = missionOf(old.steps[old.current]); if m ~= nil then g_missionManager:startMission(m, 7, false); finishAndDismiss(m); run(3000) end end
+        check(old.status == "done" and old.steps[3].state == "skipped", "alte Graskette geht weiter: " .. tostring(old.status) .. " " .. old.steps[3].state)
+    end
+    check(old ~= nil, "alte Graskette erzeugt")
+    back()
+    wipe()
+    c, f, back = chainOn("season", function(f) f.state.plowed = true; f.state.fruit = 3; f.state.fertilized = true end)
+    if c ~= nil then
+        local m = missionOf(c.steps[c.current])
+        g_missionManager:startMission(m, 7, false); finishAndDismiss(m); run(3000)
+        f.state.ripe = true; f.state.fertilized = true; hour(14)
+        m = missionOf(c.steps[c.current])
+        for _ = 1, 3 do if m ~= nil and m.type.name ~= "harvestMission" then g_missionManager:startMission(m, 7, false); finishAndDismiss(m); run(3000); hour(14); m = missionOf(c.steps[c.current]) end end
+        check(m ~= nil and m.type.name == "harvestMission", "Saison Kartoffeln: Ernte")
+        if m ~= nil then g_missionManager:startMission(m, 7, false); finishAndDismiss(m); run(3000); run(31000) end
+        check(c.status == "done", "Saison ohne Stroh: Bonus sofort, kein Warten")
+    end
+    check(c ~= nil, "Saison Kartoffeln erzeugt")
+    back()
+    wipe()
+end
+
 -- sowing step on a field without a planned fruit (seen in the real game on 2026-12-24: the chain waited for ever)
 do
     local env = g_currentMission.environment
@@ -1121,6 +1182,13 @@ do
     env.currentPeriod = 7
     f.plannedFruitTypeIndex = 3
     check(not AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 3, "Saeen: vorhandene Planung bleibt")
+    env.currentPeriod = 2
+    check(AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 2, "Saeen: Planung fuer eine andere Jahreszeit wird ersetzt")
+    f.plannedFruitTypeIndex = 3
+    f.state.sown = true
+    check(AK.tryGenerateOnField("sowMission", f) == nil and f.plannedFruitTypeIndex == 3, "Saeen: ohne Auftrag kommt die alte Planung zurueck")
+    f.state.sown = false
+    env.currentPeriod = 7
     f.plannedFruitTypeIndex = 0
     f.state.sown = true
     check(AK.tryGenerateOnField("sowMission", f) == nil and f.plannedFruitTypeIndex == 0, "Saeen: ohne Auftrag wird die Planung zurueckgenommen")

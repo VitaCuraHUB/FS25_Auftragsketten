@@ -32,7 +32,7 @@
         <text name="ak_type_stonePickMission" text="Pick stones"/>
         <text name="ak_type_mowMission" text="Mow"/>
         <text name="ak_type_tedderMission" text="Ted"/>
-        <text name="ak_type_baleMission" text="Bale"/>
+        <text name="ak_type_baleMission" text="Bale straw"/>
         <text name="ak_type_baleWrapMission" text="Wrap"/>
         <text name="ak_optional" text="(if needed)"/>
         <text name="ak_doneMark" text="(done)"/>
