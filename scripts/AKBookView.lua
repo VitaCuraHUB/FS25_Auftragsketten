@@ -225,7 +225,9 @@ function V.signature(entries)
         end
         if e.marks ~= nil then
             add(table.concat(e.marks.fields, ","))
-            add(e.marks.stationId)
+            for _, place in ipairs(e.marks.places) do
+                add(place.name) add(place.stationId)
+            end
         end
         add("\2")
     end

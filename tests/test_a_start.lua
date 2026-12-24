@@ -95,7 +95,7 @@ broken.isMissionAllowed = false
 local validate = AbstractFieldMission.validate
 function AbstractFieldMission:validate() return validate(self) and self.field ~= broken end     -- das Spiel loescht ihn bei jedem Start
 sim.act(2, "accept", b, 0)
-sim.run(3000)
+sim.run(4000)
 check(a.steps[1].state == "queued" and b.steps[1].state == "running", "ein abgelehnter Start haelt den naechsten nicht auf")
 sim.run(130000)
 check(a.steps[1].state == "ready" and a.steps[1].note == "akb_err_field", "nach 60 Versuchen: bereit mit Grund (" .. a.steps[1].state .. ")")
@@ -103,6 +103,44 @@ check(a.state == "active" and sim.noted(1, "akb_err_field") == 1, "eine Meldung,
 AbstractFieldMission.validate = validate
 sim.act(1, "start", a, 1); sim.run(3000)
 check(a.steps[1].state == "running", "spaeter klappt es")
+
+-- das Spiel loescht den angemeldeten Auftrag schon vor dem Start
+a, b = twoChains()
+broken = AK.getFieldById(a.steps[1].fieldId)
+local register = g_missionManager.registerMission
+function g_missionManager:registerMission(mission, ...)
+    register(self, mission, ...)
+    if mission.field == broken then self:markMissionForDeletion(mission) end
+end
+sim.act(1, "accept", a, 0); sim.act(2, "accept", b, 0)
+sim.run(4000)
+check(a.steps[1].state == "queued" and b.steps[1].state == "running", "auch das haelt den naechsten nicht auf")
+g_missionManager.registerMission = register
+sim.run(4000)
+check(a.steps[1].state == "running", "danach startet er mit einem neuen Auftrag")
+
+-- Anmelden und Starten liegen eine Sekunde auseinander: dazwischen haengt der Auftrag schon am Vertrag, laeuft aber noch nicht
+local function prepared(useLease)
+    a = twoChains()
+    sim.act(1, useLease and "acceptLease" or "accept", a, 0)
+    sim.run(1000)
+    local m = a.steps[1].mission
+    check(a.steps[1].state == "queued" and m ~= nil and not m:getWasStarted() and AK.getEntry(m) == a, "angemeldet, noch nicht gestartet")
+    return a, m
+end
+local waiting
+a, waiting = prepared(true)
+check(g_missionManager:startMission(waiting, 2, false) == MissionStartState.CANNOT_BE_STARTED_NOW, "niemand kann ihn wegschnappen")
+sim.run(1000)
+check(a.steps[1].state == "running" and a.steps[1].mission == waiting and waiting:getWasStarted(), "eine Sekunde spaeter laeuft er")
+a, waiting = prepared(true)
+sim.act(1, "cancel", a, 0)
+check(waiting.isDeleted and #g_missionManager.missions == 0 and sim.money(1) == 0, "dazwischen gekuendigt: Auftrag weg, keine Miete")
+a, waiting = prepared(false)
+sim.restart()
+a = AK.getContract(a.id)
+sim.run(3000)
+check(a.steps[1].state == "ready" and #g_missionManager.missions == 0, "dazwischen gespeichert: wieder bereit, kein Rest im Spiel")
 
 -- jemand anderes bereitet ewig vor
 a, b = twoChains()

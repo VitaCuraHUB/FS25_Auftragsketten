@@ -78,6 +78,15 @@ T.receive(ben)
 T.at(ben, function() AK.callModules("onSecond") end)
 check(shown(ben) == "1 laufende, nichts zu tun", "ohne offene Arbeit eigener Satz")
 
+-- der Spielstand des Buchs war nicht lesbar
+AK.book.broken = true
+AK.broadcastState()
+T.receive(ben)
+login(ben, 10)
+check(shown(ben) == AK.text("akb_err_broken"), "Spielstand beschaedigt: das steht statt der Erinnerung da")
+AK.book.broken = false
+AK.broadcastState()
+
 -- noch kein Hof, spaeter beigetreten
 login(zora, 20)
 T.receive(zora)

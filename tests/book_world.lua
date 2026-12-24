@@ -315,11 +315,12 @@ mission.environment = {currentPeriod = 6, currentDay = 1, dayTime = 0}
 AbstractFieldMissionHotspot = {new = function()
     return {setField = function(self, field) self.field = field end, delete = function(self) self.deleted = true end}
 end}
-local mill = {getUniqueId = function() return "mill1" end,
+local mill = {getUniqueId = function() return "mill1" end, getOwnerFarmId = function() return 0 end, rootNode = {x = 505, z = 605},
     spec_hotspots = {mapHotspots = {{getWorldPosition = function() return 500, 600 end}}}}
 mission.placeableSystem = {getPlaceableByUniqueId = function(self, id) return id == "mill1" and mill or nil end}
-mission.storageSystem = {getUnloadingStations = function()
-    return {{isSellingPoint = true, owningPlaceable = mill, getName = function() return "Getreidemuehle Goldcrest Valley" end}}
-end}
+W.mill = {isSellingPoint = true, owningPlaceable = mill, getName = function() return "Getreidemuehle Goldcrest Valley" end,
+    getEffectiveFillTypePrice = function() return 0.5 end}
+W.stations = {W.mill}
+mission.storageSystem = {getUnloadingStations = function() return W.stations end}
 
 return W

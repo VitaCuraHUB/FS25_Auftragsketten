@@ -303,6 +303,11 @@ check(c.delivery.delivered == 6000, "seine Verkaeufe zaehlen nicht mehr")
 mill:sellFillType(2, 24000, FLOUR)
 T.seconds(1)
 check(c.state == "done" and T.sumPaid(2) == 3100 and T.sumPaid(1) == 0, "der andere bekommt die ganze Praemie")
+c = startDelivery({1, 2, 3})
+mill:sellFillType(3, 30000, FLOUR)
+local settled, textKey, values = act(3, "cancel", c)
+check(settled and textKey == "akb_ok_settled" and values[1] == "$3100" and c.state == "done" and T.sumPaid(3) == 3100 and T.sumPaid(1) == 0,
+    "alles geliefert und sofort ausgestiegen: die Praemie bleibt bei ihm")
 c = startDelivery({1})
 AK.book.rep[1] = {["station:ps1"] = 5}
 act(1, "cancel", c)

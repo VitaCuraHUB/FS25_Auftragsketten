@@ -259,7 +259,7 @@ local function buildOffer(stationInfo, price, ware, farmId)
         kind = "delivery", state = "offer", shared = farmId == nil, forFarmId = farmId or 0,
         customer = customer, customerName = stationInfo.name, tier = getTier(liters), payFactor = 1,
         offerUntil = AK.cal.monthNo() + AK.cfg("deliveryOfferMonths"),
-        delivery = {stationId = stationInfo.id, fillType = ware.name, liters = liters, price = price}
+        delivery = {stationId = stationInfo.id, x = stationInfo.x, z = stationInfo.z, fillType = ware.name, liters = liters, price = price}
     }
     updateTerms(c)
     return c
@@ -316,7 +316,7 @@ local function countContracts(farmId, state)
 end
 
 local function fillOffers()
-    if not AK.cfg("enabled") or not AK.cfg("bookDelivery") then
+    if not AK.cfg("enabled") or AK.book.broken or not AK.cfg("bookDelivery") then
         return
     end
     for _, farmId in ipairs(getFarmIds()) do
@@ -339,9 +339,15 @@ local function endEarly(c, reasonKey)
     AK.closeContract(c, "ended", reasonKey)
 end
 
-local function finish(c)
-    c.delivery.delivered = c.delivery.liters
+---Ist die Menge erreicht? Dann mit Praemie abschliessen.
+local function finishIfFull(c)
+    local d = c.delivery
+    if d.delivered < d.liters - TOLERANCE then
+        return false
+    end
+    d.delivered = d.liters
     AK.closeContract(c, "done", "")
+    return true
 end
 
 ---War seit dem Monat nach dem Annehmen jemand von den beteiligten Hoefen da?
@@ -379,8 +385,8 @@ local function check(c)
             AK.dropOffer(c)
         end
     elseif c.state == "active" then
-        if d.delivered >= d.liters - TOLERANCE then
-            finish(c)
+        if finishIfFull(c) then
+            return
         elseif stationInfo == nil then
             endEarly(c, "akb_reason_station")
         elseif stationInfo.owned then
@@ -395,13 +401,31 @@ local function check(c)
     end
 end
 
+---Bringt ein Hof dieses Vertrags die Ware hier gerade fuer einen Ernteauftrag? Die Seite warnt dann.
+local function isHarvestRunning(c)
+    local stationInfo = trade.getStation(c.delivery.stationId)
+    local index = g_fillTypeManager:getFillTypeIndexByName(c.delivery.fillType)
+    if stationInfo == nil or index == nil then
+        return false
+    end
+    for _, farm in ipairs(c.shared and c.parties or {c}) do
+        if hasHarvest(stationInfo.station, index, farm.farmId) then
+            return true
+        end
+    end
+    return false
+end
+
 ---jede Sekunde: was seit der letzten Sekunde verkauft wurde
 local function updateProgress(c)
     local d, news = c.delivery, progress[c.id]
     progress[c.id] = nil
-    if d.delivered >= d.liters - TOLERANCE then
-        finish(c)
-    elseif news ~= nil then
+    if finishIfFull(c) then
+        return
+    end
+    local harvest = isHarvestRunning(c)
+    if news ~= nil or d.harvest ~= harvest then
+        d.harvest = harvest
         AK.touchProgress(c)
         if news == "half" then
             trade.notifyParties(c, "akb_farm_deliveryHalf", c.customerName)
@@ -532,6 +556,10 @@ AK.registerKind("delivery", {
 
     ---Der Hof kuendigt. Bei mehreren Hoefen geht nur er: seine Liter bleiben gezaehlt, sein Anteil der Praemie faellt den anderen zu.
     cancel = function(c, farmId, playerName)
+        -- alles geliefert, nur noch nicht gemeldet: erfuellt statt gekuendigt
+        if finishIfFull(c) then
+            return true, "akb_ok_settled", {"$" .. (c.shared and trade.getParty(c, farmId).share or c.bonus)}
+        end
         AK.notifyFarm(farmId, "akb_farm_cancelled", playerName, trade.getTitle(c))
         if c.shared and #c.parties > 1 then
             trade.removeParty(c, farmId)

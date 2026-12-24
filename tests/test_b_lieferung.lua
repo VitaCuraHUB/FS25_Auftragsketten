@@ -277,6 +277,29 @@ mill:sellFillType(1, 15000, FLOUR)
 check(AK.runBookAction(1, "cancel", key(c), "Anna", 0) and c.state == "cancelled" and #T.paid == 0, "gekuendigt: keine Praemie")
 check(AK.getRep(1, "station:ps1") == 1 and #T.takeNews(1, "akb_farm_cancelled") == 1, "gekuendigt: Ruf -1, Meldung")
 
+-- alles geliefert und gekuendigt, bevor es gemeldet ist: erfuellt, nicht gekuendigt
+c = start("FLOUR", 20000, 0.69)
+mill:sellFillType(1, 20000, FLOUR)
+local ok, textKey, args = AK.runBookAction(1, "cancel", key(c), "Anna", 0)
+check(ok and textKey == "akb_ok_settled" and args[1] == "$1400" and c.state == "done" and T.sumPaid(1) == 1400, "Menge erreicht: die Praemie kommt trotzdem")
+T.seconds(2)
+check(T.sumPaid(1) == 1400 and #T.takeNews(1, "akb_farm_cancelled") == 0, "genau einmal")
+
+-- ein Ernteauftrag mit derselben Ware an derselben Stelle nimmt die Ladungen zuerst
+c = start("FLOUR", 20000, 0.69)
+T.seconds(1)
+T.progressSent = {}
+check(c.delivery.harvest == false, "kein Ernteauftrag, kein Hinweis")
+mill.missions = {{fillTypeIndex = 5, farmId = 2}, {fillTypeIndex = 1, farmId = 1}}
+T.seconds(2)
+check(c.delivery.harvest == false and T.progressSent[c.id] == nil, "anderer Hof oder andere Ware: egal")
+mill.missions = {{fillTypeIndex = 5, farmId = 1}}
+T.seconds(3)
+check(c.delivery.harvest == true and T.progressSent[c.id] == 1, "eigener Ernteauftrag: die Seite warnt, einmal verschickt")
+mill.missions = {}
+T.seconds(3)
+check(c.delivery.harvest == false and T.progressSent[c.id] == 2, "Ernte vorbei: Hinweis weg")
+
 -- Frist
 c = start("FLOUR", 12000, 0.69)
 AK.book.rep[1] = {["station:ps1"] = 2}

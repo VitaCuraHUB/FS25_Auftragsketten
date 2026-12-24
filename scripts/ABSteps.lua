@@ -37,8 +37,8 @@ function AK.getEntry(mission)
     end
     for _, c in pairs(AK.book.contracts) do
         for i, st in ipairs(c.steps) do
-            if HAS_MISSION[st.state] and (st.mission == mission or (st.mission == nil and st.farmId == mission.farmId
-                and st.type == AK.getTypeName(mission) and st.fieldId == AK.getFieldId(mission))) then
+            if st.mission == mission or (HAS_MISSION[st.state] and st.mission == nil and st.farmId == mission.farmId
+                and st.type == AK.getTypeName(mission) and st.fieldId == AK.getFieldId(mission)) then
                 return c, i
             end
         end
@@ -60,6 +60,19 @@ end
 ---kennt das Spiel den Auftrag noch? Einen geloeschten nie wieder anfassen.
 local function exists(mission)
     return mission.uniqueId ~= nil and g_missionManager:getMissionByUniqueId(mission.uniqueId) == mission
+end
+
+---Den Auftrag eines Schritts loesen, der noch nicht gestartet ist oder dessen Hof geloescht wurde. Einen gestarteten raeumt das
+---Spiel weg, ein nur angemeldeter bliebe sonst als offener Einzelauftrag liegen.
+function AK.releaseMission(st)
+    local mission = st.mission
+    if mission == nil then
+        return
+    end
+    unbind(st)
+    if exists(mission) and not mission:getWasStarted() then
+        mission:delete()
+    end
 end
 
 function AK.getStepTypeTitle(typeName)
@@ -110,9 +123,12 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- Starten: eine Warteschlange fuer alle Hoefe, denn das Spiel bereitet immer nur einen Auftrag vor
+--
+-- Ein Start braucht zwei Sekunden: erst den Auftrag anlegen und anmelden, in der naechsten Sekunde starten. Beim Starten schickt das
+-- Spiel sofort eine Nachricht ueber diesen Auftrag an alle Mitspieler; vermutlich brauchen sie ihn dann schon.
 ---------------------------------------------------------------------------------------------------
 
-local queue = {}            -- {id, index, tries}
+local queue = {}            -- {id, index, tries, isPrepared = der Auftrag ist angemeldet, fruit = Frucht der Saat}
 local starting = false      -- der Start kommt aus der Warteschlange
 
 local function isPreparing()
@@ -137,6 +153,7 @@ end
 ---ein Start hat nicht geklappt: kostet nichts, der Hof kann es noch einmal versuchen
 local function giveBack(c, index, note)
     local st = c.steps[index]
+    AK.releaseMission(st)
     st.state, st.useLease, st.note = "ready", false, note
     AK.touch(c)
     AK.notifyFarm(st.farmId, note)
@@ -169,7 +186,7 @@ local function isSpaceBlocked(mission)
     return ok and free == false
 end
 
-local STARTED, RETRY = "started", "retry"
+local PREPARED, STARTED, RETRY = "prepared", "started", "retry"
 
 ---Antworten des Spiels, nach denen ein neuer Versuch mit einem neuen Auftrag lohnt
 local function isRetryState(state)
@@ -177,8 +194,8 @@ local function isRetryState(state)
         or state == MissionStartState.CANNOT_BE_STARTED_NOW
 end
 
----einen Schritt starten: STARTED, RETRY oder der Textschluessel, warum es nicht geht
-local function startStep(c, index)
+---den Auftrag eines Schritts anlegen und anmelden: PREPARED und die Frucht der Saat oder der Textschluessel, warum es nicht geht
+local function prepareStep(c, index)
     local st = c.steps[index]
     local field = AK.getFieldById(st.fieldId)
     if AK.countServerMissions() > AK.cfg("maxRunningServer") then
@@ -197,13 +214,14 @@ local function startStep(c, index)
     if mission == nil then
         return "akb_err_field"
     end
-    local isNewGear = false
     if st.useLease then
-        isNewGear = AK.setLease(mission, st)
+        local isNewGear = AK.setLease(mission, st)
         local note = st.leaseCount == 0 and "akb_off_noGear" or isSpaceBlocked(mission) and "akb_off_space" or nil
         if note ~= nil then
             mission:delete()
             return note
+        elseif isNewGear then
+            AK.notifyFarm(st.farmId, "akb_gear_changed", AK.getGearArg(st), "$" .. st.leaseCost)
         end
     end
     AK.setMissionDeadline(mission, dueMonth)
@@ -211,24 +229,26 @@ local function startStep(c, index)
     g_missionManager:registerMission(mission, missionType)
     AK.forcing = false
     bind(c, index, mission)
+    AK.touch(c)      -- der Mitspieler zeigt den Auftrag sonst kurz als offenen Einzelauftrag
+    return PREPARED, fruit
+end
+
+---den angemeldeten Auftrag starten: STARTED, RETRY oder der Textschluessel, warum es nicht geht
+local function startStep(c, index, fruit)
+    local st = c.steps[index]
+    local mission = st.mission
     starting = true
     local ok, state = pcall(g_missionManager.startMission, g_missionManager, mission, st.farmId, st.useLease)
     starting = false
     if ok and state == MissionStartState.OK then
-        st.state, st.dueMonth = "running", dueMonth
+        st.state, st.dueMonth = "running", AK.getFinishMonth(st)
         if fruit ~= nil and c.kind ~= "evening" then
             c.fruit = fruit.name
-        end
-        if isNewGear then
-            AK.notifyFarm(st.farmId, "akb_gear_changed", AK.getGearArg(st), "$" .. st.leaseCost)
         end
         return STARTED
     end
     local noNumber = mission.activeMissionId == 0
-    if exists(mission) then
-        unbind(st)
-        mission:delete()
-    end
+    AK.releaseMission(st)
     if not ok then
         error(state, 0)
     elseif noNumber then
@@ -244,7 +264,7 @@ local function onStarted(c, index)
     AK.notifyFarm(st.farmId, "akb_farm_started", st.by, AK.getWorkArg(st), st.fieldId)
 end
 
----einmal je Sekunde: hoechstens ein Start. Was nicht klappt, stellt sich hinten an und haelt die anderen nicht auf.
+---einmal je Sekunde ein halber Start. Was nicht klappt, stellt sich hinten an und haelt die anderen nicht auf.
 local function processQueue()
     for i = #queue, 1, -1 do
         local c = AK.getContract(queue[i].id)
@@ -267,21 +287,27 @@ local function processQueue()
         return
     end
     local entry = table.remove(queue, 1)
+    if entry.isPrepared and AK.getContract(entry.id).steps[entry.index].mission == nil then
+        -- das Spiel hat den angemeldeten Auftrag wieder geloescht: hinten anstellen, dann einen neuen anlegen
+        entry.isPrepared = false
+        table.insert(queue, entry)
+        entry = table.remove(queue, 1)
+    end
     local c = AK.getContract(entry.id)
-    local ok, result = pcall(startStep, c, entry.index)
+    local ok, result, fruit = pcall(entry.isPrepared and startStep or prepareStep, c, entry.index, entry.fruit)
     if not ok then
         AK.log("Fehler beim Starten von Vertrag %d, Schritt %d: %s", c.id, entry.index, tostring(result))
         giveBack(c, entry.index, "akb_err_unknown")
     elseif result == STARTED then
         onStarted(c, entry.index)
-    elseif result ~= RETRY then
+    elseif result ~= PREPARED and result ~= RETRY then
         giveBack(c, entry.index, result)
     else
-        entry.tries = entry.tries + 1
-        if entry.tries < MAX_TRIES then
-            table.insert(queue, entry)
-        else
+        entry.tries, entry.isPrepared, entry.fruit = entry.tries + 1, result == PREPARED, fruit
+        if entry.tries >= MAX_TRIES then
             giveBack(c, entry.index, "akb_err_field")
+        else
+            table.insert(queue, entry.isPrepared and 1 or #queue + 1, entry)
         end
     end
 end
@@ -338,6 +364,40 @@ local function cleanUp()
     end
 end
 
+---Wird der Lohn dieses Schritts fuer das Fahrzeug einbehalten? Freiwillige Arbeit zaehlt nicht zur Gesamtsumme, sie wird normal bezahlt.
+function AK.isHeld(c, st)
+    return c.vehicle ~= nil and not st.optional
+end
+
+---Was das Abrechnen eines Schritts auf dem Konto bewegt hat: Lohn (ausser dem einbehaltenen), Miete, was das Spiel abzog oder erstattete
+function AK.getBooked(c, st)
+    local pay = st.state == "paid" and not AK.isHeld(c, st) and st.pay or 0
+    return pay - (st.useLease and st.leaseCost or 0) + st.extra
+end
+
+---derselbe Betrag fuer mehrere Schritte zusammen als Wert fuer Meldungen, siehe AK.argText; einbehaltener Lohn steht dabei
+function AK.getBookedArg(c, steps)
+    local held, booked = 0, 0
+    for _, st in ipairs(steps) do
+        held = held + (st.state == "paid" and AK.isHeld(c, st) and st.pay or 0)
+        booked = booked + AK.getBooked(c, st)
+    end
+    if held == 0 then
+        return "$" .. booked
+    elseif booked == 0 then
+        return "@akb_sum_held|$" .. held
+    end
+    return "@akb_sum_heldMore|$" .. held .. "|$" .. booked
+end
+
+---Schritt ist bezahlt; den Lohn eines Fahrzeug-Vertrags behaelt das Buch ein (AK.isPaidAsVehicle: das Spiel zahlt ihn dann nicht)
+local function setPaid(c, st)
+    st.state = "paid"
+    if AK.isHeld(c, st) then
+        c.heldMoney = c.heldMoney + st.pay
+    end
+end
+
 ---fertigen Schritt abrechnen. Der Lohn kommt vom Spiel (dismissStep), ohne Auftrag zahlt das Buch.
 function AK.settleStep(c, index)
     local st = c.steps[index]
@@ -345,14 +405,8 @@ function AK.settleStep(c, index)
         dismiss(st.mission)
         return
     end
-    st.state = "paid"
-    local lease = st.useLease and st.leaseCost or 0
-    if c.vehicle ~= nil then
-        c.heldMoney = c.heldMoney + st.pay
-        AK.pay(st.farmId, -lease)
-    else
-        AK.pay(st.farmId, st.pay - lease)
-    end
+    setPaid(c, st)
+    AK.pay(st.farmId, AK.getBooked(c, st))
     AK.onStepPaid(c, index)
 end
 
@@ -376,33 +430,34 @@ end
 function AK.abortStep(c, index)
     local st = c.steps[index]
     local mission = st.mission
-    st.state = "failed"
-    if mission == nil then
+    if mission == nil or not mission:getWasStarted() then
+        AK.releaseMission(st)
         st.useLease = false     -- noch nicht gestartet: keine Miete
-    elseif exists(mission) then
+    end
+    st.state = "failed"
+    if st.mission ~= nil and exists(mission) then
         g_missionManager:cancelMission(mission)
         dismiss(mission)
     end
 end
 
----den Auftrag dem Spiel ueberlassen (der Hof wurde geloescht)
-function AK.releaseMission(st)
-    if st.mission ~= nil then
-        unbind(st)
-    end
-end
-
----das Spiel rechnet einen fertigen Schritt ab, ueber das Auftragsbuch oder ueber sein eigenes Menue
+---Das Spiel rechnet den Auftrag eines Schritts ab, ueber das Auftragsbuch oder ueber sein eigenes Menue. Was es ausser Lohn und Miete
+---gebucht hat, merkt sich der Schritt.
 local function dismissStep(mission, superFunc, c, index, ...)
     local st = c.steps[index]
-    st.state = "paid"       -- vor dem Geld: nichts doppelt
-    if c.vehicle ~= nil then
-        c.heldMoney = c.heldMoney + st.pay      -- getActualReward ist dann 0
+    local isDone = mission.finishState == MissionFinishState.SUCCESS and st.state == "finished"
+    if isDone then
+        setPaid(c, st)      -- vor dem Geld: nichts doppelt
     end
     AK.touch(c)
     superFunc(mission, ...)
-    AK.notifyFarm(st.farmId, isAutoSettling and "akb_farm_autoSettled" or "akb_farm_settled", AK.getWorkArg(st), st.fieldId, "$" .. st.pay)
-    AK.onStepPaid(c, index)
+    st.extra = 0
+    st.extra = math.floor(mission:getTotalReward() + 0.5) - AK.getBooked(c, st)
+    if isDone then
+        AK.notifyFarm(st.farmId, isAutoSettling and "akb_farm_autoSettled" or "akb_farm_settled", AK.getWorkArg(st), st.fieldId,
+            AK.getBookedArg(c, {st}))
+        AK.onStepPaid(c, index)
+    end
 end
 
 local workedAt = {}     -- Feldnummer -> g_time, zu der dort ein begonnener Auftrag wegfiel
@@ -473,6 +528,8 @@ local function bindStep(c, index)
     end
     local mission = st.mission
     if st.state == "queued" or (st.state == "running" and mission == nil) then
+        AK.releaseMission(st)       -- angemeldet, aber noch nicht gestartet
+        mission = nil
         st.state, st.useLease = "ready", false
     elseif st.state == "finished" and mission == nil then
         AK.settleStep(c, index)
@@ -684,6 +741,17 @@ AK.hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, .
     return superFunc(self, ...)
 end, "AbstractMission.getActualReward")
 
+-- Miete, wie sie im Vertrag steht: aendert jemand die Schwierigkeit, rechnet das Spiel sonst mit einem neuen Satz
+AK.hookOverwrite(AbstractMission, "getVehicleCosts", function(self, superFunc, ...)
+    if AK.isInitialized then
+        local c, index = AK.getEntry(self)
+        if c ~= nil and c.steps[index].useLease then
+            return c.steps[index].leaseCost
+        end
+    end
+    return superFunc(self, ...)
+end, "AbstractMission.getVehicleCosts")
+
 local function dismissSingle(mission, superFunc, ...)
     local key, who, farmId = AK.getMissionKey(mission), AK.actor, mission.farmId
     local vehicle = AK.vehicleRewards[key or ""]
@@ -699,14 +767,14 @@ local function dismissSingle(mission, superFunc, ...)
 end
 
 AK.hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
-    if not isActive() or self.status ~= MissionStatus.FINISHED or self.finishState ~= MissionFinishState.SUCCESS then
+    if not isActive() or self.status ~= MissionStatus.FINISHED then
         return superFunc(self, ...)
     end
     local c, index = AK.getEntry(self)
-    if c == nil then
-        return dismissSingle(self, superFunc, ...)
-    elseif c.steps[index].state == "finished" then
+    if c ~= nil then
         return dismissStep(self, superFunc, c, index, ...)
+    elseif self.finishState == MissionFinishState.SUCCESS then
+        return dismissSingle(self, superFunc, ...)
     end
     return superFunc(self, ...)
 end, "AbstractMission.dismiss")

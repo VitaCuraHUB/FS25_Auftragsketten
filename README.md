@@ -44,13 +44,24 @@ A button that does not work right now is grey, and the page says why.
   pay; the last one also pays the bonus: 25 %, 35 % or 50 % of all steps, by the size of the contract (at most 40,000).
 - Extra steps (fertilizer, weeds, straw, stones, tedding) are shown below the total. They pay their own wage and do not count for the bonus.
 - The rent of leased equipment depends only on the number of machines. It is shown per step and taken off when you settle.
-- **Vehicle instead of money:** some contracts give a vehicle for the whole contract; the pay and the bonus are kept.
-- Cancelled or missed: steps that are paid stay paid, there is no bonus and no penalty in money. Only the rent of equipment in use is due.
+- **Vehicle instead of money:** some contracts give a vehicle for the whole contract; the pay of the steps and the bonus are kept for it.
+  Extra steps are paid in money as always. If you cancel, you get the kept pay instead of the vehicle.
+- Harvested crops, straw and grass belong to the customer: bring them to the drop-off place that the page shows while the step is running
+  (key C shows it on the map). As in the normal contracts, the game takes off the value of goods that are missing. It can also pay
+  something back, seed for example. The page shows both.
+- Cancelled or missed: steps that are paid stay paid, there is no bonus. The rent of equipment in use is due, and in a harvest or bale step
+  also the value of goods that were not delivered.
 
 ### Deadlines
 
 Work has until the end of the next month, a harvest must be **started** while the crop is ripe. A started harvest
 does not wither. Finished steps are settled by themselves in the last hour of the month.
+
+### Damaged savegame
+
+If one contract in the savegame is damaged, only this contract is dropped, and a copy of the file is written to
+`modSettings/FS25_Auftragsketten/auftragsbuch_beschaedigt.xml`. If the whole file cannot be read, the page says so, there are no new
+contracts, and the file is not overwritten.
 
 ### Customers
 

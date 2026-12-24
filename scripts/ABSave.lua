@@ -9,6 +9,7 @@ local AK = Auftragsketten
 
 local FILE = "auftragsbuch.xml"
 local OLD_FILE = AK.SAVE_FILENAME
+local DAMAGED_FILE = "auftragsbuch_beschaedigt.xml"     -- Kopie im Einstellungsordner der Mod, wenn Vertraege wegfallen
 local VERSION = 2
 local ROOT = "auftragsketten"
 
@@ -113,7 +114,7 @@ function loadFields(xml, path, schemaName)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Pruefung: ein halb gelesenes Buch darf nie das ganze ersetzen
+-- Pruefung: ein halb gelesenes Buch darf nie das ganze ersetzen. Ein einzelner beschaedigter Vertrag faellt dagegen weg.
 ---------------------------------------------------------------------------------------------------
 
 local function set(list)
@@ -128,15 +129,42 @@ local KINDS = set(AK.KINDS)
 local STATES = set({"offer", "active", "done", "ended", "missed", "cancelled"})
 local STEP_STATES = set({"pending", "ready", "queued", "running", "finished", "paid", "skipped", "missed", "failed"})
 
-local function checkContract(c, label)
+---nil = der Vertrag ist in Ordnung, sonst was nicht stimmt
+local function findDamage(c)
     if not KINDS[c.kind] or not STATES[c.state] then
-        error(string.format("%s ist beschaedigt (Art '%s', Zustand '%s')", label, c.kind, c.state), 0)
+        return string.format("Art '%s', Zustand '%s'", c.kind, c.state)
     end
     for i, st in ipairs(c.steps) do
         if not STEP_STATES[st.state] then
-            error(string.format("%s, Schritt %d ist beschaedigt (Zustand '%s')", label, i, st.state), 0)
+            return string.format("Schritt %d, Zustand '%s'", i, st.state)
         end
     end
+    return nil
+end
+
+---beschaedigte Vertraege aus dem gelesenen Buch nehmen; Rueckgabe: ihre Anzahl
+local function dropDamaged(book)
+    local count = 0
+    local function isDamaged(c, damage, label)
+        if damage ~= nil then
+            count = count + 1
+            AK.log("FEHLER: %s %d ist beschaedigt und faellt weg (%s)", label, c.id, damage)
+        end
+        return damage ~= nil
+    end
+    for id, c in pairs(book.contracts) do
+        if isDamaged(c, c.id ~= id and "Nummer " .. id or findDamage(c), "Vertrag") then
+            book.contracts[id] = nil
+        end
+    end
+    for _, list in pairs(book.history) do
+        for i = #list, 1, -1 do
+            if isDamaged(list[i], findDamage(list[i]), "Erledigter Vertrag") then
+                table.remove(list, i)
+            end
+        end
+    end
+    return count
 end
 
 local function countContracts(book)
@@ -207,6 +235,7 @@ local function readSingles(xml)
     end)
 end
 
+---Rueckgabe: Anzahl der beschaedigten Vertraege, die weggefallen sind
 local function readBook(xml)
     local version = getXMLInt(xml, ROOT .. "#version")
     if version ~= VERSION then
@@ -218,22 +247,15 @@ local function readBook(xml)
         error("die Datei ist unvollstaendig", 0)
     end
     book.nextId = math.max(book.nextId, 1)
-    for id, c in pairs(book.contracts) do
-        if c.id ~= id then
-            error("Vertrag " .. id .. " ist beschaedigt (Nummer)", 0)
-        end
-        checkContract(c, "Vertrag " .. id)
+    for id in pairs(book.contracts) do
         book.nextId = math.max(book.nextId, id + 1)
     end
-    for farmId, list in pairs(book.history) do
-        for _, c in ipairs(list) do
-            checkContract(c, "Erledigter Vertrag von Hof " .. farmId)
-        end
-    end
+    local dropped = dropDamaged(book)
     AK.rebuildOrder(book)
     readSingles(xml)
     AK.book = book
-    AK.log("Auftragsbuch geladen: %d Vertraege, %d erledigte", active, closed)
+    AK.log("Auftragsbuch geladen: %d Vertraege, %d erledigte", countContracts(book))
+    return dropped
 end
 
 ---Datei von 0.4.x: laufende Ketten werden Vertraege
@@ -242,19 +264,19 @@ local function readOldFile(xml)
     AK.log("Auftragsbuch: %d laufende Ketten aus %s uebernommen", AK.loadV1(xml), OLD_FILE)
 end
 
----Datei oeffnen und mit read lesen; true = alles gelesen
+---Datei oeffnen und mit read lesen; true = gelesen, dazu die Rueckgabe von read
 local function loadFile(path, read)
     local xml = loadXMLFile("ABSave", path)
     if xml == nil or xml == 0 then
         AK.log("FEHLER: %s ist keine lesbare Datei", path)
         return false
     end
-    local ok, err = pcall(read, xml)
+    local ok, result = pcall(read, xml)
     delete(xml)
     if not ok then
-        AK.log("FEHLER in %s: %s", path, tostring(err))
+        AK.log("FEHLER in %s: %s", path, tostring(result))
     end
-    return ok
+    return ok, result
 end
 
 local loadDir = nil     -- Ordner, aus dem das Buch kam
@@ -263,7 +285,13 @@ local loadDir = nil     -- Ordner, aus dem das Buch kam
 function AK.loadBook(dir)
     loadDir = dir
     if fileExists(dir .. "/" .. FILE) then
-        return loadFile(dir .. "/" .. FILE, readBook)
+        local ok, dropped = loadFile(dir .. "/" .. FILE, readBook)
+        if ok and dropped > 0 then
+            -- beim naechsten Speichern stehen sie nicht mehr drin
+            copyFile(dir .. "/" .. FILE, AK.getSettingsDir() .. DAMAGED_FILE, true)
+            AK.log("Die Datei mit den beschaedigten Vertraegen liegt als %s im Einstellungsordner der Mod", DAMAGED_FILE)
+        end
+        return ok
     elseif fileExists(dir .. "/" .. OLD_FILE) then
         return loadFile(dir .. "/" .. OLD_FILE, readOldFile)
     end

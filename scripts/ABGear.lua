@@ -88,6 +88,7 @@ local function findGroup(step, groups)
 end
 
 ---Dem Auftrag den Satz des Schritts geben, vor registerMission. Gibt es ihn nicht mehr, bekommt der Schritt einen neuen: dann true.
+---Sonst bleibt die Miete, die im Vertrag steht, auch wenn die Schwierigkeit inzwischen eine andere ist.
 ---Immer eine eigene Liste: laedt ein Geraet nicht, leert das Spiel die Liste des Auftrags, sonst also den Satz fuer alle.
 function AK.setLease(mission, step)
     local size = mission:getVehicleSize()
@@ -101,7 +102,9 @@ function AK.setLease(mission, step)
     if isNew then
         group = groups[math.random(1, #groups)]
     end
-    writeGroup(step, size, group)
+    if isNew then
+        writeGroup(step, size, group)
+    end
     mission.vehiclesToLoad = {unpack(group.vehicles)}
     mission.vehicleGroupIdentifier = group.identifier
     return isNew

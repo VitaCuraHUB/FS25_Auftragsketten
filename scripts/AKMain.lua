@@ -31,6 +31,7 @@ local function getSaveDir()
 end
 
 ---Auftragsbuch lesen. Nach einem Fehler wird es in dieser Sitzung nicht gespeichert: die alte Datei bleibt (ABSave.lua kopiert sie mit).
+---Darum gibt es dann auch keine Vertraege (book.broken), sie waeren nach dem Neustart weg.
 local function loadBook()
     AK.loadFailed = false
     local dir = getSaveDir()
@@ -41,6 +42,7 @@ local function loadBook()
     if not ok or res == false then
         AK.loadFailed = true
         AK.book = AK.newBook()
+        AK.book.broken = true
         AK.log("FEHLER beim Laden des Auftragsbuchs: %s", ok and "Datei nicht lesbar" or tostring(res))
     end
 end
@@ -97,6 +99,7 @@ local function subscribe()
     on(MessageType.HOUR_CHANGED, onHour)
     on(MessageType.PERIOD_CHANGED, function()
         reportMonth()
+        AK.callModules("onMonthEnd")
         AK.book.monthNo = AK.book.monthNo + 1
         monthWait = 0
         AK.markDirty()

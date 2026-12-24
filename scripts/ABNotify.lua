@@ -48,6 +48,10 @@ local function countOpen(farmId)
 end
 
 local function remind(farmId)
+    if AK.book.broken then
+        AK.showNotification(farmId, "akb_err_broken", {})
+        return
+    end
     local contracts, ready, due = countOpen(farmId)
     if due ~= nil then
         AK.showNotification(farmId, "akb_farm_login", {contracts, ready, "@akb_month_" .. AK.cal.periodOf(due)})

@@ -23,7 +23,8 @@ local LOST = {missed = true, failed = true}
 -- Geld und Anwesenheit
 ---------------------------------------------------------------------------------------------------
 
----Geld an einen Hof, einzige Stelle im Auftragsbuch. false = den Hof gibt es nicht mehr, nichts gezahlt.
+---Geld an einen Hof, einzige Stelle im Auftragsbuch. false = nichts gezahlt: den Hof gibt es nicht mehr oder das Buchen brach ab
+---(eine andere Mod kann sich hier einhaengen). Der Vertrag geht dann trotzdem zu Ende.
 function AK.pay(farmId, amount)
     if amount == 0 then
         return true
@@ -31,8 +32,11 @@ function AK.pay(farmId, amount)
         AK.log("%d EUR nicht gezahlt: Hof %d gibt es nicht mehr", amount, farmId)
         return false
     end
-    g_currentMission:addMoney(amount, farmId, MoneyType.MISSIONS, true, true)
-    return true
+    local ok, err = pcall(g_currentMission.addMoney, g_currentMission, amount, farmId, MoneyType.MISSIONS, true, true)
+    if not ok then
+        AK.log("Fehler beim Buchen von %d EUR fuer Hof %d: %s", amount, farmId, tostring(err))
+    end
+    return ok
 end
 
 ---Hoefe, von denen gerade jemand spielt
@@ -102,10 +106,14 @@ local function getCropWindow(c, field)
     end
     local after, months = AK.cal.ripeWindow(desc, AK.cal.period(), state.growthState)
     if after == nil then
-        -- waechst nicht nach Jahreszeit: reif ist reif
+        -- waechst nicht nach Jahreszeit: reif ist reif. Ist das Wachstum ganz abgeschaltet, endet das Warten nach einem Jahr
+        local now = AK.cal.monthNo()
         if not AK.cal.isSeasonal() and not desc:getIsWithered(state.growthState) then
-            local now = AK.cal.monthNo()
-            return AK.cal.isRipe(desc, state.growthState) and now or now + 1, now + 12
+            if AK.cal.isRipe(desc, state.growthState) then
+                return now, now + 12
+            elseif c.state ~= "active" or now < c.acceptedMonth + 12 then
+                return now + 1, now + 12
+            end
         end
         return nil, "akb_reason_calendar"
     end
@@ -580,17 +588,16 @@ local function addToHistory(farmId, c)
     end
 end
 
----offene Schritte zu Ende bringen: fertige Arbeit wird bezahlt, laufende abgebrochen
-local function endSteps(c, isFarmGone)
-    for i, st in ipairs(c.steps) do
-        if isFarmGone then
-            AK.releaseMission(st)
-        elseif st.state == "finished" then
-            AK.settleStep(c, i)
-        end
-        if RUNNING[st.state] or st.state == "finished" then
-            AK.abortStep(c, i)
-        end
+---offenen Schritt zu Ende bringen: fertige Arbeit wird bezahlt, laufende abgebrochen
+local function endStep(c, index, isFarmGone)
+    local st = c.steps[index]
+    if isFarmGone then
+        AK.releaseMission(st)
+    elseif st.state == "finished" then
+        AK.settleStep(c, index)
+    end
+    if RUNNING[st.state] or st.state == "finished" then
+        AK.abortStep(c, index)
     end
 end
 
@@ -603,11 +610,20 @@ function AK.closeContract(c, state, reasonKey)
         return
     end
     isClosing[c] = true
+    -- was hier schiefgeht, darf den Vertrag nicht offen halten: er haette keinen Knopf mehr und bliebe fuer immer im Buch
+    local function try(func, ...)
+        local ok, err = pcall(func, ...)
+        if not ok then
+            AK.log("Fehler beim Schliessen von Vertrag %d: %s", c.id, tostring(err))
+        end
+    end
     local isFarmGone = not c.shared and reasonKey == "akb_reason_farm"
-    endSteps(c, isFarmGone)
+    for i in ipairs(c.steps) do
+        try(endStep, c, i, isFarmGone)
+    end
     c.state, c.closeReason, c.closedMonth = state, reasonKey, AK.cal.monthNo()
     if not isFarmGone then
-        payOut(c, state)
+        try(payOut, c, state)
     end
     AK.book.contracts[c.id] = nil
     table.removeElement(AK.book.order, c.id)
@@ -874,19 +890,23 @@ end
 AK.registerAction("settle", function(farmId, c, index)
     local st = c.steps[index]
     AK.settleStep(c, index)
-    local sum, nextWork = "$" .. (st.pay - (st.useLease and st.leaseCost or 0)), getNextWork(c)
+    local sum, nextWork = AK.getBookedArg(c, {st}), getNextWork(c)
     if c.state == "active" and nextWork ~= nil then
         return true, "akb_ok_settledNext", {sum, nextWork}
     end
     return true, "akb_ok_settled", {sum}
 end)
 
+---fertige Arbeiten dieses Hofs abrechnen; Rueckgabe: Liste der Schritte
 local function settleOwn(c, farmId)
+    local list = {}
     for i, st in ipairs(c.steps) do
         if st.farmId == farmId and st.state == "finished" then
             AK.settleStep(c, i)
+            table.insert(list, st)
         end
     end
+    return list
 end
 
 ---Ein Hof gibt seinen Teil eines Gemeinschaftsvertrags ab: Begonnenes ist fuer alle weg, der Rest wird wieder frei
@@ -896,6 +916,7 @@ local function leaveShared(c, farmId)
         if st.farmId == farmId and st.state == "running" then
             AK.abortStep(c, i)
         elseif st.farmId == farmId and not OVER[st.state] then
+            AK.releaseMission(st)
             st.state, st.farmId, st.useLease, st.note = "ready", FarmManager.SPECTATOR_FARM_ID, false, ""
         end
         isUsed = isUsed or st.farmId ~= FarmManager.SPECTATOR_FARM_ID and not LOST[st.state]
@@ -919,15 +940,28 @@ AK.registerAction("cancel", function(farmId, c, arg, playerName)
     if handler ~= nil then
         return handler.cancel(c, farmId, playerName)
     end
-    settleOwn(c, farmId)
+    local settled = settleOwn(c, farmId)
     if AK.getContract(c.id) ~= c then
-        return true, "akb_ok_settled", {"$" .. AK.calcSums(c, farmId).paid}     -- damit war alles fertig: erfuellt statt gekuendigt
+        return true, "akb_ok_settled", {AK.getBookedArg(c, settled)}     -- damit war alles fertig: erfuellt statt gekuendigt
+    end
+    local running = {}
+    for _, st in ipairs(c.steps) do
+        if st.farmId == farmId and st.state == "running" then
+            table.insert(running, st)
+        end
     end
     AK.notifyFarm(farmId, "akb_farm_cancelled", playerName, AK.getNameArg(c))
     if c.shared then
         leaveShared(c, farmId)
     else
         AK.closeContract(c, "cancelled", "")
+    end
+    local cost = 0
+    for _, st in ipairs(running) do
+        cost = cost - AK.getBooked(c, st)
+    end
+    if cost > 0 then
+        return true, "akb_ok_cancelledCost", {"$" .. cost}
     end
     return true, "akb_ok_cancelled", {}
 end)
@@ -1037,6 +1071,15 @@ local function callHandlers(name)
     end
 end
 
+---Fertige Arbeit eines geloeschten Hofs: seine Nummer bekommt der naechste neue Hof, dem gehoert sie nicht
+local function disownSteps(c, farmId)
+    for _, st in ipairs(c.steps) do
+        if st.farmId == farmId and OVER[st.state] then
+            st.farmId = AK.GONE_FARM
+        end
+    end
+end
+
 ---ein Hof wurde geloescht: seine Auftraege loescht das Spiel
 local function onFarmDeleted(farmId)
     for _, id in ipairs({unpack(AK.book.order)}) do
@@ -1052,12 +1095,21 @@ local function onFarmDeleted(farmId)
                     st.state, st.note = "skipped", "akb_reason_farm"
                 end
             end
+            disownSteps(c, farmId)
             closeIfOver(c)
             AK.touch(c)
         end
     end
     AK.book.farmSeen[farmId] = nil
     AK.book.history[farmId] = nil
+    for _, list in pairs(AK.book.history) do
+        for _, c in ipairs(list) do
+            disownSteps(c, farmId)
+            for _, party in ipairs(c.parties) do
+                party.farmId = party.farmId == farmId and AK.GONE_FARM or party.farmId
+            end
+        end
+    end
 end
 
 AK.registerModule("Vertraege", {
@@ -1074,7 +1126,8 @@ AK.registerModule("Vertraege", {
             AK.bindLoaded()
             growthWait = 1
         end
-        for _, farmId in ipairs(AK.getOnlineFarms()) do
+        -- nach einem Monatswechsel erst, wenn die Fristen des alten Monats geprueft sind: wer jetzt kommt, war dort nicht da
+        for _, farmId in ipairs(AK.isFieldStateOld() and {} or AK.getOnlineFarms()) do
             AK.book.farmSeen[farmId] = AK.book.monthNo
         end
         if AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
@@ -1092,11 +1145,16 @@ AK.registerModule("Vertraege", {
     onHour = function()
         callHandlers("onHour")
         remindLastDay()
+        -- laeuft die Zeit sehr schnell, liegt zwischen zwei Stunden keine echte Sekunde
+        if AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
+            AK.settleFinished()
+        end
         -- sonst prueft onSecond nach dem Warten
         if not AK.isFieldStateOld() then
             checkAll()
         end
     end,
+    onMonthEnd = AK.settleFinished,
     onMonth = function()
         callHandlers("onMonth")
         growthWait = GROWTH_SECONDS

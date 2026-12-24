@@ -110,7 +110,7 @@ got = answers(anna)
 check(#got == 10, "10 Wuensche, 10 Antworten (" .. #got .. ")")
 check(not got[1].ok and got[1].text == "akb_err_unknown!" and got[1].id == 3, "Fehler im Ablauf wird zur Absage")
 check(got[2].ok and got[2].text == "" and not got[3].ok and got[3].text == "akb_err_unknown!", "ohne Text und ohne Antwort")
-check(got[4].id == 0 and got[7].id == 65535 and got[8].id == 0, "Unsinn als Nummer schadet nicht")
+check(got[4].id == 0 and got[7].id == 99999999 and got[8].id == 0, "Unsinn als Nummer schadet nicht")
 check(#T.log == 1 and string.find(T.log[1], "Absicht") ~= nil, "der Fehler steht im Log")
 T.log = {}
 
@@ -133,9 +133,25 @@ check(#got + #rest == 50, "50 Wuensche, 50 Antworten (" .. #got + #rest .. ")")
 run(2000)
 check(#answers(anna) == 0, "keine Antwort kommt doppelt")
 
+-- Absagen: nur wer gefragt hat, bekommt den Stand, und den nicht bei jedem Klick
+run(3000)
+answers(chef)
+answers(otto)
+for _ = 1, 20 do
+    ask(otto, "accept", "c1")
+    T.serverReceive()
+    run(100)
+end
+got, names = answers(otto)
+states = 0
+for _, name in ipairs(names) do states = states + (name == "ABStateEvent" and 1 or 0) end
+check(#got == 20 and states == 1 and names[1] == "ABStateEvent", "20 Absagen in 2 s: 20 Antworten, der Stand einmal zuerst (" .. states .. ")")
+_, names = answers(chef)
+check(#names == 0, "die anderen bekommen davon nichts (" .. #names .. ")")
+
 -- wer geht, bevor die Antwort da ist, haelt die anderen nicht auf
-ask(chef, "accept", "c1")
-ask(anna, "accept", "c1")
+ask(chef, "silent", "c1")
+ask(anna, "silent", "c1")
 T.serverReceive()
 T.leave(chef)
 run(600)

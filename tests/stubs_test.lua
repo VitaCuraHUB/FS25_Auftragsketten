@@ -14,6 +14,7 @@ function T.suite()
         end
     end
     local function finish()
+        check(T.earlyStarts == 0, "jeder Schritt startet erst, wenn die Mitspieler den Auftrag kennen")
         for _, line in ipairs(T.log) do
             if string.find(line, "Fehler") ~= nil or string.find(line, "FEHLER") ~= nil then
                 check(false, "Log: " .. line)

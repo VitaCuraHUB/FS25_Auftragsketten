@@ -103,7 +103,7 @@ check(find("offers", 9).listTitle == "Ernten, 3 Felder", "langer Name: links die
 e = find("offers", 8)
 check(has(e, "20000 Liter Mehl an Getreidemuehle Goldcrest Valley") and rowsOf(e, "total")[1].c3 == "1400 EUR" and has(e, "13800 EUR"),
     "Lieferung: Menge, Warenwert, Praemie")
-check(e.marks.stationId == "mill1" and find("offers", 7).marks.fields[3] ~= nil, "Karte: Verkaufsstelle oder alle Felder")
+check(e.marks.places[1].stationId == "mill1" and find("offers", 7).marks.fields[3] ~= nil, "Karte: Verkaufsstelle oder alle Felder")
 e = find("offers", 9)
 check(has(e, "4600 EUR") and rowsOf(e, "total")[1].c3 == "62490 EUR", "gemeinsam: Zuschlag laut Plan steht da, zaehlt aber nicht zur Summe")
 check(find("offers", 1).statusColor == "warn" and find("offers", 4).statusColor == nil, "letzter Monat eines Angebots faellt auf")
@@ -194,9 +194,52 @@ local customers = AK.getBookEntries("customers", 1)
 check(#customers == 6 and customers[1].title == "Noah" and customers[1].sum == "Vertrauter" and customers[1].status == AK.text("akb_rep_max"), "Kunden nach Ruf")
 check(find("customers", "knpc:FORESTER").status == "noch 2 Vertr\195\164ge bis Bekannt", "noch so viele Vertraege")
 check(has(find("customers", "knpc:FARMER"), "einen Monat mehr Zeit") and has(find("customers", "kstation:mill1"), "10 % Lieferpr\195\164mie"), "was der Ruf bringt")
-check(find("customers", "kstation:mill1").marks.stationId == "mill1", "Verkaufsstelle auf der Karte")
+check(find("customers", "kstation:mill1").marks.places[1].stationId == "mill1", "Verkaufsstelle auf der Karte")
 AK.book.rep[1]["npc:WEG"] = 2
 check(find("customers", "knpc:WEG").title == AK.text("akb_customer_unknown"), "Kunde, den es auf der Karte nicht mehr gibt")
+
+---------------------------------------------------------------- Ernte und Ballen: die Ware gehoert dem Kunden
+
+AKBookDemo.fill()
+local HINT, DROP_OFF, MILL = AK.text("akb_harvest_customer"), AK.text("akb_row_dropoff"), "Getreidemuehle Goldcrest Valley"
+check(has(find("offers", 1), HINT) and has(find("offers", 7), HINT) and not has(find("offers", 3), HINT) and not has(find("offers", 6), HINT),
+    "Angebot mit Ernte: sagt, dass die Ware dem Kunden gehoert")
+e = find("active", 11)
+check(has(e, HINT) and #rowsOf(e, "row", DROP_OFF) == 0 and #e.marks.places == 0, "Abladestelle noch unbekannt: nur der Hinweis")
+local baleStep = AK.getContract(11).steps[2]
+baleStep.mission.sellingStation = W.mill
+e = find("active", 11)
+check(rowsOf(e, "row", DROP_OFF)[1].c2 == MILL and not has(e, HINT), "laeuft: Name der Abladestelle")
+check(#e.marks.places == 1 and e.marks.places[1].x == 505 and #e.marks.fields == 1, "Karte: Feld und Abladestelle")
+check(#find("active", 14).marks.places == 0, "Ernte ohne bekannte Stelle: nur das Feld")
+-- beim Mitspieler sucht der Auftrag seine Stelle erst auf Nachfrage
+AK.getContract(14).steps[1].mission.tryToResolveSellingStation = function(mission) mission.sellingStation = W.mill end
+check(rowsOf(find("active", 14), "row", DROP_OFF)[1].c2 == MILL, "Mitspieler: Stelle wird nachgeholt")
+AK.getContract(14).steps[1].mission = {completion = 0.8, tryToResolveSellingStation = function() error("fremde Mod") end}
+check(find("active", 14) ~= nil, "Fehler dabei stoert die Seite nicht")
+AK.getContract(17).steps[2].mission = {completion = 0.1, sellingStation = W.mill}
+check(#rowsOf(find("active", 17), "row", DROP_OFF) == 0 and #find("active", 17).marks.places == 0, "gemeinsam: die Stelle des anderen Hofs steht nicht da")
+
+local PENALTY, GOODS = AK.text("akb_confirm_cancelNoPenalty"), AK.text("akb_confirm_cancelGoods")
+text = action("active", 11, "cancel").options[1].confirm
+check(string.find(text, GOODS, 1, true) ~= nil and string.find(text, PENALTY, 1, true) == nil, "Kuendigen bei laufender Ballenarbeit: ehrlich")
+text = action("active", 12, "cancel").options[1].confirm
+check(string.find(text, GOODS, 1, true) == nil and string.find(text, PENALTY, 1, true) ~= nil, "sonst: keine Strafe")
+
+local delivery = AK.getContract(16).delivery
+check(not has(find("active", 16), AK.text("akb_delivery_harvest")), "Lieferung ohne Ernteauftrag: kein Hinweis")
+delivery.harvest = true
+check(has(find("active", 16), AK.text("akb_delivery_harvest")), "Lieferung und Ernteauftrag treffen sich: Hinweis")
+
+-- Fahrzeug-Vertrag: bezahlte Pflichtarbeit heisst einbehalten, freiwillige bezahlt
+c = AK.getContract(15)
+c.steps[1].optional = nil
+check(rowsOf(find("active", 15), "step", "1. S")[1].c2 == AK.text("akb_state_held"), "einbehalten statt bezahlt")
+table.insert(c.steps, AK.fillFields({type = "stonePickMission", state = "paid", optional = true, pay = 8120, fieldId = c.steps[1].fieldId, farmId = 1}, "step"))
+check(rowsOf(find("active", 15), "step", AK.text("ak_type_stonePickMission"))[1].c2 == AK.text("akb_state_paid"), "freiwillig: bezahlt")
+text = action("active", 15, "cancel").options[1].confirm
+check(string.find(text, "(8120 EUR)", 1, true) ~= nil, "Kuendigen: ausgezahlt wird nur der einbehaltene Lohn")
+AKBookDemo.fill()
 
 ---------------------------------------------------------------- Schalter
 

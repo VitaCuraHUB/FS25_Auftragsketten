@@ -45,6 +45,7 @@ function Utils.getNoNil(v, d) if v == nil then return d end return v end
 -- table helpers like the game
 function table.addElement(t, e) for _, v in ipairs(t) do if v == e then return end end table.insert(t, e) end
 function table.removeElement(t, e) for i, v in ipairs(t) do if v == e then table.remove(t, i) return true end end return false end
+function table.hasElement(t, e) for _, v in ipairs(t) do if v == e then return true end end return false end
 function table.ifilter(t, f) local r = {} for _, v in ipairs(t) do if f(v) then table.insert(r, v) end end return r end
 
 Event = {}
@@ -229,7 +230,8 @@ function AbstractMission:getWasStarted() return self.status ~= MissionStatus.CRE
 function AbstractMission:getIsInProgress() return self.status == MissionStatus.PREPARING or self.status == MissionStatus.RUNNING end
 function AbstractMission:validate() return not self:isTimedOut() end
 function AbstractMission:getReward() return self.reward end
-function AbstractMission:register() end
+-- der Auftrag geht erst mit dem naechsten Netz-Takt an die Mitspieler
+function AbstractMission:register() self.registeredAt = g_time end
 function AbstractMission:setEndDate(endDay, endDayTime) self.endDate = {endDay = endDay, endDayTime = endDayTime} end
 function AbstractMission:setDefaultEndDate()
     local env = g_currentMission.environment
@@ -252,8 +254,11 @@ function AbstractMission:isTimedOut()
     local left = self:getMinutesLeft()
     return left ~= nil and left <= 0
 end
+-- T.earlyStarts: Starts eines Vertragsschritts, bevor die Mitspieler den Auftrag kennen (das Start-Ereignis geht sofort raus)
+T.earlyStarts = 0
 -- T.instantStart: laeuft sofort, ohne Vorbereitung
 function AbstractMission:start(spawnVehicles)
+    if self.registeredAt == g_time and Auftragsketten.getEntry(self) ~= nil then T.earlyStarts = T.earlyStarts + 1 end
     self.status = MissionStatus.PREPARING
     if spawnVehicles and self.vehiclesToLoad ~= nil then
         self.spawnedVehicles = #self.vehiclesToLoad > 0
@@ -318,12 +323,19 @@ function AbstractMission:finish(finishState)
     self.status = MissionStatus.FINISHED
     self.finishState = finishState
     if finishState ~= MissionFinishState.SUCCESS then self:removeAccess() end
+    self.stealingCost = self:calculateStealingCost()
 end
+-- Ware, die dem Kunden fehlt: der Test legt den Betrag mit mission.missing fest. mission.reimbursement: Wert von uebrigem Saatgut
+function AbstractMission:calculateStealingCost() return self.missing or 0 end
+function AbstractMission:getActualStealingCosts() return self.stealingCost or 0 end
+function AbstractMission:getReimbursement() return self.reimbursement or 0 end
 function AbstractMission:getActualReward()
     if self.finishState == MissionFinishState.SUCCESS then return self:getReward() end
     return 0
 end
-function AbstractMission:getTotalReward() return self:getActualReward() - self:getActualVehicleCosts() end
+function AbstractMission:getTotalReward()
+    return self:getActualReward() - self:getActualVehicleCosts() - self:getActualStealingCosts() + self:getReimbursement()
+end
 function AbstractMission:dismiss()
     if self.status ~= MissionStatus.DISMISSED then
         self.status = MissionStatus.DISMISSED
@@ -363,10 +375,12 @@ end
 -- das Feld liegt ab dem Start in der Auftragskarte, bis der Zugang endet: so lange waechst dort nichts
 function AbstractFieldMission:start(spawnVehicles)
     self.isInMissionMap = true
+    if self.sellingStation ~= nil then self.sellingStation.missions[self] = self end
     return AbstractMission.start(self, spawnVehicles)
 end
 function AbstractFieldMission:removeAccess()
     self.isInMissionMap = false
+    if self.sellingStation ~= nil then self.sellingStation.missions[self] = nil end
     AbstractMission.removeAccess(self)
 end
 function AbstractFieldMission:finish(state) AbstractMission.finish(self, state) end
@@ -389,6 +403,8 @@ T.titles = {harvestMission = "Ernte", plowMission = "Pfluegen", cultivateMission
 
 -- generic field mission type factory: avail(field) decides whether the game would offer it,
 -- apply(field) is the field state after success, variant(mission) the kind of gear
+-- T.dropOff: Verkaufsstelle, zu der die Ware von Ernte- und Ballenauftraegen muss
+local BRINGS_GOODS = {harvestMission = true, baleMission = true}
 local function makeType(name, rewardPerHa, avail, apply, variant)
     local cls = {}
     local mt = Class(cls, AbstractFieldMission)
@@ -405,6 +421,7 @@ local function makeType(name, rewardPerHa, avail, apply, variant)
         m.rewardPerHa = cls.rewardPerHa or rewardPerHa
         m.fruitTypeIndex = name == "sowMission" and field.plannedFruitTypeIndex or field.fs ~= nil and field.fs.fruitTypeIndex or nil
         m.isRound = math.random() < 0.5
+        if BRINGS_GOODS[name] then m.sellingStation, m.fillTypeIndex = T.dropOff, m.fruitTypeIndex end
         m:init(field)
         m:setDefaultEndDate()
         return m
@@ -694,6 +711,9 @@ function VehicleLoadingData:load(cb, target, args)
     table.insert(T.spawned, v)
     cb(target, {v}, T.loadFails and VehicleLoadingState.ERROR or VehicleLoadingState.OK, args)
 end
+
+-- Knoten sind hier Tabellen {x, z}
+function getWorldTranslation(node) return node.x, 0, node.z end
 
 T.fieldTasks = {}
 local function runFieldTasks(ms)

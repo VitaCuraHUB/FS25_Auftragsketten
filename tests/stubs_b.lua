@@ -34,7 +34,7 @@ function T.addStation(id, name, prices)
             station.acceptedFillTypes[i] = true
         end
     end
-    local placeable = {owner = 0}
+    local placeable = {owner = 0, rootNode = {x = 100 * (#T.stations + 1), z = 50}}
     function placeable:getUniqueId() return id end
     function placeable:getOwnerFarmId() return self.owner end
     function placeable:getName() return "Gebaeude " .. name end

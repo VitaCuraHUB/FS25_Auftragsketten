@@ -40,7 +40,35 @@ function trade.getStationId(station)
     return id ~= "" and id or nil
 end
 
----alle Verkaufsstellen der Karte: Liste {id, name, station, owned}
+---Wo steht die Verkaufsstelle? 0, 0 = unbekannt
+local function getPosition(station)
+    local rootNode = station.owningPlaceable ~= nil and station.owningPlaceable.rootNode or nil
+    if rootNode == nil then
+        return 0, 0
+    end
+    local x, _, z = getWorldTranslation(rootNode)
+    return x, z
+end
+
+---Ort fuer "Auf Karte zeigen", siehe AKBookMenu.showOnMap
+function trade.getPlace(station)
+    local x, z = getPosition(station)
+    return {name = getStationName(station, station.owningPlaceable), stationId = trade.getStationId(station) or "", x = x, z = z}
+end
+
+---Wohin muss die Ware eines laufenden Ernte- oder Ballenauftrags? nil = nirgends hin oder auf diesem PC noch nicht bekannt
+function trade.getDropOff(mission)
+    if mission == nil then
+        return nil
+    end
+    -- beim Mitspieler sucht der Auftrag seine Stelle erst, wenn jemand sie braucht
+    if mission.sellingStation == nil and mission.tryToResolveSellingStation ~= nil then
+        pcall(mission.tryToResolveSellingStation, mission)
+    end
+    return mission.sellingStation ~= nil and trade.getPlace(mission.sellingStation) or nil
+end
+
+---alle Verkaufsstellen der Karte: Liste {id, name, station, owned, x, z}
 function trade.getStations()
     local list = {}
     local system = g_currentMission ~= nil and g_currentMission.storageSystem or nil
@@ -53,8 +81,9 @@ function trade.getStations()
             local id = trade.getStationId(station)
             if id ~= nil then
                 local owner = station.owningPlaceable:getOwnerFarmId()
+                local x, z = getPosition(station)
                 table.insert(list, {id = id, name = getStationName(station, station.owningPlaceable), station = station,
-                    owned = owner ~= nil and owner ~= FarmManager.SPECTATOR_FARM_ID})
+                    owned = owner ~= nil and owner ~= FarmManager.SPECTATOR_FARM_ID, x = x, z = z})
             end
         end
     end

@@ -226,6 +226,81 @@ sim.month(); sim.settle()
 check(sim.states(c) == "paid ready ready", "Maerz: beides geht, " .. sim.states(c))
 
 ---------------------------------------------------------------------------------------------------
+-- War der Hof da? Gefragt wird nach dem Wachstum: wer erst waehrend des Monatswechsels beitritt, war im alten Monat nicht da
+---------------------------------------------------------------------------------------------------
+for _, joins in ipairs({false, true}) do
+    c = season(7, "WHEAT")
+    run(c, 1, "accept"); settle(c, 1)
+    sim.online({})
+    local harvest = c.steps[4]
+    while c.state == "active" do
+        if joins and AK.cal.monthNo() == harvest.dueMonth and harvest.state == "ready" and AK.cal.hour() == 23 then
+            g_messageCenter:subscribe(MessageType.PERIOD_CHANGED, function() sim.online({1}); AK.timers.second = 0 end, joins)
+        end
+        sim.hour()
+        if c.state == "active" and AK.cal.monthNo() > harvest.dueMonth then sim.settle() end
+    end
+    check(c.state == "ended" and c.closeReason == "akb_reason_away", "die ganze Erntezeit niemand da" .. (joins and ", Rueckkehr beim Monatswechsel: " or ": ")
+        .. c.state .. " " .. c.closeReason)
+end
+check(AK.book.farmSeen[1] == AK.cal.monthNo(), "danach zaehlt der Besuch")
+
+---------------------------------------------------------------------------------------------------
+-- Sehr schnelle Zeit (Schlafen): keine echte Sekunde je Spielstunde, abgerechnet wird trotzdem vor dem Monatswechsel
+---------------------------------------------------------------------------------------------------
+local runTime = sim.run
+local function fast(func)
+    sim.run = function(ms) runTime(ms == 1500 and 0 or ms) end
+    func()
+    sim.run = runTime
+end
+c = evening(6)
+run(c, 1, "accept")
+sim.work(c, 1)
+fast(function() while AK.cal.hour() ~= 22 do sim.hour() end end)
+check(c.steps[1].state == "finished", "bis 22 Uhr wartet der Lohn auf den Hof")
+fast(sim.hour)
+check(c.steps[1].state == "paid" and sim.noted(1, "akb_farm_autoSettled") == 1 and AK.cal.monthNo() == 0, "um 23 Uhr rechnet das Buch ab")
+c = evening(6)
+run(c, 1, "accept")
+fast(function() while AK.cal.hour() ~= 23 do sim.hour() end end)
+sim.work(c, 1)
+local settledIn = nil
+local settleStep = AK.settleStep
+AK.settleStep = function(...) settledIn = settledIn or AK.cal.monthNo(); return settleStep(...) end
+fast(sim.hour)
+AK.settleStep = settleStep
+check(c.steps[1].state == "paid" and settledIn == 0 and AK.cal.monthNo() == 1, "nach 23 Uhr fertig: abgerechnet, bevor der neue Monat zaehlt")
+
+---------------------------------------------------------------------------------------------------
+-- Wachstum im laufenden Spiel umgestellt
+---------------------------------------------------------------------------------------------------
+local info = g_currentMission.missionInfo
+for _, mode in ipairs({3, 2}) do
+    c = season(7, "WHEAT")
+    run(c, 1, "accept"); settle(c, 1); sim.hour()
+    info.growthMode = mode      -- 3: nichts waechst mehr, 2: es waechst ohne Jahreszeiten
+    local field, growth = AK.getFieldById(1), AK.getFieldById(1).state.growth
+    local months = 0
+    while c.state == "active" and months < 30 and c.steps[4].state ~= "ready" do
+        sim.month(); months = months + 1
+        if mode == 3 then
+            field.state.growth, field.state.ripe, field.state.withered = growth, false, false
+            field:updateState()
+        end
+        sim.settle()
+    end
+    if mode == 3 then
+        check(c.state == "ended" and c.closeReason == "akb_reason_calendar" and months == 12, "Wachstum aus: nach einem Jahr ohne Schuld beendet, "
+            .. c.state .. " nach " .. months)
+        check(c.bonus > 0 and not AK.isReservedField(1), "Bonus fuer die bezahlte Arbeit, das Feld ist wieder frei")
+    else
+        check(c.steps[4].state == "ready" and months <= 12, "ohne Jahreszeiten: die Ernte kommt, nach " .. months)
+    end
+    info.growthMode = 1
+end
+
+---------------------------------------------------------------------------------------------------
 -- Angebote verfallen
 ---------------------------------------------------------------------------------------------------
 c = evening(6)

@@ -33,7 +33,7 @@ local function randomBook()
             t.state = STEP_STATES[math.random(#STEP_STATES)]
         end
     end), "book")
-    book.contracts[65535], book.nextId = nil, math.max(book.nextId, 1)
+    book.contracts[2147483647], book.nextId = nil, math.max(math.min(book.nextId, 2147483000), 1)
     for id, c in pairs(book.contracts) do c.id, book.nextId = id, math.max(book.nextId, id + 1) end
     AK.rebuildOrder(book)
     return book
@@ -140,12 +140,7 @@ local BROKEN = {
     ["ohne Version"] = {["auftragsketten#version"] = "weg"},
     ["neuere Version"] = {["auftragsketten#version"] = 3},
     ["Version ist Text"] = {["auftragsketten#version"] = "zwei"},
-    ["unbekannter Zustand"] = {["auftragsketten.book.contracts(0).value#state"] = "aktiv"},
-    ["unbekannte Art"] = {["auftragsketten.book.contracts(1).value#kind"] = ""},
-    ["Schritt ohne Zustand"] = {["auftragsketten.book.contracts(0).value.steps(1)#state"] = "weg"},
-    ["Nummer passt nicht"] = {["auftragsketten.book.contracts(0).value#id"] = 5},
     ["doppelte Nummer"] = {["auftragsketten.book.contracts(1)#key1"] = 1},
-    ["erledigter ohne Zustand"] = {["auftragsketten.book.history(0).value(0)#state"] = "weg"},
     ["Anzahl passt nicht"] = {["auftragsketten#contracts"] = 5}
 }
 for name, changes in pairs(BROKEN) do
@@ -154,11 +149,35 @@ for name, changes in pairs(BROKEN) do
     start()
     check(AK.loadFailed == true and countKeys(AK.book.contracts) == 0 and #AK.book.order == 0, name .. ": erkannt, Buch leer")
     check(logged("FEHLER in " .. NEW) == 1, name .. ": Grund steht im Log")
+    check(AK.book.broken == true, name .. ": die Mitspieler erfahren es")
     save()
     check(T.files[NEW] == file, name .. ": Datei wandert unveraendert in den neuen Spielstand")
     save()
     check(T.files[NEW] == file, name .. ": auch beim zweiten Speichern")
     T.log = {}
+end
+-- ein einzelner beschaedigter Vertrag faellt weg, der Rest bleibt
+local COPY = AK.getSettingsDir() .. "auftragsbuch_beschaedigt.xml"
+local DAMAGED = {
+    {"unbekannter Zustand", {["auftragsketten.book.contracts(0).value#state"] = "aktiv"}, 2, 1},
+    {"unbekannte Art", {["auftragsketten.book.contracts(1).value#kind"] = ""}, 1, 1},
+    {"Schritt ohne Zustand", {["auftragsketten.book.contracts(0).value.steps(1)#state"] = "weg"}, 2, 1},
+    {"Nummer passt nicht", {["auftragsketten.book.contracts(0).value#id"] = 5}, 2, 1},
+    {"erledigter ohne Zustand", {["auftragsketten.book.history(0).value(0)#state"] = "weg"}, 1, 0}
+}
+for _, case in ipairs(DAMAGED) do
+    local name, changes, id, closed = unpack(case)
+    local file = changed(good, changes)
+    T.files[NEW], T.files[OLD], T.files[COPY] = file, nil, nil
+    start()
+    local total = closed == 0 and 2 or 1
+    check(not AK.loadFailed and not AK.book.broken and countKeys(AK.book.contracts) == total and #AK.book.order == total
+        and AK.getContract(id) ~= nil and #AK.book.history[1] == closed and AK.book.monthNo == 7, name .. ": nur dieser Vertrag faellt weg")
+    check(logged("ist beschaedigt und faellt weg") == 1 and T.files[COPY] == file, name .. ": steht im Log, die Datei ist gesichert")
+    T.log = {}
+    save()
+    start()
+    check(AK.addContract({kind = "grass", state = "offer"}) == 3 and logged("beschaedigt") == 0, name .. ": wird wieder gespeichert, Nummern laufen weiter")
 end
 -- gar keine lesbare Datei
 local load = loadXMLFile
@@ -174,6 +193,18 @@ check(T.files[NEW] == "KAPUTT", "unlesbare Datei wandert mit")
 T.files[NEW] = good
 start()
 check(not AK.loadFailed and AK.getContract(1) ~= nil, "reparierte Datei wird wieder gelesen")
+T.log = {}
+
+-- Nummern ueber 65535: nach Jahren im Dauerbetrieb
+T.files[NEW] = good
+start()
+AK.book.nextId = 65535
+local first, second, third = AK.addContract({kind = "grass", state = "offer"}), AK.addContract({kind = "grass", state = "offer"}),
+    AK.addContract({kind = "prep", state = "offer"})
+save()
+start()
+check(not AK.loadFailed and countKeys(AK.book.contracts) == 5 and third == 65537 and AK.getContract(third).kind == "prep"
+    and AK.getContract(second).id == second and AK.getContract(first) ~= nil and AK.book.nextId == 65538, "grosse Nummern ueberstehen das Speichern")
 T.log = {}
 
 -- 4. unsinnige, aber harmlose Werte

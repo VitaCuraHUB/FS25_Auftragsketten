@@ -344,7 +344,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local function contractIdOf(key)
-    return AK.toRange("u16", tonumber(string.match(key, "^c(%d+)$")))
+    return AK.toRange("i32", tonumber(string.match(key, "^c(%d+)$")))
 end
 
 ---Server: connection = nil ist der Spieler an diesem PC. Gibt ok, textKey, args zurueck.
@@ -359,14 +359,16 @@ local function handleRequest(connection, farmId, playerName, action, key, arg)
     return AK.runBookAction(farmId, action, key, playerName, arg)
 end
 
----wie handleRequest, ein Fehler im Ablauf wird zur Absage. Danach geht immer der Stand raus: wer abgelehnt wird, hatte einen alten.
+---wie handleRequest, ein Fehler im Ablauf wird zur Absage. Danach und nach jeder Zusage geht der Stand an alle.
 local function answerRequest(...)
     local called, ok, textKey, args = pcall(handleRequest, ...)
     if not called then
         AK.log("Fehler beim Wunsch eines Spielers: %s", tostring(ok))
         ok, textKey, args = false, "akb_err_unknown", nil
     end
-    AK.markDirty()
+    if ok == true or not called then
+        AK.markDirty()
+    end
     return ok == true, textKey or (ok ~= true and "akb_err_unknown" or ""), args or {}
 end
 
@@ -396,7 +398,7 @@ end
 function ABResultEvent:writeStream(streamId, connection)
     streamWriteBool(streamId, self.ok)
     streamWriteString(streamId, self.textKey)
-    streamWriteUInt16(streamId, self.contractId)
+    streamWriteInt32(streamId, self.contractId)
     streamWriteUInt8(streamId, #self.args)
     for _, v in ipairs(self.args) do
         streamWriteString(streamId, tostring(v))
@@ -407,7 +409,7 @@ function ABResultEvent:readStream(streamId, connection)
     if connection:getIsServer() then
         self.ok = streamReadBool(streamId)
         self.textKey = streamReadString(streamId)
-        self.contractId = streamReadUInt16(streamId)
+        self.contractId = streamReadInt32(streamId)
         self.args = {}
         for i = 1, streamReadUInt8(streamId) do
             self.args[i] = streamReadString(streamId)
@@ -449,13 +451,31 @@ function ABActionEvent:readStream(streamId, connection)
     self:run(connection)
 end
 
+local REFUSAL_MS = 2000     -- so oft bekommt ein Spieler nach Absagen hoechstens den Stand
+
+local refusedAt = setmetatable({}, {__mode = "k"})   -- Verbindung -> g_time des letzten Stands nach einer Absage
+
+---Absage: wer abgelehnt wird, hatte wohl einen alten Stand. Nur er bekommt den neuen.
+local function sendRefusal(connection, event)
+    if refusedAt[connection] == nil or g_time - refusedAt[connection] >= REFUSAL_MS then
+        refusedAt[connection] = g_time
+        connection:sendEvent(ABStateEvent.new())
+    end
+    connection:sendEvent(event)
+end
+
 function ABActionEvent:run(connection)
     if g_server == nil or connection:getIsServer() then
         return
     end
     local ok, textKey, args = answerRequest(connection, AK.getConnectionFarmId(connection), AK.getPlayerName(connection) or "",
         self.action, self.key, self.arg)
-    table.insert(results, {connection = connection, event = ABResultEvent.new(ok, textKey, args, contractIdOf(self.key))})
+    local event = ABResultEvent.new(ok, textKey, args, contractIdOf(self.key))
+    if AK.dirty then
+        table.insert(results, {connection = connection, event = event})     -- der Stand geht ohnehin gleich an alle
+    else
+        sendRefusal(connection, event)
+    end
 end
 
 ---Wunsch des Spielers an diesem PC. key = "c<id>", arg = Nummer des Schritts oder nil. Die Antwort kommt immer ueber AKBookMenu.onResult.

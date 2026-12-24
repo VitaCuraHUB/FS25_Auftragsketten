@@ -104,6 +104,11 @@ check(c.steps[2].state == "queued" and AK.trade.getParty(c, 2) ~= nil, "Hof 2 wa
 sim.act(2, "cancel", c, 0); sim.run(3000)
 check(sim.states(c) == "paid ready ready" and c.steps[2].farmId == 0 and not c.steps[2].useLease and #g_missionManager.missions == 0, "Feld wieder frei: " .. sim.states(c))
 check(c.state == "active" and AK.trade.getParty(c, 2) == nil and AK.getRep(2, c.customer) == 5 - AK.cfg("repLost"), "Hof 2 ist raus, Ruf " .. AK.getRep(2, c.customer))
+sim.act(2, "takeLease", c, 2); sim.run(1000)
+check(c.steps[2].state == "queued" and c.steps[2].mission ~= nil, "noch einmal, diesmal ist der Auftrag schon angemeldet")
+sim.act(2, "cancel", c, 0)
+check(c.steps[2].mission == nil and #g_missionManager.missions == 0 and sim.money(2) == 0, "auch der ist wieder weg, keine Miete")
+sim.run(3000)
 doField(2, c, 2); doField(1, c, 3)
 check(c.state == "done" and c.bonus == 20800 and AK.trade.getParty(c, 2).share > 0, "er kann das Feld doch noch machen: " .. c.state)
 

@@ -282,10 +282,47 @@ AK.getContract(16).delivery.stationId = "weg"
 M.onDataChanged()
 press("C")
 check(W.lastDialog().text == AK.text("akb_map_none"), "Stelle unbekannt: Hinweis")
+-- laufende Ernte: Feld oder Abladestelle?
+local map = menu.pageMapOverview.ingameMap
+AK.getContract(11).steps[2].mission.sellingStation = W.mill
+frame:onFrameOpen()
+frame:akbSetTab(2)
+select("c11")
+press("C")
+dialog = W.lastDialog()
+check(dialog.kind == "option" and #dialog.options == 2 and string.find(dialog.options[2], "Getreidemuehle Goldcrest Valley", 1, true) ~= nil, "erst fragen, was")
+map.center = nil
+dialog.callback(0)
+check(map.center == nil and not M.isMarked("c11"), "Auswahl abgebrochen")
+dialog.callback(2)
+check(map.center[1] == 500 and M.isMarked("c11"), "Abladestelle auf der Karte")
+frame:onFrameOpen()
+press("C")
+check(not M.isMarked("c11"), "Markierung wieder weg")
+press("C")
+W.lastDialog().callback(1)
+check(map.center[1] ~= 500 and M.isMarked("c11") and next(W.marks) ~= nil, "das Feld geht auch")
+M.removeMark()
+
+-- Mitspieler: ein spaeter gebautes Gebaeude hat dort eine andere uniqueId, gefunden wird es am Ort
+local delivery, built = AK.getContract(16).delivery, {x = 1210, z = 1320}
+delivery.stationId, delivery.x, delivery.z = "server7", built.x + 0.2, built.z
+table.insert(W.stations, {isSellingPoint = true, getName = function() return "Neue Muehle" end, getEffectiveFillTypePrice = function() return 1 end,
+    owningPlaceable = {rootNode = built, getUniqueId = function() return "client3" end, getOwnerFarmId = function() return 0 end,
+        spec_hotspots = {mapHotspots = {{getWorldPosition = function() return 1200, 1300 end}}}}})
+M.onDataChanged()
+select("c16")
+press("C")
+check(map.center[1] == 1200 and M.isMarked("c16") and #W.dialogs == 0, "gefunden und markiert")
+M.removeMark()
+W.stations[2] = nil
+press("C")
+check(map.center[1] == built.x + 0.2 and M.mark == nil and #W.dialogs == 0, "kein Gebaeude da: die Karte zeigt trotzdem den Ort")
+
 menu.pageMapOverview.ingameMap.zoom = nil
 select("c12")
 press("C")
-check(M.isMarked("c12") and logged("Die Markierung ist gesetzt"), "Karte laesst sich nicht stellen: Markierung bleibt")
+check(M.isMarked("c12") and logged("Karte: "), "Karte laesst sich nicht stellen: Markierung bleibt")
 
 ---------------------------------------------------------------- Leer, Fehler, Schalter
 
@@ -296,6 +333,10 @@ for tab, name in ipairs(M.TABS) do
     check(frame.akbDetailTitle.text == "Nichts da" and shows(string.sub(AK.text("akb_empty_" .. name), 1, 30)) and #frame:getMenuButtonInfo() == 1,
         "leerer Reiter: " .. name)
 end
+AK.book.broken = true
+frame:akbSetTab(1)
+check(shows(string.sub(AK.text("akb_err_broken"), 1, 30)), "Spielstand nicht lesbar: steht statt der Angebote da")
+AK.book.broken = false
 check(frame.akbLastError == nil, "bis hier kein Fehler: " .. tostring(frame.akbLastError))
 AKBookDemo.fill()
 local real = AK.getBookEntries

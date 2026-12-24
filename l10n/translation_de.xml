@@ -132,6 +132,7 @@
         <text name="akb_row_fieldValue" text="%s, zusammen %s"/>
         <text name="akb_row_fruit" text="Frucht"/>
         <text name="akb_row_goods" text="Ware"/>
+        <text name="akb_row_dropoff" text="Abliefern bei"/>
         <text name="akb_row_until" text="Fertig bis"/>
         <text name="akb_row_duration" text="Dauer"/>
         <text name="akb_row_rating" text="Bezahlung"/>
@@ -154,6 +155,7 @@
         <text name="akb_state_running" text="läuft, %s %%"/>
         <text name="akb_state_runningPlain" text="läuft"/>
         <text name="akb_state_finished" text="fertig, noch abrechnen"/>
+        <text name="akb_state_held" text="einbehalten"/>
         <text name="akb_state_paid" text="bezahlt"/>
         <text name="akb_state_skipped" text="nicht nötig"/>
         <text name="akb_state_dropped" text="entfallen"/>
@@ -177,15 +179,21 @@
         <text name="akb_total_free" text="Gesamtsumme der freien Felder"/>
         <text name="akb_total_paid" text="Schon bezahlt"/>
         <text name="akb_total_open" text="Noch offen"/>
+        <text name="akb_goods_missing" text="Abzug des Spiels, z. B. für fehlende Ernte"/>
+        <text name="akb_goods_refund" text="Erstattung des Spiels, z. B. für Saatgut"/>
         <text name="akb_total_got" text="Insgesamt bekommen"/>
         <text name="akb_vehicle_instead" text="Statt Geld bekommt ihr ein Fahrzeug: %s (Wert %s)."/>
-        <text name="akb_vehicle_hint" text="Lohn und Bonus (zusammen %s) werden dafür einbehalten. Die Miete für Leihgeräte zahlt ihr trotzdem."/>
+        <text name="akb_vehicle_hint" text="Lohn und Bonus (zusammen %s) werden dafür einbehalten, freiwillige Arbeit wird normal bezahlt. Die Miete für Leihgeräte zahlt ihr trotzdem."/>
         <text name="akb_vehicle_got" text="Statt Geld gab es ein Fahrzeug: %s (Wert %s)."/>
+        <text name="akb_vehicle_account" text="Außerdem auf dem Konto"/>
+        <text name="akb_sum_held" text="%s für euer Fahrzeug einbehalten"/>
+        <text name="akb_sum_heldMore" text="%s für euer Fahrzeug einbehalten, Konto: %s"/>
         <text name="akb_total_vehicle" text="Gesamtwert"/>
         <text name="akb_rating_good" text="Gut bezahlt"/>
         <text name="akb_rating_top" text="Sehr gut bezahlt"/>
         <text name="akb_harvest_hint" text="Wichtig: Die Ernte bis Ende %s starten. Starten sichert die Ernte, danach verdirbt nichts mehr."/>
         <text name="akb_season_hint" text="Zwischen Säen und Ernten wächst das Feld von allein. Ihr müsst erst zur Ernte wieder ran."/>
+        <text name="akb_harvest_customer" text="Die Ware gehört dem Kunden. Wohin ihr sie bringen müsst, steht hier, sobald die Arbeit läuft."/>
         <text name="akb_delivery_what" text="%s Liter %s an %s"/>
         <text name="akb_delivery_progress" text="Geliefert"/>
         <text name="akb_delivery_progressValue" text="%s von %s Litern"/>
@@ -193,6 +201,7 @@
         <text name="akb_delivery_premium" text="Prämie, wenn die Menge erreicht ist (%s %%)"/>
         <text name="akb_delivery_got" text="Prämie"/>
         <text name="akb_delivery_hint" text="Es zählt jeder Verkauf dieser Ware an dieser Stelle. Den normalen Preis bekommt ihr wie immer, die Prämie kommt dazu."/>
+        <text name="akb_delivery_harvest" text="Achtung: Hier läuft gerade auch ein Ernteauftrag mit dieser Ware. Wer ihn macht, dessen Ladungen zählen zuerst für den Ernteauftrag, nicht für diesen Vertrag, und bringen kein Geld."/>
         <text name="akb_delivery_noDirect" text="Direktverkauf aus einer Fabrik zählt nicht."/>
         <text name="akb_head_parties" text="Beteiligte Höfe"/>
         <text name="akb_shared_hint" text="Jeder Hof übernimmt einzelne Felder. Der Lohn eines Felds geht an den Hof, der es macht."/>
@@ -235,6 +244,9 @@
         <text name="akb_button_off" text="%s geht gerade nicht: %s"/>
         <text name="akb_choice_title" text="Welches Feld?"/>
         <text name="akb_choice_field" text="Feld %s: %s, %s"/>
+        <text name="akb_map_title" text="Was wollt ihr sehen?"/>
+        <text name="akb_map_field" text="Feld %s"/>
+        <text name="akb_map_dropoff" text="Abliefern bei: %s"/>
         <text name="akb_map_none" text="Diese Stelle lässt sich auf der Karte nicht zeigen."/>
 
         <!-- warum ein Knopf grau ist -->
@@ -253,13 +265,15 @@
         <text name="akb_off_otherFarm" text="Das macht schon ein anderer Hof."/>
         <text name="akb_off_wait" text="Einen Moment, die letzte Anfrage läuft noch."/>
 
-        <!-- Rueckfragen; akb_confirm_cancelLease und akb_confirm_cancelRep haengen nur dran, wenn sie zutreffen -->
-        <text name="akb_confirm_cancel" text="Vertrag wirklich kündigen?&#xA;&#xA;Schon bezahlte Arbeiten bleiben bezahlt: %s.&#xA;Der Bonus von %s entfällt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt.&#xA;Eine Strafe zahlt ihr nicht."/>
-        <text name="akb_confirm_cancelVehicle" text="Vertrag wirklich kündigen?&#xA;&#xA;Das Fahrzeug %s bekommt ihr dann nicht.&#xA;Der zurückgehaltene Lohn (%s) wird ausgezahlt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt.&#xA;Eine Strafe zahlt ihr nicht."/>
+        <!-- Rueckfragen; cancelLease, cancelGoods, cancelNoPenalty und cancelRep haengen nur dran, wenn sie zutreffen -->
+        <text name="akb_confirm_cancel" text="Vertrag wirklich kündigen?&#xA;&#xA;Schon bezahlte Arbeiten bleiben bezahlt: %s.&#xA;Der Bonus von %s entfällt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
+        <text name="akb_confirm_cancelVehicle" text="Vertrag wirklich kündigen?&#xA;&#xA;Das Fahrzeug %s bekommt ihr dann nicht.&#xA;Der zurückgehaltene Lohn (%s) wird ausgezahlt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
         <text name="akb_confirm_cancelDelivery" text="Liefervertrag wirklich kündigen?&#xA;&#xA;Was ihr verkauft habt, bleibt bezahlt.&#xA;Die Prämie von %s entfällt."/>
         <text name="akb_confirm_cancelShared" text="Euren Teil wirklich abgeben?&#xA;&#xA;Fertige Felder bleiben bezahlt.&#xA;Ein angefangenes Feld wird abgebrochen und ist für alle weg.&#xA;Den Zuschlag für alle gibt es dann nicht mehr."/>
         <text name="akb_confirm_cancelSharedDelivery" text="Euren Teil wirklich abgeben?&#xA;&#xA;Was ihr verkauft habt, bleibt bezahlt.&#xA;Euer Anteil an der Prämie geht an die anderen Höfe."/>
         <text name="akb_confirm_cancelLease" text="Die Miete für die Leihgeräte der laufenden Arbeit (%s) zahlt ihr trotzdem. Die Geräte gehen zurück."/>
+        <text name="akb_confirm_cancelGoods" text="Geerntete Ware, die noch nicht beim Kunden ist, kann euch das Spiel in Rechnung stellen."/>
+        <text name="akb_confirm_cancelNoPenalty" text="Eine Strafe zahlt ihr nicht."/>
         <text name="akb_confirm_cancelRep" text="%s merkt sich das: Euer Ruf dort sinkt etwas."/>
         <text name="akb_confirm_lease" text="Mit Leihgeräten starten?&#xA;&#xA;Ihr bekommt: %s.&#xA;Miete: %s, wird beim Abrechnen abgezogen.&#xA;Die Geräte stehen am Shop. Der Platz dort muss frei sein."/>
 
@@ -269,6 +283,7 @@
         <text name="akb_ok_settled" text="Abgerechnet: %s."/>
         <text name="akb_ok_settledNext" text="Abgerechnet: %s. Als Nächstes: %s."/>
         <text name="akb_ok_cancelled" text="Vertrag gekündigt."/>
+        <text name="akb_ok_cancelledCost" text="Vertrag gekündigt. Abgezogen: %s."/>
         <text name="akb_ok_joined" text="Ihr macht mit."/>
         <text name="akb_err_gone" text="Dieses Angebot gibt es nicht mehr."/>
         <text name="akb_err_taken" text="Den Vertrag hat gerade ein anderer Hof angenommen."/>
@@ -276,6 +291,7 @@
         <text name="akb_err_field" text="Auf dem Feld geht diese Arbeit im Moment nicht. Wir versuchen es jede Stunde neu."/>
         <text name="akb_err_busy" text="Gerade werden andere Leihgeräte bereitgestellt. Euer Start kommt gleich dran."/>
         <text name="akb_err_gear" text="Die Leihgeräte konnten nicht bereitgestellt werden. Es kostet nichts. Bitte noch einmal starten, mit oder ohne Leihgeräte."/>
+        <text name="akb_err_broken" text="Der Spielstand des Auftragsbuchs ist beschädigt. Bis der Betreiber des Servers die Datei repariert, gibt es hier keine Verträge."/>
         <text name="akb_err_unknown" text="Das hat nicht geklappt. Bitte noch einmal versuchen."/>
 
         <!-- Meldungen an den ganzen Hof -->
@@ -288,7 +304,7 @@
         <text name="akb_farm_ripe" text="Feld %s ist reif. Ernte bis Ende %s starten, sonst verdirbt sie."/>
         <text name="akb_farm_lastDay" text="Letzter Tag: %s auf Feld %s muss heute fertig werden."/>
         <text name="akb_farm_done" text="Vertrag erfüllt: %s. Bonus %s."/>
-        <text name="akb_farm_doneVehicle" text="Vertrag erfüllt: %s. Euer Fahrzeug %s steht am Shop."/>
+        <text name="akb_farm_doneVehicle" text="Vertrag erfüllt: %s. Euer Fahrzeug %s wird an den Shop geliefert."/>
         <text name="akb_farm_missed" text="Frist verpasst: %s. Bezahlte Arbeiten bleiben, der Bonus entfällt."/>
         <text name="akb_farm_ended" text="%s endet vorzeitig: %s. Ihr könnt nichts dafür. Bonus für das Erledigte: %s."/>
         <text name="akb_farm_cancelled" text="%s hat gekündigt: %s."/>

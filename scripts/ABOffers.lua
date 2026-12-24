@@ -448,7 +448,7 @@ function AK.updateOffers()
             AK.dropOffer(c)
         end
     end
-    if not AK.cfg("enabled") then
+    if not AK.cfg("enabled") or AK.book.broken then
         return
     end
     AK.learnRates()

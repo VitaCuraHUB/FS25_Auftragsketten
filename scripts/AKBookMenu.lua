@@ -110,14 +110,35 @@ local function markFields(key, fieldIds)
     return mark
 end
 
--- Verkaufsstelle: ihr eigenes Symbol, das schon auf der Karte ist
-local function markStation(key, stationId)
-    local placeable = g_currentMission.placeableSystem:getPlaceableByUniqueId(stationId)
+---Ist der Ort bekannt? Ein Gebaeude genau bei 0, 0 gibt es nicht.
+local function hasPosition(place)
+    return place.x ~= 0 or place.z ~= 0
+end
+
+---Gebaeude einer Verkaufsstelle. Ein Mitspieler kennt die uniqueId nur bei Gebaeuden der Karte, spaeter gebaute findet er am Ort.
+local function findPlaceable(place)
+    local placeable = g_currentMission.placeableSystem:getPlaceableByUniqueId(place.stationId)
+    if placeable ~= nil or not hasPosition(place) then
+        return placeable
+    end
+    for _, s in ipairs(AK.trade.getStations()) do
+        if math.abs(s.x - place.x) < 1 and math.abs(s.z - place.z) < 1 then
+            return s.station.owningPlaceable
+        end
+    end
+    return nil
+end
+
+-- Verkaufsstelle: ihr eigenes Symbol, das schon auf der Karte ist; ohne Symbol bleibt der Ort
+local function markPlace(key, place)
+    local placeable = findPlaceable(place)
     local spec = placeable ~= nil and placeable.spec_hotspots or nil
     local hotspot = spec ~= nil and spec.mapHotspots ~= nil and spec.mapHotspots[1] or nil
     local mark = {key = key, own = {}, target = hotspot}
     if hotspot ~= nil then
         mark.x, mark.z = hotspot:getWorldPosition()
+    elseif hasPosition(place) then
+        mark.x, mark.z = place.x, place.z
     end
     return mark
 end
@@ -130,19 +151,21 @@ local function openMapAt(x, z)
     page.ingameMap:setCenterToWorldPosition(x, z)
 end
 
----marks = {fields, stationId}: Stellen markieren und die Karte dort oeffnen
-function M.showOnMap(key, marks)
+---Die Felder oder, wenn place da ist, eine Verkaufsstelle {name, stationId, x, z} markieren und die Karte dort oeffnen
+function M.showOnMap(key, fieldIds, place)
     M.removeMark()
-    local mark = #marks.fields > 0 and markFields(key, marks.fields) or markStation(key, marks.stationId)
-    if mark.target == nil then
+    local mark = place ~= nil and markPlace(key, place) or markFields(key, fieldIds)
+    if mark.x == nil then
         InfoDialog.show(T("akb_map_none"))
         return
     end
-    M.mark = mark
-    g_currentMission:setMapTargetHotspot(mark.target)
+    if mark.target ~= nil then
+        M.mark = mark
+        g_currentMission:setMapTargetHotspot(mark.target)
+    end
     local ok, err = pcall(openMapAt, mark.x, mark.z)
     if not ok then
-        AK.log("Karte: %s. Die Markierung ist gesetzt", tostring(err))
+        AK.log("Karte: %s", tostring(err))
     end
 end
 
@@ -343,7 +366,8 @@ local function createFrame()
     function cls:akbShowDetail()
         local e = self.akbEntries[self.akbSelected]
         if e == nil then
-            e = {title = T("akb_empty_title"), rows = {{kind = "text", c1 = T("akb_empty_" .. M.TABS[self.akbTab])}}}
+            local text = AK.book.broken and "akb_err_broken" or "akb_empty_" .. M.TABS[self.akbTab]
+            e = {title = T("akb_empty_title"), rows = {{kind = "text", c1 = T(text)}}}
         end
         local message = self:akbMessageText()
         setText(self.akbDetailTitle, V.firstFit("heading", e.title))
@@ -374,7 +398,7 @@ local function createFrame()
                 end
             })
         end
-        if e.marks ~= nil and (#e.marks.fields > 0 or e.marks.stationId ~= "") then
+        if e.marks ~= nil and (#e.marks.fields > 0 or #e.marks.places > 0) then
             local marked = M.isMarked(e.key)
             table.insert(buttons, {
                 inputAction = InputAction.MENU_EXTRA_2, text = T(marked and "akb_btn_unmark" or "akb_btn_map"),
@@ -393,12 +417,27 @@ local function createFrame()
     end
 
     function cls:akbToggleMark(e)
+        local places, texts = e.marks.places, {}
         if M.isMarked(e.key) then
             M.removeMark()
             self:akbReload()
-        else
-            M.showOnMap(e.key, e.marks)
+            return
+        elseif #places == 0 or (#places == 1 and #e.marks.fields == 0) then
+            M.showOnMap(e.key, e.marks.fields, places[1])
+            return
         end
+        -- laufende Ernte: das Feld oder die Abladestelle?
+        texts[1] = T("akb_map_field", table.concat(e.marks.fields, ", "))
+        for _, place in ipairs(places) do
+            table.insert(texts, T("akb_map_dropoff", place.name))
+        end
+        OptionDialog.show(function(i)
+            if i ~= nil and texts[i] ~= nil then
+                self:akbGuard(function()
+                    M.showOnMap(e.key, e.marks.fields, places[i - 1])
+                end)
+            end
+        end, T("akb_map_title"), T("akb_btn_map"), texts)
     end
 
     function cls:akbPress(e, a)

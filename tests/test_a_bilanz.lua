@@ -46,18 +46,25 @@ local function press(farmId)
     check(ok, "Knopf geht: " .. a.id .. " " .. tostring(key))
 end
 
+-- manchmal fehlt dem Kunden Ware oder das Spiel erstattet Saatgut
 local function finishSome()
     for _, m in ipairs({unpack(g_missionManager.missions)}) do
+        if m.status == MissionStatus.RUNNING and math.random() < 0.2 then
+            m.missing, m.reimbursement = math.random(0, 3000), math.random(0, 1) * 250
+        end
         if m.status == MissionStatus.RUNNING and math.random() < 0.5 then m:finish(MissionFinishState.SUCCESS) end
     end
 end
 
+local extras = 0
 ---Geld, das ein Vertrag diesem Hof nach dem Buch gebracht haben muss
 local function getEarned(c)
     local sum = 0
     for _, st in ipairs(c.steps) do
         if st.state == "paid" then sum = sum + st.pay end
         if st.useLease and (st.state == "paid" or st.state == "missed" or st.state == "failed") then sum = sum - st.leaseCost end
+        sum = sum + st.extra
+        extras = extras + (st.extra ~= 0 and 1 or 0)
     end
     return sum + c.bonus
 end
@@ -128,6 +135,7 @@ for seed = 1, 3 do
     end
 end
 check(compared > 200, "Knoepfe und Server verglichen: " .. compared)
+check(extras > 20, "Abzuege und Erstattungen kamen vor: " .. extras)
 check((closedStates.done or 0) > 20 and (closedStates.cancelled or 0) > 0, "Vertraege zu Ende gespielt: " .. (closedStates.done or 0))
 realPrintFn(string.format("  verglichen %d, erfuellt %d, gekuendigt %d, verpasst %d, ohne Schuld %d, Fahrzeuge %d", compared, closedStates.done or 0,
     closedStates.cancelled or 0, closedStates.missed or 0, closedStates.ended or 0, given))

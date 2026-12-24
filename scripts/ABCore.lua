@@ -133,6 +133,7 @@ end
 -- Ausser node und record ist nie etwas nil: leer ist 0, "" oder false (AK.fillFields).
 
 AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery"}
+AK.GONE_FARM = 255      -- so eine Hofnummer vergibt das Spiel nie; die Nummer eines geloeschten Hofs bekommt der naechste neue
 
 local S, N, NO = true, true, false
 
@@ -142,16 +143,17 @@ end
 
 AK.SCHEMA = {
     book = {
-        F("contracts", "record", S, N, "contract", {"u16"}),        -- nach id
-        F("nextId", "u16", S, NO),
+        F("contracts", "record", S, N, "contract", {"i32"}),        -- nach id
+        F("nextId", "i32", S, NO),
         F("monthNo", "u16", S, N),                                  -- eigener Monatszaehler, +1 je Monatswechsel
         F("rep", "i32", S, N, nil, {"u8", "str"}),                  -- rep[farmId][customer] = Punkte
         F("sold", "record", S, NO, "sold", {"u8", "str"}),          -- sold[farmId][Name der Ware]
         F("farmSeen", "u16", S, NO, nil, {"u8"}),                   -- letzter Monat, in dem jemand vom Hof da war
-        F("history", "list", S, N, "contract", {"u8"})              -- geschlossene Vertraege je Hof, neueste zuerst
+        F("history", "list", S, N, "contract", {"u8"}),             -- geschlossene Vertraege je Hof, neueste zuerst
+        F("broken", "bool", NO, N)                                  -- der Spielstand des Buchs war nicht lesbar, alles ruht
     },
     contract = {
-        F("id", "u16", S, N),
+        F("id", "i32", S, N),
         F("rev", "u16", NO, N),                 -- zaehlt jede Aenderung
         F("kind", "str", S, N),                 -- AK.KINDS
         F("shared", "bool", S, N),              -- Vertrag fuer mehrere Hoefe
@@ -188,7 +190,7 @@ AK.SCHEMA = {
         F("optional", "bool", S, N),
         F("state", "str", S, N),                -- pending ready queued running finished paid skipped missed failed
         F("pay", "i32", S, N),                  -- fester Lohn
-        F("farmId", "u8", S, N),                -- wer den Schritt macht
+        F("farmId", "u8", S, N),                -- wer den Schritt macht; AK.GONE_FARM = der Hof wurde geloescht
         F("by", "str", S, N),                   -- Spieler, der gestartet hat
         F("readyMonth", "u16", S, N),
         F("dueMonth", "u16", S, N),
@@ -199,19 +201,23 @@ AK.SCHEMA = {
         F("leaseCount", "u8", S, N),
         F("leaseCost", "i32", S, N),
         F("leaseFiles", "str", S, NO),          -- Dateinamen mit ; getrennt
+        F("extra", "i32", S, N),                -- was das Spiel beim Abrechnen noch abzog (fehlende Ware, minus) oder erstattete (Saatgut, plus)
         F("uniqueId", "str", S, NO),            -- uniqueId des Spiel-Auftrags
         F("mission", "node", NO, N),            -- beim Mitspieler evtl. erst spaeter da
         F("note", "str", S, N)                  -- Textschluessel "geht gerade nicht, weil"
     },
     delivery = {
-        F("stationId", "str", S, N),
+        F("stationId", "str", S, N),            -- uniqueId des Gebaeudes; der Mitspieler kennt sie nur bei Gebaeuden der Karte
+        F("x", "f32", S, N),                    -- wo es steht
+        F("z", "f32", S, N),
         F("fillType", "str", S, N),             -- "FLOUR"
         F("liters", "i32", S, N),
         F("delivered", "f32", S, N),
         F("price", "f32", S, N),                -- Preis je Liter am Tag des Angebots
         F("premiumPercent", "u8", S, N),
         F("premium", "i32", S, N),
-        F("dueMonth", "u16", S, N)
+        F("dueMonth", "u16", S, N),
+        F("harvest", "bool", NO, N)             -- hier laeuft gerade ein Ernteauftrag mit dieser Ware: er bekommt jede Ladung zuerst
     },
     party = {
         F("farmId", "u8", S, N),

@@ -232,8 +232,12 @@ function AK.getVehicleReward(mission)
     return AK.vehicleRewards[AK.getMissionKey(mission) or ""], false
 end
 
----does the vehicle replace the money of this contract? For a book contract the pay is held back (heldMoney)
+---does the vehicle replace the money of this mission? For a book contract the pay of the mandatory steps is held back (heldMoney)
 function AK.isPaidAsVehicle(mission)
+    local c, index = AK.getEntry(mission)
+    if c ~= nil then
+        return AK.isHeld(c, c.steps[index])
+    end
     return AK.getVehicleReward(mission) ~= nil
 end
 
@@ -275,8 +279,18 @@ local function payInstead(p, reason)
     AK.log("Fahrzeug-Belohnung %s fuer Hof %d: %s - %d EUR ausgezahlt", p.name, p.farmId, reason, p.money)
 end
 
+local function deleteVehicles(vehicles)
+    for _, v in ipairs(vehicles or {}) do
+        pcall(v.delete, v)
+    end
+end
+
 function AK.onVehicleLoaded(_, vehicles, state, p)
     p.loading = false
+    if not table.hasElement(AK.pendingVehicles, p) then
+        deleteVehicles(vehicles)    -- the farm was deleted while the vehicle was loading
+        return
+    end
     table.removeElement(AK.pendingVehicles, p)
     if state == VehicleLoadingState.OK then
         -- owner once more after loading: sends the farm to all clients, the map symbol gets the right farm
@@ -292,9 +306,7 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
         AK.log("Fahrzeug-Belohnung geliefert: %s an Hof %d", p.name, p.farmId)
         AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     else
-        for _, v in ipairs(vehicles or {}) do
-            pcall(v.delete, v)
-        end
+        deleteVehicles(vehicles)
         payInstead(p, "Laden fehlgeschlagen")
     end
     AK.markDirty()
@@ -496,5 +508,13 @@ AK.registerModule("Fahrzeuge", {
     onHour = function()
         AK.cleanFactors()
         AK.cleanVehicleRewards()
+    end,
+    -- the next new farm gets the same number
+    onFarmDeleted = function(farmId)
+        for i = #AK.pendingVehicles, 1, -1 do
+            if AK.pendingVehicles[i].farmId == farmId then
+                table.remove(AK.pendingVehicles, i)
+            end
+        end
     end
 })

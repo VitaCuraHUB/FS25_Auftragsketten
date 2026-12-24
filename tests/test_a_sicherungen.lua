@@ -180,4 +180,29 @@ c = evening({largeCooldownHours = 24})
 sim.act(1, "accept", c, 0)
 check(c.tier == "large" and AK.largeCooldownUntil == AK.getGameHours() + 24, "24 Stunden Pause")
 
+---------------------------------------------------------------------------------------------------
+-- Spielstand des Buchs nicht lesbar: keine Angebote, denn was jetzt jemand annimmt, waere nach dem Neustart weg
+---------------------------------------------------------------------------------------------------
+sim.begin(6, {offerEvening = 1}, function()
+    T.tradeWares()
+    sim.field({id = 1, ha = 5, ripe = true, fruit = 1})
+    T.addOwnField(101, 1, 4, {ripe = true, fruit = 1})
+    T.addStation("ps1", "Muehle", {WHEAT = 0.3})
+end)
+sim.hour()
+check(#sim.contracts("evening") == 1 and #sim.contracts("delivery") > 0, "hier gibt es Angebote")
+local loadBook = AK.loadBook
+AK.loadBook = function() return false end
+sim.restart()
+AK.loadBook = loadBook
+local function offers()
+    AK.settings.offerEvening, AK.settings.bookDelivery, AK.settings.bookShared, AK.settings.offerDelivery = 1, true, true, 2
+    sim.hour(2)
+    return #sim.contracts()
+end
+check(AK.loadFailed and AK.book.broken and offers() == 0, "nach dem Ladefehler keins")
+T.log = {}
+AK.book.broken = false
+check(offers() > 0, "die Welt haette welche")
+
 return finish()

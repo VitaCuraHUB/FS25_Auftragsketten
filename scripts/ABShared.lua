@@ -282,7 +282,7 @@ function trade.fillSharedOffers()
     if not AK.cfg("bookShared") then
         dropMultiOffers()
         return
-    elseif not AK.cfg("enabled") then
+    elseif not AK.cfg("enabled") or AK.book.broken then
         return
     end
     local farmIds = AK.getOnlineFarms()
