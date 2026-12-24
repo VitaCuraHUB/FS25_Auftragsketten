@@ -273,6 +273,7 @@
         <text name="akb_confirm_cancelSharedDelivery" text="Really give up your part?&#xA;&#xA;What you have sold stays paid.&#xA;Your share of the premium goes to the other farms."/>
         <text name="akb_confirm_cancelLease" text="You still pay the rent for the leased vehicles of the running job (%s). The vehicles go back."/>
         <text name="akb_confirm_cancelGoods" text="The game can charge you for harvested goods that have not reached the customer yet."/>
+        <text name="akb_confirm_cancelGoodsCost" text="The game charges you for harvested goods that have not reached the customer yet: %s right now. Deliver them first to pay less."/>
         <text name="akb_confirm_cancelNoPenalty" text="There is no penalty."/>
         <text name="akb_confirm_cancelRep" text="%s will remember that: your standing there drops a little."/>
         <text name="akb_confirm_lease" text="Start with leased vehicles?&#xA;&#xA;You get: %s.&#xA;Rent: %s, taken off when you collect the pay.&#xA;The vehicles stand at the shop. The place there must be free."/>

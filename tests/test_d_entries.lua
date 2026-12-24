@@ -223,6 +223,13 @@ check(#rowsOf(find("active", 17), "row", DROP_OFF) == 0 and #find("active", 17).
 local PENALTY, GOODS = AK.text("akb_confirm_cancelNoPenalty"), AK.text("akb_confirm_cancelGoods")
 text = action("active", 11, "cancel").options[1].confirm
 check(string.find(text, GOODS, 1, true) ~= nil and string.find(text, PENALTY, 1, true) == nil, "Kuendigen bei laufender Ballenarbeit: ehrlich")
+-- nennt das Spiel einen Abzug, steht er in der Frage (im Spiel gemessen: halbe Ernte = 18.449 EUR)
+baleStep.mission.getStealingCosts = function() return 18448.7 end
+text = action("active", 11, "cancel").options[1].confirm
+check(string.find(text, "18449 EUR", 1, true) ~= nil and string.find(text, GOODS, 1, true) == nil, "Kuendigen: Abzug mit Betrag: " .. text)
+baleStep.mission.getStealingCosts = function() error("fremde Mod") end
+check(string.find(action("active", 11, "cancel").options[1].confirm, GOODS, 1, true) ~= nil, "Abzug nicht lesbar: Hinweis ohne Betrag")
+baleStep.mission.getStealingCosts = nil
 text = action("active", 12, "cancel").options[1].confirm
 check(string.find(text, GOODS, 1, true) == nil and string.find(text, PENALTY, 1, true) ~= nil, "sonst: keine Strafe")
 

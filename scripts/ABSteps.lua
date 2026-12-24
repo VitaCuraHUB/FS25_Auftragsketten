@@ -563,6 +563,7 @@ end
 
 ---einmal, wenn der Spielstand ganz da ist
 function AK.bindLoaded()
+    AK.convertOld()
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
         if c.state == "active" then

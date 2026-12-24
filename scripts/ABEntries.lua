@@ -563,9 +563,19 @@ local function leaseConfirm(st)
     return T("akb_confirm_lease", AK.argText(AK.getGearArg(st)), AK.formatMoney(st.leaseCost))
 end
 
+---Was das Spiel jetzt fuer geerntete, noch nicht abgelieferte Ware abzieht; 0 = nichts oder nicht bekannt
+local function getGoodsCost(st)
+    local mission = st.mission
+    if mission == nil or mission.getStealingCosts == nil then
+        return 0
+    end
+    local ok, cost = pcall(mission.getStealingCosts, mission)
+    return ok and tonumber(cost) or 0
+end
+
 local function cancelConfirm(c, farmId, sums)
     local parts = {}
-    local paid, held, lease, hasGoods = 0, 0, 0, false
+    local paid, held, lease, hasGoods, goods = 0, 0, 0, false, 0
     for _, st in ipairs(ownSteps(c, farmId)) do
         if st.state == "paid" then
             paid = paid + st.pay
@@ -573,7 +583,9 @@ local function cancelConfirm(c, farmId, sums)
         elseif st.useLease and (st.state == "running" or st.state == "finished") then
             lease = lease + st.leaseCost
         end
-        hasGoods = hasGoods or st.state == "running" and BRINGS_GOODS[st.type]
+        if st.state == "running" and BRINGS_GOODS[st.type] then
+            hasGoods, goods = true, goods + getGoodsCost(st)
+        end
     end
     if c.shared then
         table.insert(parts, T(c.delivery ~= nil and "akb_confirm_cancelSharedDelivery" or "akb_confirm_cancelShared"))
@@ -587,7 +599,9 @@ local function cancelConfirm(c, farmId, sums)
     if lease > 0 then
         table.insert(parts, T("akb_confirm_cancelLease", AK.formatMoney(lease)))
     end
-    if hasGoods then
+    if goods >= 1 then
+        table.insert(parts, T("akb_confirm_cancelGoodsCost", AK.formatMoney(math.floor(goods + 0.5))))
+    elseif hasGoods then
         table.insert(parts, T("akb_confirm_cancelGoods"))
     elseif #c.steps > 0 then
         table.insert(parts, T("akb_confirm_cancelNoPenalty"))
@@ -831,6 +845,7 @@ local function doneEntry(c, farmId)
     local e, rows = baseEntry(c), {}
     local sums = earnings(c, farmId)
     e.sum = AK.formatMoney(sums.asVehicle and c.vehicle.price or sums.got)
+    e.sumColor = not sums.asVehicle and sums.got < 0 and "bad" or nil
     e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
     e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
     add(rows, "row", T("akb_row_customer"), c.customerName)
@@ -874,7 +889,7 @@ local function doneEntry(c, farmId)
         add(rows, "amount", T("akb_goods_refund"), nil, AK.formatMoney(sums.refund))
     end
     if not sums.asVehicle then
-        add(rows, "total", T("akb_total_got"), nil, AK.formatMoney(sums.got), "good")
+        add(rows, "total", T("akb_total_got"), nil, AK.formatMoney(sums.got), sums.got < 0 and "bad" or "good")
     elseif sums.got ~= 0 then
         add(rows, "amount", T("akb_vehicle_account"), nil, AK.formatMoney(sums.got))
     end

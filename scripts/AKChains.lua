@@ -278,28 +278,44 @@ local function isOptional(kind, types, optional)
     return optional and not (kind == "bale" and types[1] == "baleWrapMission")
 end
 
-local function convertStep(xml, key, c, oldKind, index)
-    local types = AK.splitWords(getXMLString(xml, key .. "#types"))
-    local typeName = getXMLString(xml, key .. "#type")
+---eine Kette der alten Datei nur lesen: beim Laden des Spielstands gibt es die Felder noch nicht
+local function readChain(xml, key)
+    local chain = {
+        id = getXMLInt(xml, key .. "#id"), oldKind = getXMLString(xml, key .. "#kind"), farmId = getXMLInt(xml, key .. "#farmId"),
+        tier = getXMLString(xml, key .. "#tier") or "small", bonusPercent = getXMLInt(xml, key .. "#bonusPercent"),
+        heldMoney = getXMLInt(xml, key .. "#heldMoney") or 0, vehicle = AK.loadVehicleData(xml, key .. ".vehicle"), steps = {}
+    }
+    while hasXMLProperty(xml, string.format("%s.step(%d)", key, #chain.steps)) do
+        local k = string.format("%s.step(%d)", key, #chain.steps)
+        table.insert(chain.steps, {
+            type = getXMLString(xml, k .. "#type"), types = AK.splitWords(getXMLString(xml, k .. "#types")), fieldId = getXMLInt(xml, k .. "#fieldId"),
+            group = getXMLInt(xml, k .. "#group") or 0, optional = getXMLBool(xml, k .. "#optional") == true,
+            state = getXMLString(xml, k .. "#state"), reward = getXMLFloat(xml, k .. "#reward") or 0
+        })
+    end
+    return chain
+end
+
+local function convertStep(old, c, oldKind, index)
+    local types, typeName, fieldId = old.types, old.type, old.fieldId
     if typeName == nil or typeName == "" then
         typeName = types[1]
     end
-    local fieldId = getXMLInt(xml, key .. "#fieldId")
+    if STEP_STATES[old.state] == nil or fieldId == nil or AK.getFieldById(fieldId) == nil then
+        error(string.format("Schritt %d nicht lesbar", index), 0)
+    end
     local ha = AK.getFieldAreaHa(fieldId)
     local st = {
         type = typeName, types = table.concat(types, " "), fieldId = fieldId,
-        group = c.kind == "multi" and 1 or math.max(getXMLInt(xml, key .. "#group") or 0, 0),
-        optional = isOptional(oldKind, types, getXMLBool(xml, key .. "#optional") == true),
-        state = STEP_STATES[getXMLString(xml, key .. "#state")]
+        group = c.kind == "multi" and 1 or math.max(old.group, 0),
+        optional = isOptional(oldKind, types, old.optional),
+        state = STEP_STATES[old.state]
     }
-    if st.state == nil or AK.getFieldById(fieldId) == nil then
-        error(string.format("Schritt %d nicht lesbar", index), 0)
-    end
     if st.group == 0 then
         st.group = index
     end
     if st.state == "paid" then
-        st.pay = math.floor(getXMLFloat(xml, key .. "#reward") or 0)
+        st.pay = math.floor(old.reward)
     else
         st.pay = AK.round10(AK.estimateTypeReward(typeName, ha) * (AK.factors[typeName .. ":" .. tostring(fieldId)] or 1))
     end
@@ -315,20 +331,14 @@ local function convertStep(xml, key, c, oldKind, index)
     table.insert(c.steps, st)
 end
 
-local function convertChain(xml, key)
-    local oldKind = getXMLString(xml, key .. "#kind")
+local function convertChain(old)
     local c = {
-        kind = KINDS[oldKind], state = "active", farmId = getXMLInt(xml, key .. "#farmId"),
-        tier = getXMLString(xml, key .. "#tier") or "small", payFactor = 1,
-        bonusPercent = getXMLInt(xml, key .. "#bonusPercent"),
-        heldMoney = getXMLInt(xml, key .. "#heldMoney") or 0,
-        vehicle = AK.loadVehicleData(xml, key .. ".vehicle"),
+        kind = KINDS[old.oldKind], state = "active", farmId = old.farmId, tier = old.tier, payFactor = 1,
+        bonusPercent = old.bonusPercent, heldMoney = old.heldMoney, vehicle = old.vehicle,
         acceptedMonth = AK.cal.monthNo(), steps = {}
     }
-    local j = 0
-    while hasXMLProperty(xml, string.format("%s.step(%d)", key, j)) do
-        convertStep(xml, string.format("%s.step(%d)", key, j), c, oldKind, j + 1)
-        j = j + 1
+    for index, step in ipairs(old.steps) do
+        convertStep(step, c, old.oldKind, index)
     end
     if c.kind == nil or #c.steps == 0 or (c.farmId or 0) == 0 or c.bonusPercent == nil then
         error("unvollstaendig", 0)
@@ -338,21 +348,34 @@ local function convertChain(xml, key)
     AK.addContract(c)
 end
 
----laufende Ketten einer offenen Datei von Version 1 ins Buch uebernehmen, der Rest faellt weg. Gibt die Anzahl zurueck.
----Die Auftraege dazu findet AK.bindLoaded, sobald der Spielstand ganz da ist. AK.factors muss schon gelesen sein.
+---laufende Ketten einer offenen Datei von Version 1 lesen, der Rest faellt weg. Gibt die Anzahl zurueck.
+---Ins Buch kommen sie erst mit AK.convertOld, wenn die Felder der Karte da sind. AK.factors muss schon gelesen sein.
 function AK.loadV1(xml)
-    local count, i = 0, 0
+    AK.oldChains = {}
+    local i = 0
     while hasXMLProperty(xml, string.format("auftragsketten.chain(%d)", i)) do
         local key = string.format("auftragsketten.chain(%d)", i)
         if getXMLString(xml, key .. "#status") == "active" then
-            local ok, err = pcall(convertChain, xml, key)
-            if ok then
-                count = count + 1
-            else
-                AK.log("Kette %s laesst sich nicht uebernehmen: %s", tostring(getXMLInt(xml, key .. "#id")), tostring(err))
-            end
+            table.insert(AK.oldChains, readChain(xml, key))
         end
         i = i + 1
     end
-    return count
+    return #AK.oldChains
+end
+
+---gelesene alte Ketten ins Buch uebernehmen (einmal, wenn der Spielstand ganz da ist). Die Auftraege dazu findet danach AK.bindLoaded.
+function AK.convertOld()
+    local list, count = AK.oldChains, 0
+    AK.oldChains = nil
+    for _, old in ipairs(list or {}) do
+        local ok, err = pcall(convertChain, old)
+        if ok then
+            count = count + 1
+        else
+            AK.log("Kette %s laesst sich nicht uebernehmen: %s", tostring(old.id), tostring(err))
+        end
+    end
+    if list ~= nil then
+        AK.log("Auftragsbuch: %d laufende Ketten uebernommen", count)
+    end
 end

@@ -202,6 +202,7 @@ end
 
 ---AK.book nach dir schreiben (Ordner des Spielstands). false = nicht geschrieben, Grund steht im Log
 function AK.saveBook(dir)
+    AK.convertOld()     -- nie ohne die alten Ketten speichern
     local xml = createXMLFile("ABSave", dir .. "/" .. FILE, ROOT)
     if xml == nil or xml == 0 then
         AK.log("FEHLER: %s laesst sich nicht anlegen", FILE)
@@ -261,7 +262,7 @@ end
 ---Datei von 0.4.x: laufende Ketten werden Vertraege
 local function readOldFile(xml)
     readSingles(xml)    -- zuerst: AK.loadV1 rechnet fehlende Loehne mit den Faktoren
-    AK.log("Auftragsbuch: %d laufende Ketten aus %s uebernommen", AK.loadV1(xml), OLD_FILE)
+    AK.log("Auftragsbuch: %d laufende Ketten in %s gefunden", AK.loadV1(xml), OLD_FILE)
 end
 
 ---Datei oeffnen und mit read lesen; true = gelesen, dazu die Rueckgabe von read

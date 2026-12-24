@@ -34,6 +34,17 @@ local function writeOld(chains, factors)
     T.files["/sg/auftragsketten.xml"] = f
 end
 
+-- wie im Spiel: beim Lesen des Spielstands sind die Felder der Karte noch nicht geladen
+local loadBook = AK.loadBook
+AK.loadBook = function(...)
+    local alt = g_fieldManager.getFieldById
+    g_fieldManager.getFieldById = function() return nil end
+    local ok, res = pcall(loadBook, ...)
+    g_fieldManager.getFieldById = alt
+    if not ok then error(res, 0) end
+    return res
+end
+
 ---Neustart mit der alten Datei
 local function loadOld()
     T.files["/sg/auftragsbuch.xml"] = nil

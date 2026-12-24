@@ -273,6 +273,7 @@
         <text name="akb_confirm_cancelSharedDelivery" text="Euren Teil wirklich abgeben?&#xA;&#xA;Was ihr verkauft habt, bleibt bezahlt.&#xA;Euer Anteil an der Prämie geht an die anderen Höfe."/>
         <text name="akb_confirm_cancelLease" text="Die Miete für die Leihgeräte der laufenden Arbeit (%s) zahlt ihr trotzdem. Die Geräte gehen zurück."/>
         <text name="akb_confirm_cancelGoods" text="Geerntete Ware, die noch nicht beim Kunden ist, kann euch das Spiel in Rechnung stellen."/>
+        <text name="akb_confirm_cancelGoodsCost" text="Geerntete Ware, die noch nicht beim Kunden ist, zieht euch das Spiel ab: zurzeit %s. Bringt sie vorher hin, dann wird es weniger."/>
         <text name="akb_confirm_cancelNoPenalty" text="Eine Strafe zahlt ihr nicht."/>
         <text name="akb_confirm_cancelRep" text="%s merkt sich das: Euer Ruf dort sinkt etwas."/>
         <text name="akb_confirm_lease" text="Mit Leihgeräten starten?&#xA;&#xA;Ihr bekommt: %s.&#xA;Miete: %s, wird beim Abrechnen abgezogen.&#xA;Die Geräte stehen am Shop. Der Platz dort muss frei sein."/>
