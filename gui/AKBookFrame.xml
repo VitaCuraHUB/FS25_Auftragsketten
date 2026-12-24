@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<!-- Seite "Auftragsbuch" im Spielmenue. Welche Zelle eine Zeile bekommt, sagt AKBookMenu.lua (ListItem name="..."). -->
+<GUI name="akbBookFrame">
+    <GuiElement profile="baseReference">
+        <GuiElement profile="fs25_menuContainer">
+            <GuiElement profile="fs25_menuHeaderPanel">
+                <Text profile="fs25_menuHeaderTitle" text="$l10n_akb_title"/>
+            </GuiElement>
+            <BoxLayout profile="fs25_subCategorySelectorTabbedBox" id="akbTabBox">
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[1]" text="$l10n_akb_tab_offers" onClick="onClickAkbTab1">
+                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
+                </Button>
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[2]" text="$l10n_akb_tab_active" onClick="onClickAkbTab2">
+                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
+                </Button>
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[3]" text="$l10n_akb_tab_customers" onClick="onClickAkbTab3">
+                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
+                </Button>
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[4]" text="$l10n_akb_tab_done" onClick="onClickAkbTab4">
+                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
+                </Button>
+            </BoxLayout>
+            <ThreePartBitmap profile="fs25_lineSeparatorTopHighlighted" position="0px -57px"/>
+            <MultiTextOption profile="fs25_subCategorySelectorTabbed" id="akbPaging" position="0px -10px" onClick="onAkbPaging"/>
+
+            <GuiElement profile="fs25_subCategorySelectorTabbedContainer">
+                <!-- links: Vertraege in Gruppen -->
+                <SmoothList id="akbList" profile="akbTable" position="20px -16px" size="460px 730px" selectedWithoutFocus="true">
+                    <ListItem profile="akbListGroup" name="group">
+                        <Text profile="akbListGroupText" position="12px -12px" size="435px 34px" name="group"/>
+                    </ListItem>
+                    <ListItem profile="akbListItem" name="entry">
+                        <Bitmap profile="akbImage" position="7px -7px" size="52px 52px" name="image"/>
+                        <Text profile="akbListTitle" position="70px -5px" size="246px 30px" name="title"/>
+                        <Text profile="akbListSum" position="322px -5px" size="128px 30px" name="sum"/>
+                        <Text profile="akbListSmall" position="70px -34px" size="186px 26px" name="customer"/>
+                        <Text profile="akbListSmallRight" position="260px -34px" size="190px 26px" name="duration"/>
+                    </ListItem>
+                </SmoothList>
+                <ThreePartBitmap profile="akbSliderBox" position="488px -16px" size="6px 730px">
+                    <Slider profile="fs25_listSlider" dataElementId="akbList"/>
+                </ThreePartBitmap>
+
+                <!-- rechts: Ueberschrift, Stand, Bild des Kunden, darunter EINE Liste mit allen Zeilen -->
+                <GuiElement position="520px -16px">
+                    <Text profile="akbHeading" id="akbDetailTitle" position="15px 0px" size="845px 36px" text=""/>
+                    <Text profile="akbSubHeading" id="akbDetailStatus" position="15px -38px" size="845px 26px" text=""/>
+                    <Bitmap profile="akbImage" id="akbDetailImage" position="875px 0px" size="70px 70px"/>
+                    <SmoothList id="akbDetailList" profile="akbTable" position="0px -78px" size="960px 652px" selectedWithoutFocus="false">
+                        <ListItem profile="akbDetailTextItem" name="text">
+                            <Text profile="akbText" position="15px 0px" size="930px 28px" name="c1"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailHeadItem" name="head">
+                            <Text profile="akbHead" position="15px -12px" size="710px 34px" name="c1"/>
+                            <Text profile="akbValue" position="740px -12px" size="205px 34px" name="c3"/>
+                            <RoundCorner profile="akbHeadLine" position="15px -46px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailItem" name="row">
+                            <Text profile="akbLabel" position="15px 0px" size="405px 35px" name="c1"/>
+                            <Text profile="akbValue" position="430px 0px" size="515px 35px" name="c2"/>
+                            <RoundCorner profile="akbLine" position="15px -35px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailItem" name="step">
+                            <Text profile="akbLabel" position="15px 0px" size="405px 35px" name="c1"/>
+                            <Text profile="akbValue" position="430px 0px" size="295px 35px" name="c2"/>
+                            <Text profile="akbValue" position="740px 0px" size="205px 35px" name="c3"/>
+                            <RoundCorner profile="akbLine" position="15px -35px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailItem" name="amount">
+                            <Text profile="akbLabel" position="15px 0px" size="715px 35px" name="c1"/>
+                            <Text profile="akbValue" position="740px 0px" size="205px 35px" name="c3"/>
+                            <RoundCorner profile="akbLine" position="15px -35px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailSlimItem" name="rowSlim">
+                            <Text profile="akbLabel" position="15px -5px" size="405px 24px" name="c1"/>
+                            <Text profile="akbValue" position="430px -5px" size="515px 24px" name="c2"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailSlimItem" name="stepSlim">
+                            <Text profile="akbLabel" position="15px -5px" size="405px 24px" name="c1"/>
+                            <Text profile="akbValue" position="430px -5px" size="295px 24px" name="c2"/>
+                            <Text profile="akbValue" position="740px -5px" size="205px 24px" name="c3"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailSlimItem" name="amountSlim">
+                            <Text profile="akbLabel" position="15px -5px" size="715px 24px" name="c1"/>
+                            <Text profile="akbValue" position="740px -5px" size="205px 24px" name="c3"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailGearItem" name="gear">
+                            <Bitmap profile="akbImage" position="15px -6px" size="84px 84px" name="image1"/>
+                            <Bitmap profile="akbImage" position="107px -6px" size="84px 84px" name="image2"/>
+                            <Bitmap profile="akbImage" position="199px -6px" size="84px 84px" name="image3"/>
+                            <Bitmap profile="akbImage" position="291px -6px" size="84px 84px" name="image4"/>
+                            <Bitmap profile="akbImage" position="383px -6px" size="84px 84px" name="image5"/>
+                            <Text profile="akbGearLabel" position="485px -6px" size="285px 26px" name="c1"/>
+                            <Text profile="akbValue" position="780px -6px" size="165px 26px" name="c3"/>
+                            <Text profile="akbGearName" position="485px -32px" size="460px 20px" name="name1"/>
+                            <Text profile="akbGearName" position="485px -52px" size="460px 20px" name="name2"/>
+                            <Text profile="akbGearName" position="485px -72px" size="460px 20px" name="name3"/>
+                            <RoundCorner profile="akbLine" position="15px -95px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailTotalItem" name="total">
+                            <Text profile="akbTotalLabel" position="15px -8px" size="600px 40px" name="c1"/>
+                            <Text profile="akbTotalValue" position="625px -8px" size="320px 40px" name="c3"/>
+                            <RoundCorner profile="akbHeadLine" position="15px 0px" name="line"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailGapItem" name="gap"/>
+                        <ListItem profile="akbDetailAirItem" name="air"/>
+                    </SmoothList>
+                    <ThreePartBitmap profile="akbSliderBox" position="968px -78px" size="6px 652px">
+                        <Slider profile="fs25_listSlider" dataElementId="akbDetailList"/>
+                    </ThreePartBitmap>
+                </GuiElement>
+            </GuiElement>
+        </GuiElement>
+    </GuiElement>
+</GUI>

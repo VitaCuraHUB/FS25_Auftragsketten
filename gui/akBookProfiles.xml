@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<GUIProfiles>
+    <!-- Profile der Seite Auftragsbuch; Masse fuer 1920 x 1080. Eigene Vorsilbe akb: gleiche Namen werden nicht ersetzt. -->
+
+    <Profile name="akbTable" extends="emptyPanel" with="anchorStretchingYLeft pivotTopLeft" />
+
+    <!-- Grundform aller Texte: eine Zeile, links oben verankert, wird kleiner statt abgeschnitten -->
+    <Profile name="akbText" extends="baseReference" with="anchorTopLeft">
+        <textSize value="17px" />
+        <textBold value="false" />
+        <textAlignment value="left" />
+        <textMaxNumLines value="1" />
+        <textLayoutMode value="resize" />
+        <textMinSize value="13px" />
+        <textColor value="$preset_fs25_colorMainLight" />
+    </Profile>
+
+    <!-- linke Liste -->
+    <Profile name="akbListItem" extends="baseReference" with="anchorTopStretchingX alternating">
+        <height value="66px"/>
+        <imageColor value="$preset_fs25_colorGrey" />
+        <imageSelectedColor value="$preset_fs25_colorMainHighlight" />
+        <alternateBackgroundColor value="$preset_fs25_colorGreyDark_50" />
+    </Profile>
+    <Profile name="akbListGroup" extends="baseReference" with="anchorTopStretchingX">
+        <height value="46px"/>
+        <imageColor value="0 0 0 0" />
+        <imageSelectedColor value="0 0 0 0" />
+    </Profile>
+    <Profile name="akbListGroupText" extends="akbText">
+        <textSize value="16px" />
+        <textBold value="true" />
+        <textUpperCase value="true" />
+        <textColor value="$preset_fs25_colorMainHighlight" />
+        <textSelectedColor value="$preset_fs25_colorMainHighlight" />
+    </Profile>
+    <!-- markierter Eintrag: schwarze, fette Schrift auf dem Gruen des Spiels -->
+    <Profile name="akbListTitle" extends="akbText">
+        <textSize value="18px" />
+        <textSelectedColor value="0 0 0 1" />
+        <textFocusedSelectedColor value="0 0 0 1" />
+        <textHighlightedSelectedColor value="0 0 0 1" />
+        <textSelectedBold value="true" />
+    </Profile>
+    <Profile name="akbListSum" extends="akbListTitle">
+        <textAlignment value="right" />
+        <textBold value="true" />
+    </Profile>
+    <Profile name="akbListSmall" extends="akbListTitle">
+        <textSize value="16px" />
+    </Profile>
+    <Profile name="akbListSmallRight" extends="akbListSmall">
+        <textAlignment value="right" />
+    </Profile>
+
+    <!-- Bilder: ganze Datei zeigen (kein Ausschnitt aus einem Sammelbild); Shop-Bilder sind quadratisch -->
+    <Profile name="akbImage" extends="baseReference" with="anchorTopLeft pivotTopLeft">
+        <size value="52px 52px"/>
+        <imageSliceId value="noSlice"/>
+        <imageColor value="1 1 1 1"/>
+        <imageSelectedColor value="1 1 1 1"/>
+    </Profile>
+
+    <!-- Kopf des Detailfelds -->
+    <Profile name="akbHeading" extends="akbText">
+        <textSize value="28px"/>
+        <textBold value="true"/>
+        <textUpperCase value="true"/>
+        <textMinSize value="18px"/>
+    </Profile>
+    <Profile name="akbSubHeading" extends="akbText">
+        <textSize value="18px"/>
+    </Profile>
+
+    <!-- Detailfeld: ruhige Zeilen ohne Streifen; die Auswahl beim Rollen ist kaum sichtbar -->
+    <Profile name="akbDetailItem" extends="baseReference" with="anchorTopStretchingX">
+        <height value="36px"/>
+        <imageColor value="0 0 0 0" />
+        <imageSelectedColor value="1 1 1 0.03" />
+    </Profile>
+    <Profile name="akbDetailTextItem" extends="akbDetailItem"><height value="28px"/></Profile>
+    <Profile name="akbDetailHeadItem" extends="akbDetailItem"><height value="48px"/></Profile>
+    <Profile name="akbDetailTotalItem" extends="akbDetailItem"><height value="54px"/></Profile>
+    <Profile name="akbDetailGearItem" extends="akbDetailItem"><height value="96px"/></Profile>
+    <Profile name="akbDetailGapItem" extends="akbDetailItem"><height value="16px"/></Profile>
+    <Profile name="akbDetailAirItem" extends="akbDetailItem"><height value="8px"/></Profile>
+    <!-- Teilzeile einer umbrochenen Tabellenzeile -->
+    <Profile name="akbDetailSlimItem" extends="akbDetailItem"><height value="24px"/></Profile>
+
+    <Profile name="akbHead" extends="akbText">
+        <textBold value="true" />
+        <textUpperCase value="true" />
+    </Profile>
+    <Profile name="akbLabel" extends="akbText" />
+    <Profile name="akbValue" extends="akbText">
+        <textSize value="18px" />
+        <textAlignment value="right" />
+    </Profile>
+    <!-- Leihgeraete eines Schritts: Arbeit, Miete, darunter die Namen -->
+    <Profile name="akbGearLabel" extends="akbText">
+        <textBold value="true" />
+    </Profile>
+    <Profile name="akbGearName" extends="akbText">
+        <textSize value="16px" />
+    </Profile>
+    <Profile name="akbTotalLabel" extends="akbText">
+        <textSize value="20px" />
+        <textBold value="true" />
+    </Profile>
+    <Profile name="akbTotalValue" extends="akbTotalLabel">
+        <textSize value="24px" />
+        <textAlignment value="right" />
+    </Profile>
+
+    <!-- feine Linie unter Wertezeilen, kraeftiger unter Ueberschriften -->
+    <Profile name="akbLine" extends="baseReference" with="anchorTopLeft">
+        <size value="930px 1px"/>
+        <color value="0.09 0.09 0.09 1"/>
+        <cornerSize value="0"/>
+    </Profile>
+    <Profile name="akbHeadLine" extends="akbLine">
+        <size value="930px 2px"/>
+        <color value="0.11 0.20 0.002 1"/>
+    </Profile>
+    <Profile name="akbSliderBox" extends="fs25_listSliderBox" with="anchorTopLeft" />
+</GUIProfiles>
