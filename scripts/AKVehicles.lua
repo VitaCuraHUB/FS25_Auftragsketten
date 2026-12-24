@@ -4,7 +4,7 @@
 -- 2. a roll decides money (80 %) or a vehicle (20 %)
 -- 3. the vehicle comes from the shop of the server (= the active mod package), fits the kind of
 --    work and costs 60-100 % of the value
--- single contracts: the vehicle replaces the reward; chains: the vehicle replaces the chain bonus.
+-- single contracts: the vehicle replaces the reward; book contracts: the vehicle replaces the pay of all steps and the bonus.
 -- The server spawns it at the shop spawn place when the reward is collected; is the place full,
 -- it tries again, after vehicleFallbackHours the money is paid instead.
 ---------------------------------------------------------------------------------------------------
@@ -102,7 +102,7 @@ function AK.pickVehicle(types, value)
     return {xml = v.item.xmlFilename, name = AK.getVehicleName(v.item), price = math.floor(v.price)}
 end
 
----vehicle offers at the moment (single contracts not yet accepted + chain offers)
+---vehicle offers at the moment (single contracts not yet accepted + offers of the book)
 function AK.countVehicleOffers()
     local n = 0
     for _, m in ipairs(g_missionManager.missions) do
@@ -110,9 +110,8 @@ function AK.countVehicleOffers()
             n = n + 1
         end
     end
-    for _, id in ipairs(AK.chainOrder) do
-        local c = AK.chains[id]
-        if c ~= nil and c.status == "offer" and c.vehicle ~= nil then
+    for _, c in pairs(AK.book.contracts) do
+        if c.state == "offer" and c.vehicle ~= nil then
             n = n + 1
         end
     end
@@ -204,45 +203,38 @@ function AK.assignVehicle(mission)
     end
 end
 
----server: new chain offer; the vehicle replaces the chain bonus
-function AK.assignChainVehicle(chain)
-    for _, st in ipairs(chain.steps) do
-        if st.type ~= nil then
-            AK.vehicleRewards[st.type .. ":" .. tostring(st.fieldId)] = nil
-        end
-    end
-    local sum = chain.estSum or AK.estimateChainSum(chain)
-    -- the vehicle replaces the whole pay of the chain: all steps plus the bonus
-    local value = sum + AK.calcBonus(chain, sum)
+---server: new offer of the book for one farm; the vehicle replaces the pay of the mandatory steps and the bonus
+function AK.assignChainVehicle(c)
+    local value = AK.calcSums(c, FarmManager.SPECTATOR_FARM_ID).total
     if not AK.rollVehicle(value, "chain") then
         return
     end
-    local types, seen = {}, {}
-    for _, st in ipairs(chain.steps) do
-        for _, t in ipairs(st.types or {}) do
-            if not seen[t] then
-                seen[t] = true
-                table.insert(types, t)
-            end
-        end
+    local types = {}
+    for _, st in ipairs(c.steps) do
+        table.addElement(types, st.type)
     end
     local v = AK.pickVehicle(types, value)
     if v ~= nil then
         v.kind = "chain"
-        chain.vehicle = v
+        c.vehicle = v
         AK.getVehicleStat("chain").vehicles = AK.getVehicleStat("chain").vehicles + 1
-        AK.log("Fahrzeug-Belohnung: Kette %d bekommt %s statt Bonus ca. %d EUR (Wert %d EUR)", chain.id, v.name, value, v.price)
+        AK.log("Fahrzeug-Belohnung: Vertrag bekommt %s statt %d EUR (Wert %d EUR)", v.name, value, v.price)
         AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     end
 end
 
----vehicle reward of a contract (single contract or the chain it belongs to)
+---vehicle reward of a contract; second value: it belongs to the book contract
 function AK.getVehicleReward(mission)
-    local chain = AK.getEntry(mission)
-    if chain ~= nil then
-        return chain.vehicle, true
+    local c = AK.getEntry(mission)
+    if c ~= nil then
+        return c.vehicle, true
     end
     return AK.vehicleRewards[AK.getMissionKey(mission) or ""], false
+end
+
+---does the vehicle replace the money of this contract? For a book contract the pay is held back (heldMoney)
+function AK.isPaidAsVehicle(mission)
+    return AK.getVehicleReward(mission) ~= nil
 end
 
 ---server: forget rewards of contracts that no longer exist
@@ -272,16 +264,13 @@ function AK.giveVehicle(farmId, v, money)
     table.insert(AK.pendingVehicles, {farmId = farmId, xml = v.xml, name = v.name, price = v.price, kind = v.kind,
         money = math.floor(money or 0), since = AK.getGameHours(), noteAt = 0})
     AK.log("Fahrzeug-Belohnung faellig: %s fuer Hof %d (Ersatz %d EUR)", v.name, farmId, math.floor(money or 0))
-    -- spawn in the next update, not inside the player's collect event (inside it, other mods broke the
+    -- the module below spawns it, not the player's collect event (inside it, other mods broke the
     -- vehicle on the clients: no map symbol, not clickable until a restart)
-    AK.vehicleDue = true
     AK.markDirty()
 end
 
 local function payInstead(p, reason)
-    if p.money > 0 then
-        g_currentMission:addMoney(p.money, p.farmId, MoneyType.MISSIONS, true, true)
-    end
+    AK.pay(p.farmId, p.money)
     AK.notify(p.farmId, "ak_notify_vehicleMoney", p.name, tostring(p.money))
     AK.log("Fahrzeug-Belohnung %s fuer Hof %d: %s - %d EUR ausgezahlt", p.name, p.farmId, reason, p.money)
 end
@@ -498,3 +487,15 @@ function AK.readVehicleStream(streamId)
     v.price = streamReadInt32(streamId)
     return v
 end
+
+AK.registerModule("Fahrzeuge", {
+    onSecond = function()
+        if g_server ~= nil then
+            AK.processVehicles()
+        end
+    end,
+    onHour = function()
+        AK.cleanFactors()
+        AK.cleanVehicleRewards()
+    end
+})

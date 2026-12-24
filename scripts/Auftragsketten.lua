@@ -1,9 +1,7 @@
--- FS25_Auftragsketten - core namespace, settings and helpers
+-- FS25_Auftragsketten - Grundlage: Einstellungen, Lohnsaetze, Zufallslohn, Helfer fuer die Auftraege des Spiels
 --
--- Idea: chains are a thin layer on top of the game's own contracts (missions). Every step of a
--- chain is a normal game contract (same reward per ha, same progress, same saving and network
--- code). The mod only links them, shows tags in the contracts menu, starts follow-up steps and
--- pays a chain bonus when the whole chain is done. Only the server decides; clients display.
+-- Vertraege (das Auftragsbuch, AB*.lua) sind eine Schicht ueber den Auftraegen des Spiels: Jeder Schritt ist ein normaler Auftrag
+-- mit dessen Fortschritt, Speichern und Netz. Nur der Server entscheidet, die Mitspieler zeigen an.
 
 Auftragsketten = {}
 local AK = Auftragsketten
@@ -12,34 +10,7 @@ AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
 AK.VERSION = "0.4.2"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
-AK.SAVE_FILENAME = "auftragsketten.xml"
-
-AK.KIND_MULTI = "multi"     -- one big contract over several neighbouring fields
-AK.KIND_PREP = "prep"       -- prepare a field: (stones) -> plow/cultivate -> sow
-AK.KIND_SEASON = "season"   -- one season on a field: sow -> fertilize -> weeds -> harvest
-AK.KIND_BALE = "bale"       -- grass: mow -> ted -> bale -> wrap (no storing / loading)
-AK.KINDS = {AK.KIND_MULTI, AK.KIND_PREP, AK.KIND_SEASON, AK.KIND_BALE}
-
--- step templates of the sequential chains; every step lists the game contract types that fit
-AK.TEMPLATES = {
-    prep = {
-        {types = {"stonePickMission"}, optional = true},
-        {types = {"plowMission", "cultivateMission"}},
-        {types = {"sowMission"}}
-    },
-    season = {
-        {types = {"sowMission"}},
-        {types = {"fertilizeMission"}, optional = true},
-        {types = {"herbicideMission", "weedMission", "hoeMission"}, optional = true},
-        {types = {"harvestMission"}},
-        {types = {"baleMission"}, optional = true} -- straw of wheat, barley and oats
-    },
-    bale = {
-        {types = {"mowMission"}},
-        {types = {"tedderMission"}, optional = true},
-        {types = {"baleWrapMission"}} -- the game puts the bales on the field; its baling contract is for straw only
-    }
-}
+AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
 -- the game offers these only on a standing crop, although it cuts the crop and puts the grass, straw or
 -- bales on the field itself: as a follow-up step on a field that was just cut they must be allowed too
@@ -48,7 +19,6 @@ AK.ON_CUT_FIELD = {tedderMission = true, baleMission = true, baleWrapMission = t
 -- defaults; the server writes them to modSettings/FS25_Auftragsketten/auftragsketten.xml once
 AK.DEFAULTS = {
     enabled = true,
-    bonusPercent = 25,              -- chain bonus in % for chains saved by 0.1.0 (no tier)
     -- chains and big contracts only on fields of at least this size (smaller fields stay single)
     chainMinFieldHa = 2,
     -- big contracts (several fields, same work) also on small fields
@@ -58,7 +28,7 @@ AK.DEFAULTS = {
     tierMediumSum = 19000,          -- from here "medium"
     tierMediumMaxSum = 35000,       -- planning target for "medium"
     tierLargeSum = 50000,           -- from here "large" (with 50 % bonus: 75,000 and more)
-    tierLargeMaxSum = 67000,        -- planning target for "large" (about 100,000 with bonus)
+    tierLargeMaxSum = 150000,       -- planning target for "large": 15 ha with all steps of one evening
     bonusSmall = 25,                -- chain bonus in % per tier
     bonusMedium = 35,
     bonusLarge = 50,
@@ -89,21 +59,16 @@ AK.DEFAULTS = {
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offered chains at the same time, per kind
-    offerMulti = 4,
-    offerPrep = 1,
-    offerSeason = 1,
+    offerMulti = 3,                 -- one of them for several farms (offerSharedMulti)
+    offerPrep = 2,
+    offerSeason = 2,
     offerBale = 1,
-    maxActiveChainsPerFarm = 2,
+    maxActiveChainsPerFarm = 3,
     -- multi field contracts
     multiMinFields = 2,
     multiMaxFields = 4,
     multiMaxDistance = 1500,        -- m between the field markers
     multiTypes = "harvestMission plowMission cultivateMission sowMission fertilizeMission herbicideMission mowMission baleMission",
-    -- waiting for the next step (game hours)
-    waitOptionalHours = 12,
-    waitPrepHours = 48,
-    waitBaleHours = 48,
-    waitSeasonHours = 240,
     -- size mix of the normal offers (shares of the normal offers; chains come on top)
     shareSmall = 0.375,
     shareMedium = 0.375,
@@ -113,17 +78,13 @@ AK.DEFAULTS = {
     -- size of contracts without a field (trees, rocks, transport) by reward in euro
     nonFieldMediumReward = 8000,
     nonFieldLargeReward = 20000,
-    -- seconds (real time) between attempts to fill up the chain offers
-    offerIntervalSec = 60,
     debug = false
 }
 
 AK.settings = nil
-AK.chains = {}          -- id -> chain (server: the truth; client: copy from the server)
-AK.chainOrder = {}      -- ids in creation order
-AK.nextId = 1
+-- UEBERGANG: nur fuer AKEvents.lua und AKUI.lua bis 0.4.2, faellt beim Zusammenbau weg
+AK.chains, AK.chainOrder = {}, {}
 AK.forcing = false      -- server: we are generating a contract on a chosen field
-AK.autoStarting = false -- server: we start a part of a multi field contract ourselves
 AK.dirty = false
 AK.isInitialized = false
 
@@ -174,6 +135,10 @@ function AK.round100(v)
     return math.floor((v or 0) / 100 + 0.5) * 100
 end
 
+function AK.round10(v)
+    return math.floor(v / 10 + 0.5) * 10
+end
+
 function AK.splitWords(s)
     local list = {}
     for w in string.gmatch(s or "", "%S+") do
@@ -209,19 +174,18 @@ AK.RATE_DEFAULTS = {
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 6
+AK.SETTINGS_VERSION = 7
 
 -- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
-AK.NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
+AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
     "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
     "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
-    "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
-    "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
+    "nonFieldMediumReward", "nonFieldLargeReward"}
 AK.BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
 AK.STRING_KEYS = {"multiTypes"}
 
@@ -298,6 +262,14 @@ function AK.loadSettings()
                 -- file up to 0.3.1: more big contracts where the old default was still set
                 if version < 6 and s.offerMulti == 2 then
                     s.offerMulti = AK.DEFAULTS.offerMulti
+                end
+                -- bis 0.4.2: Zahlen des Auftragsbuchs, wo noch die alte Vorgabe steht
+                if version < 7 then
+                    for name, old in pairs({tierLargeMaxSum = 67000, offerMulti = 4, offerPrep = 1, offerSeason = 1, maxActiveChainsPerFarm = 2}) do
+                        if s[name] == old then
+                            s[name] = AK.DEFAULTS[name]
+                        end
+                    end
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)
@@ -424,27 +396,28 @@ function AK.getRate(typeName)
     return (AK.RATE_DEFAULTS[typeName] or 1500) * AK.RATE_FACTOR
 end
 
----look at the existing field contracts and note their real reward per ha (logged once per type)
-function AK.learnRates()
-    if g_missionManager == nil then
+---Lohn je ha eines echten Auftrags merken: ohne Mindestlohn und Zufall
+function AK.learnRate(typeName, mission)
+    local ha = AK.getAreaHa(mission)
+    if ha < 0.5 then
         return
     end
+    local was = AK.inReward
+    AK.inReward = true
+    local ok, reward = pcall(mission.getReward, mission)
+    AK.inReward = was
+    if ok and reward ~= nil and reward > 0 then
+        if AK.learnedRates[typeName] == nil then
+            AK.log("Lohn je ha: %s = %d (Feld %s, %.1f ha)", typeName, math.floor(reward / ha), tostring(AK.getFieldId(mission)), ha)
+        end
+        AK.learnedRates[typeName] = reward / ha
+    end
+end
+
+function AK.learnRates()
     for _, m in ipairs(g_missionManager.missions) do
-        local t = AK.getTypeName(m)
-        local ha = AK.getAreaHa(m)
-        if t ~= nil and ha >= 0.5 and m.getReward ~= nil then
-            -- the game reward itself: without minimum and random factor
-            local was = AK.inReward
-            AK.inReward = true
-            local ok, r = pcall(m.getReward, m)
-            AK.inReward = was
-            if ok and r ~= nil and r > 0 then
-                local rate = r / ha
-                if AK.learnedRates[t] == nil then
-                    AK.log("Lohn je ha: %s = %d (Feld %s, %.1f ha)", t, math.floor(rate), tostring(AK.getFieldId(m)), ha)
-                end
-                AK.learnedRates[t] = rate
-            end
+        if m.field ~= nil then
+            AK.learnRate(AK.getTypeName(m), m)
         end
     end
 end
@@ -458,34 +431,6 @@ function AK.getFieldAreaHa(fieldId)
         end
     end
     return 0
-end
-
----expected normal reward of one step (done: paid; existing contract: its reward; later step: rate x ha)
-function AK.estimateStep(st)
-    if st.state == "done" then
-        return st.reward or 0
-    elseif st.state == "offered" or st.state == "active" then
-        local m = AK.findMission(st.type, st.fieldId)
-        if m ~= nil then
-            local ok, r = pcall(m.getReward, m)
-            if ok and r ~= nil then
-                return r
-            end
-        end
-        return 0
-    elseif (st.state == "pending" or st.state == "waiting") and not st.optional then
-        local t = st.type or (st.types ~= nil and st.types[1]) or nil
-        return AK.estimateTypeReward(t, AK.getFieldAreaHa(st.fieldId))
-    end
-    return 0
-end
-
-function AK.estimateChainSum(chain)
-    local sum = 0
-    for _, st in ipairs(chain.steps) do
-        sum = sum + AK.estimateStep(st)
-    end
-    return sum
 end
 
 function AK.getTierForSum(sum)
@@ -506,134 +451,9 @@ function AK.getTierBonus(tier)
     return AK.cfg("bonusSmall")
 end
 
----bonus in euro for a reward sum (rounded to 100, limited by bonusMax)
-function AK.calcBonus(chain, sum)
-    local pct = chain.bonusPercent or AK.cfg("bonusPercent")
-    local b = AK.round100((sum or 0) * pct / 100)
-    local max = AK.cfg("bonusMax")
-    if max ~= nil and max > 0 and b > max then
-        b = max
-    end
-    return b
-end
-
----fix tier and bonus of a new chain from its expected sum
-function AK.setTier(chain)
-    local sum = AK.estimateChainSum(chain)
-    chain.tier = AK.getTierForSum(sum)
-    chain.bonusPercent = AK.getTierBonus(chain.tier)
-    chain.estSum = math.floor(sum)
-    return sum
-end
-
----------------------------------------------------------------------------------------------------
--- Chain lookup
----------------------------------------------------------------------------------------------------
-
-AK.keyIndex = {}  -- "type:field" -> {chain = chain, index = i}
-
-function AK.rebuildIndex()
-    AK.keyIndex = {}
-    for _, id in ipairs(AK.chainOrder) do
-        local c = AK.chains[id]
-        if c ~= nil then
-            for i, st in ipairs(c.steps) do
-                if st.type ~= nil and st.fieldId ~= nil and (st.state == "offered" or st.state == "active" or st.state == "done" or st.state == "failed") then
-                    AK.keyIndex[st.type .. ":" .. tostring(st.fieldId)] = {chain = c, index = i}
-                end
-            end
-        end
-    end
-end
-
----chain, stepIndex of a contract or nil
-function AK.getEntry(mission)
-    local key = AK.getMissionKey(mission)
-    if key == nil then
-        return nil, nil
-    end
-    local e = AK.keyIndex[key]
-    if e == nil then
-        return nil, nil
-    end
-    return e.chain, e.index
-end
-
----step group of a step: sequential chains over 2 fields have one part per field in each group;
----a multi field contract counts its parts (each part its own number)
-function AK.getGroup(chain, i)
-    local st = chain.steps[i]
-    if chain.kind == AK.KIND_MULTI or st == nil then
-        return i
-    end
-    return st.group or i
-end
-
----indices of the steps (parts) of a group
-function AK.getGroupParts(chain, g)
-    local list = {}
-    for i, _ in ipairs(chain.steps) do
-        if AK.getGroup(chain, i) == g then
-            table.insert(list, i)
-        end
-    end
-    return list
-end
-
-function AK.getGroupCount(chain)
-    local n = 0
-    for i, _ in ipairs(chain.steps) do
-        n = math.max(n, AK.getGroup(chain, i))
-    end
-    return n
-end
-
-function AK.isGroupSkipped(chain, g)
-    for _, i in ipairs(AK.getGroupParts(chain, g)) do
-        if chain.steps[i].state ~= "skipped" then
-            return false
-        end
-    end
-    return true
-end
-
----the fields of a chain (sequential: 1 or 2; multi: all parts)
-function AK.getChainFields(chain)
-    local list, seen = {}, {}
-    for _, st in ipairs(chain.steps) do
-        if st.fieldId ~= nil and not seen[st.fieldId] then
-            seen[st.fieldId] = true
-            table.insert(list, st.fieldId)
-        end
-    end
-    if #list == 0 and chain.fieldId ~= nil then
-        table.insert(list, chain.fieldId)
-    end
-    return list
-end
-
-function AK.countVisibleSteps(chain)
-    local n = 0
-    for g = 1, AK.getGroupCount(chain) do
-        if not AK.isGroupSkipped(chain, g) then
-            n = n + 1
-        end
-    end
-    return n
-end
-
-function AK.getVisibleStepNumber(chain, index)
-    local target = AK.getGroup(chain, index)
-    local n = 0
-    for g = 1, AK.getGroupCount(chain) do
-        if not AK.isGroupSkipped(chain, g) then
-            n = n + 1
-        end
-        if g == target then
-            return n
-        end
-    end
-    return n
+---Bonus in Euro auf eine Lohnsumme, auf 100 gerundet, hoechstens bonusMax
+function AK.calcBonus(sum, percent)
+    return math.min(AK.round100(sum * percent / 100), AK.cfg("bonusMax"))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -683,27 +503,4 @@ function AK.getFactorClass(f)
         return "good"
     end
     return "normal"
-end
-
-function AK.removeChain(id)
-    AK.chains[id] = nil
-    for i = #AK.chainOrder, 1, -1 do
-        if AK.chainOrder[i] == id then
-            table.remove(AK.chainOrder, i)
-        end
-    end
-    AK.rebuildIndex()
-end
-
-function AK.addChain(chain)
-    if chain.id == nil then
-        chain.id = AK.nextId
-        AK.nextId = AK.nextId + 1
-    elseif chain.id >= AK.nextId then
-        AK.nextId = chain.id + 1
-    end
-    AK.chains[chain.id] = chain
-    table.insert(AK.chainOrder, chain.id)
-    AK.rebuildIndex()
-    return chain
 end
