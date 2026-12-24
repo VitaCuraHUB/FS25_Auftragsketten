@@ -1,4 +1,5 @@
 -- Offline scenarios for FS25_Auftragsketten (run with tests/run.py)
+dofileFn("alte_welt.lua")
 local AK = Auftragsketten
 local fails, passes = 0, 0
 local function check(cond, msg)

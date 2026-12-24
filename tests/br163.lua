@@ -1,5 +1,6 @@
 -- Offer mix on the real field sizes of the BR-163 map (areas and positions from the map's field
 -- polygons). Run: python -I tests\run.py br163
+dofileFn("alte_welt.lua")
 local AK = Auftragsketten
 local fails, passes = 0, 0
 local function check(cond, msg)
