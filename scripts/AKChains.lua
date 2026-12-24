@@ -217,6 +217,11 @@ AK.EASY_SEED = {WHEAT = true, BARLEY = true, OAT = true, CANOLA = true, SORGHUM 
 ---the game refuses every sowing contract on a field without a planned fruit (plannedFruitTypeIndex 0). After our
 -- plowing step that is the normal case, so the chain would wait until it gives up. Pick a fruit that can be sown now.
 -- Returns true if the field got a fruit (the caller takes it back when no contract came out of it).
+---the next sowing contracts should use the crop of this field (nil: free choice again)
+function AK.preferSow(typeName, field)
+    AK.sowPreferred = typeName == "sowMission" and field ~= nil and field.plannedFruitTypeIndex or nil
+end
+
 ---can the crop be sown this month? (the game asks with growth mode AND month; with one value it always says yes)
 function AK.canSowNow(ft)
     local mission = g_currentMission
@@ -257,6 +262,15 @@ function AK.planFruitForSowing(field)
             end
         end
     end
+    -- fields of the same contract or step get the same crop
+    for _, group in ipairs(groups) do
+        for _, index in ipairs(group) do
+            if index == AK.sowPreferred then
+                field.plannedFruitTypeIndex = index
+                return true
+            end
+        end
+    end
     local list = #groups[1] > 0 and groups[1] or (#groups[2] > 0 and groups[2] or groups[3])
     if #list == 0 then
         return false
@@ -268,8 +282,12 @@ end
 
 ---grass chains saved before 0.4.1 have a baling step that the game never offers on grass: pass over it
 function AK.fixOldStep(kind, st)
-    if kind == AK.KIND_BALE and st.types ~= nil and st.types[1] == "baleMission" then
-        st.optional = true
+    if kind == AK.KIND_BALE and st.types ~= nil then
+        if st.types[1] == "baleMission" then
+            st.optional = true
+        elseif st.types[1] == "baleWrapMission" then
+            st.optional = false
+        end
     end
 end
 
@@ -417,7 +435,9 @@ function AK.generateMulti(tier)
                             -- do not overshoot the tier (unless we still need fields)
                             local guess = AK.estimateTypeReward(t, AK.getAreaOfField(nb.field))
                             if AK.isFieldFree(nb.field) and (#parts < minF or sum + guess < hi) then
+                                AK.preferSow(t, seed)
                                 local m = AK.tryGenerateOnField(t, nb.field)
+                                AK.preferSow(nil)
                                 -- same work on every field (same crop, same leased vehicles)
                                 if m ~= nil and AK.getWorkKey(m) ~= work then
                                     pcall(m.delete, m)
@@ -682,7 +702,9 @@ function AK.generateSequential(kind, tier, wantFields)
                     if #partsMade >= wantFields then
                         break
                     end
+                    AK.preferSow(madeType, field)
                     local m2 = AK.tryTemplateStart(tpl, nb.field, i, madeType)
+                    AK.preferSow(nil)
                     if m2 ~= nil then
                         table.insert(partsMade, {field = nb.field, mission = m2})
                     end
@@ -972,6 +994,8 @@ function AK.onMissionFinished(mission, finishState)
         st.state = "done"
         local ok, r = pcall(mission.getReward, mission)
         st.reward = (ok and r) or mission.reward or 0
+    elseif st.optional and chain.kind ~= AK.KIND_MULTI then
+        st.state = "skipped" -- an optional step that was broken off does not spoil the chain
     else
         st.state = "failed"
     end
@@ -1009,7 +1033,7 @@ function AK.onMissionFinished(mission, finishState)
         AK.notify(chain.farmId, "ak_notify_partDone", AK.getChainName(chain), tostring(AK.countOpenParts(chain, g)))
         return
     end
-    AK.groupFinished(chain, g, true)
+    AK.groupFinished(chain, g, st.state == "done")
 end
 
 ---parts of a group that are not finished yet
@@ -1138,12 +1162,19 @@ function AK.advance(chain)
                             st.state = "offered"
                             madeType = madeType or t
                             madeAny = true
+                            AK.preferSow(t, field)
                             break
                         end
+                    end
+                    -- straw: right after the harvest or never (other crops have none) - do not hold back the bonus
+                    if st.state ~= "offered" and g == chain.current and g == groups and AK.isStrawGroup(chain, g) then
+                        st.state = "skipped"
+                        AK.markDirty()
                     end
                 end
             end
         end
+        AK.preferSow(nil)
         if madeAny then
             for gg = chain.current, g - 1 do
                 AK.setGroupWaiting(chain, gg, "skipped")
@@ -1170,13 +1201,11 @@ function AK.advance(chain)
             AK.markDirty()
             return true
         end
-        if started or chain.fieldBusy or not AK.isGroupOptional(chain, g) then
+        if g == chain.current and AK.isStrawGroup(chain, g) and AK.countOpenParts(chain, g) == 0 then
+            AK.groupFinished(chain, g, false)
             return false
         end
-        -- straw: right after the harvest or never (other crops have none) - do not hold back the bonus
-        if g == chain.current and g == groups and AK.isStrawGroup(chain, g) then
-            AK.setGroupWaiting(chain, g, "skipped")
-            AK.groupFinished(chain, g, false)
+        if started or chain.fieldBusy or not AK.isGroupOptional(chain, g) then
             return false
         end
     end
@@ -1237,6 +1266,39 @@ function AK.offerExpired(chain, index)
     end
 end
 
+---every open part of the group is only an offer (nothing running, nothing to be created)
+function AK.isGroupUntaken(chain, g)
+    local offered = false
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local s = chain.steps[i].state
+        if s == "active" or s == "waiting" or s == "pending" then
+            return false
+        end
+        offered = offered or s == "offered"
+    end
+    return offered
+end
+
+---take back the offers of a group and go on with the next one
+function AK.dropOffers(chain, g)
+    local missions = {}
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local st = chain.steps[i]
+        if st.state == "offered" then
+            table.insert(missions, AK.findMission(st.type, st.fieldId))
+            st.state = "skipped"
+        end
+    end
+    AK.rebuildIndex()
+    for _, m in ipairs(missions) do
+        if m.status == MissionStatus.CREATED then
+            pcall(m.delete, m)
+        end
+    end
+    AK.log("Kette %d: freiwilliger Schritt nicht angenommen - weiter ohne", chain.id)
+    AK.groupFinished(chain, g, false)
+end
+
 function AK.onHourChanged()
     if not AK.getIsServer() or not AK.isInitialized then
         return
@@ -1245,7 +1307,13 @@ function AK.onHourChanged()
         local c = AK.chains[id]
         if c ~= nil and c.status == "active" and c.kind ~= AK.KIND_MULTI then
             local g = c.current
-            if AK.countWaitingParts(c, g) == 0 and AK.isGroupOnlyOffered(c, g) then
+            if AK.isGroupOptional(c, g) and AK.isGroupUntaken(c, g) then
+                -- optional step that nobody wants: do not hold back the rest of the chain for ever
+                c.waitHours = (c.waitHours or 0) + 1
+                if c.waitHours >= AK.cfg("waitOptionalHours") then
+                    AK.dropOffers(c, g)
+                end
+            elseif AK.countWaitingParts(c, g) == 0 and AK.isGroupOnlyOffered(c, g) then
                 c.waitHours = (c.waitHours or 0) + 1
             elseif AK.countWaitingParts(c, g) > 0 and not c.fieldBusy then
                 c.waitHours = (c.waitHours or 0) + 1

@@ -125,6 +125,9 @@ function listener:loadMap(name)
 end
 
 function listener:deleteMap()
+    if g_messageCenter ~= nil and g_messageCenter.unsubscribeAll ~= nil then
+        pcall(g_messageCenter.unsubscribeAll, g_messageCenter, AK)
+    end
     AK.chains = {}
     AK.chainOrder = {}
     AK.keyIndex = {}

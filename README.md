@@ -9,6 +9,13 @@ is done.
 > bonus, vehicle reward, save and load in the middle of a chain). Season and grass chains and several
 > players at the same time are only tested in part. Use at your own risk; back up your savegame.
 
+## 0.4.2
+
+- An optional step (fertilize, weeds, ted, straw) no longer spoils or blocks the chain: broken off or not taken within 12 game hours, the chain goes on without it.
+- Straw is decided for each field; the bonus no longer waits for a field without straw.
+- Fields of the same sowing contract or step get the same crop.
+- Grass chains saved by older versions need the wrapping step for the bonus.
+
 ## 0.4.1
 
 - Sowing steps: the crop is now really checked against the current month (0.4.0 asked the game in the wrong way and could plan maize or oats in September; the step then did not appear). A plan made for another season is replaced.

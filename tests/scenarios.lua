@@ -350,7 +350,9 @@ check(#T.notifications == 1 and string.find(T.notifications[1], "11250 EUR") ~= 
 
 -- restart in the middle of a running chain: nothing may be lost before the contracts are loaded
 local rc = nil
-for _ = 1, 20 do rc = AK.generateSequential("prep", "large", 1) or AK.generateSequential("bale", "large", 1); if rc ~= nil then break end end
+-- make room: the test must not depend on which fields happen to be free
+for _, m in ipairs({unpack(g_missionManager.missions)}) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
+for _, tier in ipairs({"large", "medium", "small"}) do for _ = 1, 20 do rc = rc or AK.generateSequential("prep", tier, 1) or AK.generateSequential("bale", tier, 1) end end
 check(rc ~= nil, "Kette fuer Neustart-Test")
 if rc ~= nil then
     local m = missionOf(rc.steps[rc.current])
@@ -1161,6 +1163,66 @@ do
     end
     check(c ~= nil, "Saison Kartoffeln erzeugt")
     back()
+
+    -- season on two fields up to the straw step (review of 2026-12-24)
+    local function twoFields(fruitA, fruitB)
+        wipe()
+        local a, b = Field.new(9921, 5000, 5000, 4, false), Field.new(9922, 5050, 5000, 4, false)
+        a.state.plowed, b.state.plowed = true, true
+        local all = g_fieldManager.fields
+        g_fieldManager.fields = {a, b}
+        local c = nil
+        for _ = 1, 40 do c = c or AK.generateSequential("season", "large", 2) end -- 2 x 4 ha is always "large"
+        if c == nil or #c.steps ~= 10 then g_fieldManager.fields = all; return nil end
+        local same = a.plannedFruitTypeIndex == b.plannedFruitTypeIndex and a.plannedFruitTypeIndex ~= 0
+        for _, i in ipairs(AK.getGroupParts(c, 1)) do local m = missionOf(c.steps[i]); if m.status == MissionStatus.CREATED then g_missionManager:startMission(m, 8, false) end; finishAndDismiss(m) end
+        run(3000)
+        for _, st in ipairs(c.steps) do if st.group > 1 and st.group < 4 then st.state = "skipped" end end
+        c.current = 4
+        for _, m in ipairs({unpack(g_missionManager.missions)}) do if m.field == a or m.field == b then m:delete() end end
+        for _, i in ipairs(AK.getGroupParts(c, 4)) do c.steps[i].state = "waiting" end
+        a.state.ripe, b.state.ripe, a.state.fruit, b.state.fruit = true, true, fruitA, fruitB
+        a:updateState(); b:updateState()
+        hour(1)
+        for _, i in ipairs(AK.getGroupParts(c, 4)) do local m = missionOf(c.steps[i]); if m ~= nil then if m.status == MissionStatus.CREATED then g_missionManager:startMission(m, 8, false) end; finishAndDismiss(m) end end
+        run(3000)
+        return c, same, function() g_fieldManager.fields = all end
+    end
+    local function straw(c) local l = {}; for _, i in ipairs(AK.getGroupParts(c, 5)) do l[#l + 1] = c.steps[i] end; return l end
+    local c2, same, back2 = twoFields(1, 3)
+    check(c2 ~= nil, "Saison auf 2 Feldern")
+    if c2 ~= nil then
+        check(same, "zwei Felder bekommen dieselbe Frucht")
+        local p = straw(c2)
+        check(c2.status == "active" and (p[1].state == "offered") ~= (p[2].state == "offered") and (p[1].state == "skipped" or p[2].state == "skipped"), "Stroh nur auf dem Weizenfeld: " .. p[1].state .. " " .. p[2].state)
+        local m = missionOf(p[1].state == "offered" and p[1] or p[2])
+        g_missionManager:startMission(m, 8, false); finishAndDismiss(m)
+        check(c2.status == "done", "Bonus sofort nach dem einen Strohfeld")
+        back2()
+    end
+    c2, same, back2 = twoFields(1, 1)
+    if c2 ~= nil then
+        local m = missionOf(straw(c2)[1])
+        g_missionManager:startMission(m, 8, false)
+        local before = moneySum(8)
+        m:finish(MissionFinishState.FAILED)
+        for _, st in ipairs(straw(c2)) do local x = missionOf(st); if x ~= nil and st.state ~= "skipped" then if x.status == MissionStatus.CREATED then g_missionManager:startMission(x, 8, false) end; finishAndDismiss(x) end end
+        check(c2.status == "done" and moneySum(8) > before, "Stroh abgebrochen: Kette bleibt gueltig, Bonus kommt")
+        back2()
+    end
+    c2, same, back2 = twoFields(1, 1)
+    if c2 ~= nil then
+        hour(AK.cfg("waitOptionalHours") - 1)
+        check(c2.status == "active", "Strohangebot wartet zuerst")
+        hour(2)
+        local left = 0
+        for _, m in ipairs(g_missionManager.missions) do if m.type.name == "baleMission" and m.status == MissionStatus.CREATED then left = left + 1 end end
+        check(c2.status == "done" and left == 0, "Strohangebot nicht angenommen: nach der Frist kommt der Bonus")
+        back2()
+    end
+    local st = {types = {"baleWrapMission"}, optional = true}
+    AK.fixOldStep("bale", st)
+    check(st.optional == false, "alte Graskette: Wickeln ist Pflicht")
     wipe()
 end
 

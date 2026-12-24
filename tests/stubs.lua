@@ -66,7 +66,9 @@ Mission00 = {loadMission00Finished = function() end}
 g_messageCenter = {subs = {}}
 function g_messageCenter:subscribe(t, cb, target) self.subs[t] = self.subs[t] or {}; table.insert(self.subs[t], {cb, target}) end
 function g_messageCenter:publish(t, ...) for _, s in ipairs(self.subs[t] or {}) do if s[2] ~= nil then s[1](s[2], ...) else s[1](...) end end end
-function g_messageCenter:unsubscribeAll() end
+function g_messageCenter:unsubscribeAll(target)
+    for _, l in pairs(self.subs) do for i = #l, 1, -1 do if l[i][2] == target then table.remove(l, i) end end end
+end
 
 -- i18n: reads the mod's German texts (filled by the runner)
 g_i18n = {texts = {}}
