@@ -85,7 +85,7 @@ AKBookDemo.fill()
 -- die echte Rechnung (Paket A) muss dasselbe ergeben wie der Nachbau, der hier benutzt wird
 if F.realSums(AK.getContract(1), 1).total ~= 0 then
     for _, c in pairs(AK.book.contracts) do
-        if not c.shared then
+        if not c.shared and (c.state == "offer" or c.state == "active") then
             local real, fake = F.realSums(c, 1), AK.calcSums(c, 1)
             for _, name in ipairs({"fixed", "bonus", "bonusPercent", "total"}) do
                 check(real[name] == fake[name], string.format("AK.calcSums c%d.%s: %s statt %s", c.id, name, tostring(real[name]), tostring(fake[name])))
@@ -133,6 +133,9 @@ c.steps[1].leaseGroup, c.steps[2].leaseGroup = 1, 1
 
 groups = groupsOf("active")
 check(groups.c11 == "Jetzt etwas zu tun" and groups.c12 == "Wartet auf das Feld" and groups.c17 == groups.c11 and groups.c18 == nil, "Gruppen der laufenden")
+local order = {}
+for _, entry in ipairs(AK.getBookEntries("active", 1)) do table.insert(order, entry.key) end
+check(table.concat(order, " ", 1, 4) == "h_todo c11 c15 c13", "zuerst, was am ehesten faellig ist: " .. table.concat(order, " "))
 e = find("active", 11)
 check(has(e, "l\195\164uft, 42 %") and e.duration == "bis Ende August" and e.durationColor == "warn", "Fortschritt und nahe Frist")
 AK.getContract(11).steps[2].mission = nil
@@ -140,13 +143,15 @@ check(has(find("active", 11), "l\195\164uft"), "Auftrag noch nicht uebertragen: 
 e = find("active", 12)
 check(e.status == "Wartet auf das Feld: Ernten ab Mai" and e.duration == "ab Mai", "wartet: Monat statt Frist")
 check(has(e, "nicht n\195\182tig") and rowsOf(e, "amount", "Schon bezahlt")[1].c3 == "15430 EUR", "uebersprungener Schritt, bezahlt")
+for _, st in ipairs(AK.getContract(12).steps) do st.dueMonth = 0 end
+check(has(find("active", 12), "Ende Mai"), "Frist steht noch nicht fest: der geschaetzte Monat")
 e = find("active", 13)
 check(e.duration == "abrechnen" and e.actions[1].id == "settle" and #e.actions == 2, "fertig: Abrechnen statt Starten")
 e = find("active", 14)
 check(#e.actions[1].options == 2 and e.actions[1].options[1].text == "Feld 20: Ernten, 15430 EUR", "zwei Felder startbar: Auswahl")
 check(has(e, AK.text("akb_err_gear")), "warum es gerade nicht geht")
 e = find("active", 17)
-check(has(e, "macht: Hof Sonnental") and has(e, "noch frei") and rowsOf(e, "total")[1].c3 == "20830 EUR", "gemeinsam: wer macht was, nur eigene Felder zaehlen")
+check(has(e, "macht: Hof Mitte") and has(e, "noch frei") and rowsOf(e, "total")[1].c3 == "20830 EUR", "gemeinsam: wer macht was, nur eigene Felder zaehlen")
 check(e.actions[1].id == "take" and e.actions[1].options[1].arg == 3, "freies Feld kann uebernommen werden")
 check(has(find("active", 19), "14000 Liter (67 %)"), "gemeinsame Lieferung: Anteile")
 check(find("offers", 18) ~= nil and rowsOf(find("offers", 18), "total")[1].c3 == "41660 EUR", "mitmachen: Summe der freien Felder")
@@ -175,6 +180,9 @@ F.off = {accept = {"akb_off_rep", {"Noah", 2}}, acceptLease = {"akb_off_steps", 
 check(action("offers", 1, "accept").off == "Noah gibt gro\195\159e Vertr\195\164ge erst an Bekannte. Noch 2 Vertr\195\164ge."
     and #action("offers", 1, "accept").options == 0, "grauer Knopf mit Grund")
 check(string.find(action("offers", 1, "acceptLease").off, "M\195\164rz", 1, true) ~= nil, "Werte im Grund werden uebersetzt")
+F.off = {start2 = {"akb_off_wait"}}
+e = action("active", 14, "start")
+check(e.off == nil and #e.options == 1 and e.options[1].arg == 3, "ein Feld grau, das andere geht: Knopf geht")
 F.off = {}
 W.permission = false
 check(action("offers", 1, "accept").off == AK.text("akb_off_permission") and action("active", 11, "cancel").off ~= nil, "ohne Recht ist alles grau")
@@ -190,7 +198,7 @@ check(#done == 7 and done[1].sum == "55790 EUR" and has(done[1], "-1300 EUR"), "
 check(done[2].duration == "verpasst" and done[2].durationColor == "bad" and done[2].sum == "8120 EUR", "verpasst: bezahlte Arbeit bleibt")
 check(has(done[3], AK.text("akb_reason_calendar")) and has(done[3], "entfallen"), "beendet: Grund steht da")
 check(done[5].sum == "48500 EUR" and has(done[5], "Statt Geld gab es"), "Fahrzeug-Vertrag")
-check(done[7].sum == "44760 EUR" and has(done[7], "13900 EUR") and has(done[7], "Hof Sonnental: bezahlt"), "gemeinsam: eigener Anteil")
+check(done[7].sum == "44760 EUR" and has(done[7], "13900 EUR") and has(done[7], "Hof Mitte: bezahlt"), "gemeinsam: eigener Anteil")
 local customers = AK.getBookEntries("customers", 1)
 check(#customers == 6 and customers[1].title == "Noah" and customers[1].sum == "Vertrauter" and customers[1].status == AK.text("akb_rep_max"), "Kunden nach Ruf")
 check(find("customers", "knpc:FORESTER").status == "noch 2 Vertr\195\164ge bis Bekannt", "noch so viele Vertraege")

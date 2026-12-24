@@ -74,7 +74,7 @@ local function sent() return #F.sent end
 
 frame:onFrameOpen()
 check(frame.akbTab == 1 and current().key == "c1" and list.selected == 2, "offen: erstes Angebot, nicht die Gruppenzeile")
-check(frame.akbDetailTitle.text == "Abendkette Feld 1" and shows("92620") == false and shows("97520 EUR"), "Detailfeld zeigt den Vertrag")
+check(frame.akbDetailTitle.text == "Abendkette Feld 1" and frame.akbDetailImage.image == "npc_FARMER.dds" and shows("92620") == false and shows("97520 EUR"), "Detailfeld zeigt den Vertrag")
 list:setSelectedIndex(1)
 check(current().key == "c1" and list.selected == 2, "Gruppenzeile oben: zurueck zum Eintrag")
 select("c3")
@@ -185,8 +185,9 @@ M.showMessage("Meldung an den Hof")
 check(frame.akbDetailStatus.text == "Angenommen.", "die eigene Antwort geht vor")
 wait(9000)
 check(frame.akbDetailStatus.text ~= "Angenommen.", "die Antwort verschwindet wieder")
-M.showMessage("Meldung an den Hof")
-check(frame.akbDetailStatus.text == "Meldung an den Hof", "Meldung an den Hof steht auf der offenen Seite")
+local good = frame.akbDetailStatus.color[1]
+M.showMessage("Meldung an den Hof", true)
+check(frame.akbDetailStatus.text == "Meldung an den Hof" and frame.akbDetailStatus.color[1] ~= good, "Meldung an den Hof steht auf der offenen Seite, schlechte orange")
 
 -- Absage
 frame:akbSetTab(1)

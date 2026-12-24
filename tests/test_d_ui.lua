@@ -24,9 +24,9 @@ end
 
 ---------------------------------------------------------------- Einzelauftrag
 
-local plain = newMission(900, 5)
+local plain = newMission(900, 1)
 check(plain:getTitle() == "[Klein] Ernte", "Einzelauftrag: Groesse vor dem Titel: " .. plain:getTitle())
-check(rowOf(plain:getDetails(), "Gr\195\182\195\159e") == "Klein (5.0 ha)", "Einzelauftrag: Groesse mit Flaeche")
+check(rowOf(plain:getDetails(), "Gr\195\182\195\159e") == "Klein (1.0 ha)", "Einzelauftrag: Groesse mit Flaeche")
 check(rowOf(plain:getDetails(), "Bezahlung") == nil and rowOf(plain:getDetails(), "Lohn") ~= nil, "ohne Zufallslohn keine Zeile dazu")
 AK.factors[AK.getMissionKey(plain)] = 1.5
 check(plain:getTitle() == "[Top] [Klein] Ernte" and rowOf(plain:getDetails(), AK.text("ak_details_rating")) ~= nil, "besonders gut bezahlt: Marke und Zeile")
@@ -77,8 +77,8 @@ local kinds = {}
 local shown = nil
 local notify, message = g_currentMission.addIngameNotification, AKBookMenu.showMessage
 g_currentMission.addIngameNotification = function(_, kind, text) table.insert(kinds, kind); shown = text end
-local onPage = nil
-AKBookMenu.showMessage = function(text) onPage = text end
+local onPage, isBad = nil, nil
+AKBookMenu.showMessage = function(text, bad) onPage, isBad = text, bad end
 g_currentMission.farmId = 1
 AK.showNotification(2, "akb_farm_missed", {"x", "y"})
 check(shown == nil and onPage == nil, "Meldung fuer einen anderen Hof")
@@ -88,6 +88,7 @@ check(shown ~= nil and string.find(shown, "Noah", 1, true) ~= nil and string.fin
 AK.showNotification(0, "ak_notify_vehicleMoney", {"Traktor", "9000"})
 check(string.find(shown, "9000 EUR", 1, true) ~= nil, "Betrag einer alten Meldung")
 AK.showNotification(1, "akb_farm_missed", {})
+check(isBad == true, "schlechte Nachricht ist auch auf der Seite eine")
 AK.showNotification(1, "akb_err_gear", {})
 AK.showNotification(1, "akb_farm_done", {})
 check(kinds[1] == FSBaseMission.INGAME_NOTIFICATION_INFO and kinds[2] == FSBaseMission.INGAME_NOTIFICATION_OK

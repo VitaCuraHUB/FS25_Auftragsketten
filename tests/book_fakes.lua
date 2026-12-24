@@ -69,12 +69,12 @@ function AK.calcSums(c, farmId)
     return s
 end
 
----Knoepfe: was der Zustand hergibt; F.off[id] = {Schluessel, Werte} macht einen Knopf grau
+---Knoepfe: was der Zustand hergibt; F.off[id] oder F.off[id .. arg] = {Schluessel, Werte} macht einen Knopf grau
 F.off = {}
 function AK.getActions(c, farmId)
     local list = {}
     local function put(id, arg)
-        local off = F.off[id]
+        local off = F.off[id] or F.off[id .. arg]
         table.insert(list, {id = id, arg = arg, off = off ~= nil and off[1] or nil, offArgs = off ~= nil and off[2] or nil})
     end
     local party = false

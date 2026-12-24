@@ -296,7 +296,7 @@ g_missionManager.getVehicleGroupFromIdentifier = function(self, typeName, size, 
     return typeName ~= "stonePickMission" and id == 1 and GROUPS[size] or nil
 end
 
-g_farmManager = {farms = {[1] = {farmId = 1, name = "Hof Birkenau"}, [2] = {farmId = 2, name = "Hof Sonnental"}}}
+g_farmManager = {farms = {[1] = {farmId = 1, name = "Hof Nord"}, [2] = {farmId = 2, name = "Hof Mitte"}}}
 function g_farmManager:getFarmById(id) return self.farms[id] end
 
 local mission = g_currentMission

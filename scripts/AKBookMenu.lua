@@ -348,7 +348,7 @@ local function createFrame()
         local message = self:akbMessageText()
         setText(self.akbDetailTitle, V.firstFit("heading", e.title))
         setText(self.akbDetailStatus, V.firstFit("status", message or e.status or ""))
-        paint(self.akbDetailStatus, COLORS[message ~= nil and "good" or e.statusColor or "grey"], true)
+        paint(self.akbDetailStatus, COLORS[message ~= nil and self.akbMessage.color or e.statusColor or "grey"], true)
         setImage(self.akbDetailImage, e.image)
         self.akbLines = V.displayRows(e)
         local list = self.akbDetailList
@@ -564,7 +564,7 @@ function M.onResult(ok, text, contractId)
         frame:akbGuard(frame.akbReload)
         return
     end
-    frame.akbMessage = {text = text, answer = true, untilTime = g_time + M.MESSAGE_MS}
+    frame.akbMessage = {text = text, color = "good", answer = true, untilTime = g_time + M.MESSAGE_MS}
     if pending ~= nil and OPENS_CONTRACT[pending.action] then
         frame:akbSetTab(M.TAB_ACTIVE)
         frame.akbSelectedKey = "c" .. contractId
@@ -572,13 +572,14 @@ function M.onResult(ok, text, contractId)
     frame:akbGuard(frame.akbReload, true)
 end
 
----Meldung an den Hof auch auf der offenen Seite zeigen: die Meldungen des Spiels sind hinter dem Menue unsichtbar
-function M.showMessage(text)
+---Meldung an den Hof auch auf der offenen Seite zeigen: die Meldungen des Spiels sind hinter dem Menue unsichtbar.
+---isBad = etwas ging verloren oder schief
+function M.showMessage(text, isBad)
     local frame = openFrame()
     if frame == nil or (frame:akbMessageText() ~= nil and frame.akbMessage.answer) then
         return
     end
-    frame.akbMessage = {text = text, untilTime = g_time + M.MESSAGE_MS}
+    frame.akbMessage = {text = text, color = isBad and "warn" or "good", untilTime = g_time + M.MESSAGE_MS}
     frame:akbGuard(frame.akbReload)
 end
 

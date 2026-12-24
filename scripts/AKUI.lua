@@ -88,8 +88,9 @@ function AK.showNotification(farmId, key, args)
         a[mi] = AK.formatMoney(tonumber(a[mi]))
     end
     local text = AK.text(key, a[1], a[2], a[3], a[4])
-    g_currentMission:addIngameNotification(AK.getNotificationKind(key), text)
-    AKBookMenu.showMessage(text)
+    local kind = AK.getNotificationKind(key)
+    g_currentMission:addIngameNotification(kind, text)
+    AKBookMenu.showMessage(text, kind == FSBaseMission.INGAME_NOTIFICATION_CRITICAL)
 end
 
 ---------------------------------------------------------------------------------------------------
