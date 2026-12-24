@@ -51,6 +51,10 @@ st = c.steps[1]
 st.leaseFiles, st.leaseGroup = "gibtsnicht.xml", 99
 sim.act(1, "acceptLease", c, 0); sim.run(4000)
 check(st.state == "running" and st.leaseGroup ~= 99 and string.find(st.leaseFiles, "harvestMission_large_GRAIN") ~= nil, "Ersatz fuer einen fehlenden Satz")
+check(sim.noted(1, "akb_gear_changed") == 1, "der Hof erfaehrt, dass es andere Geraete sind")
+local note
+for _, n in ipairs(sim.notes) do if n[2] == "akb_gear_changed" then note = n end end
+check(note[3] ~= "" and note[4] == "$" .. st.leaseCost and AK.argText(note[3]) ~= "", "mit Namen oder Anzahl und Miete: " .. note[3])
 
 -- gar kein Satz: grauer Knopf, ohne Miete geht es
 c = harvest(2)

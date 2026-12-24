@@ -86,6 +86,11 @@ AK.forcing = false      -- server: we are generating a contract on a chosen fiel
 AK.dirty = false
 AK.isInitialized = false
 
+---Kommazahl aus Netz oder Datei. Das Spiel rechnet dort mit 32 Bit: 0.7 kommt als 0.69999998 an und wird wieder 0.7
+function AK.cleanFloat(v)
+    return v == math.floor(v) and v or tonumber(string.format("%.7g", v))
+end
+
 function AK.log(fmt, ...)
     local ok, text = pcall(string.format, fmt, ...)
     if not ok then

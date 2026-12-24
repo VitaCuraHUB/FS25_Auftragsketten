@@ -86,7 +86,7 @@ end
 function AK.isFieldFree(field)
     local mission = field.currentMission
     return (mission == nil or mission.status == MissionStatus.CREATED) and field.isMissionAllowed ~= false
-        and not AK.isFieldOwned(field) and not AK.isReservedField(field:getId())
+        and not AK.isFieldOwned(field) and not AK.isReservedField(field:getId()) and not AK.isFieldChanging(field:getId())
 end
 
 ---freie Felder ab dieser Groesse, die in keinem Angebot stehen, gemischt

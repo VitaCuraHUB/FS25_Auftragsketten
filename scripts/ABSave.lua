@@ -31,7 +31,7 @@ local READ = {
     u8 = function(xml, path) return AK.toRange("u8", getXMLInt(xml, path)) end,
     u16 = function(xml, path) return AK.toRange("u16", getXMLInt(xml, path)) end,
     i32 = function(xml, path) return AK.toRange("i32", getXMLInt(xml, path)) end,
-    f32 = function(xml, path) return getXMLFloat(xml, path) or 0 end,
+    f32 = function(xml, path) return AK.cleanFloat(getXMLFloat(xml, path) or 0) end,
     bool = function(xml, path) return getXMLBool(xml, path) == true end,
     str = function(xml, path) return getXMLString(xml, path) or "" end
 }

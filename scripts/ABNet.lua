@@ -83,7 +83,7 @@ local READ = {
     u8 = function(streamId) return streamReadUInt8(streamId) end,
     u16 = function(streamId) return streamReadUInt16(streamId) end,
     i32 = function(streamId) return streamReadInt32(streamId) end,
-    f32 = function(streamId) return streamReadFloat32(streamId) end,
+    f32 = function(streamId) return AK.cleanFloat(streamReadFloat32(streamId)) end,
     bool = function(streamId) return streamReadBool(streamId) end,
     str = function(streamId) return streamReadString(streamId) end
 }

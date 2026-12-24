@@ -14,7 +14,6 @@ AK.registerDefaults({
 
 local HISTORY_SIZE = 20
 local GROWTH_SECONDS = 10   -- so lange warten nach dem Wachstum: im Spiel zeigte das Feld noch 4,5 Sekunden nach dem Monatswechsel den alten Zustand
-local FIELD_SECONDS = 10    -- so lange nach dem Abrechnen kann das Feld noch den alten Zustand zeigen
 
 local OVER = {paid = true, skipped = true, missed = true, failed = true}
 local RUNNING = {queued = true, running = true}
@@ -637,11 +636,24 @@ function AK.isTakingPart(c, farmId)
         and (c.farmId == farmId or AK.trade.getParty(c, farmId) ~= nil)
 end
 
+---Hat der Hof in diesem Vertrag noch Arbeit? Bei mehreren Hoefen zaehlen nur seine Felder.
+local function hasOpenWork(c, farmId)
+    if not c.shared then
+        return true
+    end
+    for _, st in ipairs(c.steps) do
+        if st.farmId == farmId and not OVER[st.state] then
+            return true
+        end
+    end
+    return false
+end
+
 ---laufende Feldvertraege eines Hofs, auch gemeinsame
 local function countContracts(farmId)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.kind ~= "delivery" and AK.isTakingPart(c, farmId) then
+        if c.kind ~= "delivery" and AK.isTakingPart(c, farmId) and hasOpenWork(c, farmId) then
             n = n + 1
         end
     end
@@ -763,19 +775,6 @@ local function addTakeActions(list, c, farmId)
     end
 end
 
----Hat der Hof noch etwas, das er abgeben kann? Bei mehreren Hoefen bleiben fertige Felder, wie sie sind.
-local function canCancel(c, farmId)
-    if not c.shared then
-        return true
-    end
-    for _, st in ipairs(c.steps) do
-        if st.farmId == farmId and not OVER[st.state] then
-            return true
-        end
-    end
-    return false
-end
-
 ---Knoepfe eines Vertrags fuer diesen Hof: Liste {id, arg, off, offArgs}, arg = Nummer des Schritts oder 0, off = Textschluessel,
 ---warum grau. Laeuft bei Server und Mitspielern gleich.
 function AK.getActions(c, farmId)
@@ -795,7 +794,7 @@ function AK.getActions(c, farmId)
     end
     if AK.isTakingPart(c, farmId) then
         addStepActions(list, c, farmId)
-        if canCancel(c, farmId) then
+        if hasOpenWork(c, farmId) then
             add(list, "cancel", 0, isPreparing(c, farmId) and "akb_off_wait" or nil)
         end
     end
@@ -1021,9 +1020,9 @@ end
 local function checkSettled()
     for id, seconds in pairs(settling) do
         local c = AK.getContract(id)
-        settling[id] = c ~= nil and seconds < FIELD_SECONDS and seconds + 1 or nil
+        settling[id] = c ~= nil and seconds < AK.FIELD_SECONDS and seconds + 1 or nil
         if c ~= nil and seconds >= 2 then
-            AK.checkContract(c, seconds < FIELD_SECONDS and "early" or "late")
+            AK.checkContract(c, seconds < AK.FIELD_SECONDS and "early" or "late")
         end
     end
 end

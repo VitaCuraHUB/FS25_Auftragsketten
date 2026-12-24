@@ -14,7 +14,7 @@ function SellingStation:sellFillType(farmId, liters, fillTypeIndex, toolType, ex
     return price, "zweiter Wert"
 end
 
-function g_i18n:formatNumber(v) return string.format("%d", v) end
+function g_i18n:formatNumber(v) return string.format("%d", math.floor(v + 0.5)) end
 
 ---------------------------------------------------------------------------------------------------
 -- Spielwelt
@@ -22,6 +22,8 @@ function g_i18n:formatNumber(v) return string.format("%d", v) end
 
 T.fillTypes = {{name = "WHEAT", title = "Weizen"}, {name = "MAIZE", title = "Mais"}, {name = "POTATO", title = "Kartoffeln"},
     {name = "GRASS", title = "Gras"}, {name = "FLOUR", title = "Mehl"}, {name = "BREAD", title = "Brot"}}
+
+T.npcs = {FARMER = {name = "FARMER", title = "Bauer Otto"}, GRANDPA = {name = "GRANDPA", title = "Opa Walter"}}
 
 ---Verkaufsstelle, prices = {[Ware] = Preis je Liter}
 function T.addStation(id, name, prices)
@@ -61,8 +63,25 @@ function T.setOnline(farmIds)
     end
 end
 
+---Waren, Verkaufsstellen, Kunden und Laendereien; Hoefe und Felder bleiben, wie sie sind
+function T.tradeWares()
+    T.stations, T.landOwner = {}, {}
+    g_currentMission.storageSystem = {getUnloadingStations = function() return T.stations end}
+    g_farmlandManager = {getFarmlandOwner = function(_, id) return T.landOwner[id] or 0 end}
+    g_npcManager = {getNPCByName = function(_, name) return T.npcs[name] end}
+    local function indexOf(name) for i, ft in ipairs(T.fillTypes) do if ft.name == name then return i end end return nil end
+    g_fillTypeManager = {
+        getFillTypeNameByIndex = function(_, i) return T.fillTypes[i].name end,
+        getFillTypeTitleByIndex = function(_, i) return T.fillTypes[i].title end,
+        getFillTypeIndexByName = function(_, name) return indexOf(name) end,
+        getFillTypeByName = function(_, name) return T.fillTypes[indexOf(name)] end
+    }
+    g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return T.fillTypes[indexOf(T.fruits[i].name)] end
+end
+
 function T.tradeWorld()
-    T.stations, T.landOwner, T.farms = {}, {}, {}
+    T.tradeWares()
+    T.farms = {}
     for farmId = 0, 3 do T.farms[farmId] = {farmId = farmId} end
     g_farmManager = {
         getFarms = function() local list = {} for id = 0, 9 do table.insert(list, T.farms[id]) end return list end,
@@ -70,16 +89,6 @@ function T.tradeWorld()
         getFarmByUserId = function(_, userId) return T.farms[userId - 100] end
     }
     g_currentMission.userManager.getUsers = function() return T.onlineUsers end
-    g_currentMission.storageSystem = {getUnloadingStations = function() return T.stations end}
-    g_farmlandManager = {getFarmlandOwner = function(_, id) return T.landOwner[id] or 0 end}
-    g_npcManager = {getNPCByName = function(_, name) return name == "FARMER" and {name = "FARMER", title = "Bauer Otto"} or nil end}
-    local function indexOf(name) for i, ft in ipairs(T.fillTypes) do if ft.name == name then return i end end return nil end
-    g_fillTypeManager = {
-        getFillTypeNameByIndex = function(_, i) return T.fillTypes[i].name end,
-        getFillTypeTitleByIndex = function(_, i) return T.fillTypes[i].title end,
-        getFillTypeIndexByName = function(_, name) return indexOf(name) end
-    }
-    g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return T.fillTypes[indexOf(T.fruits[i].name)] end
     for _, desc in ipairs(T.fruits) do
         desc.getIsHarvestReady = function(self, state) return state == self.maxHarvestingGrowthState end
         desc.getIsCut = function(self, state) return state == self.cutState end

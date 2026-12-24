@@ -36,6 +36,22 @@ check(AK.cal.monthNo() == 10 and harvest.state == "ready" and c.state == "active
 T.growthDelay = nil
 
 ---------------------------------------------------------------------------------------------------
+-- Gleich nach dem Abrechnen sieht ein geerntetes Feld noch reif aus: daraus wird kein neues Angebot
+---------------------------------------------------------------------------------------------------
+c = evening()
+sim.act(1, "accept", c, 0); sim.run(3000)
+T.fieldDelay = 5000
+AK.settings.offerEvening = 0
+sim.act(1, "cancel", c, 0)
+check(#sim.contracts() == 0 and AK.isWorkPossible("harvestMission", AK.getFieldById(1)) and AK.isFieldChanging(1), "Vertrag weg, das Feld zeigt noch reifes Getreide")
+AK.settings.offerEvening = 1
+AK.updateOffers()
+check(#sim.contracts() == 0, "noch kein Angebot auf diesem Feld")
+sim.settle()
+check(not AK.isFieldChanging(1) and not AK.isWorkPossible("harvestMission", AK.getFieldById(1)), "danach stimmt der Zustand")
+T.fieldDelay = 3000
+
+---------------------------------------------------------------------------------------------------
 -- Felder sofort beim Annehmen von der Arbeitsliste der Bauern nehmen
 ---------------------------------------------------------------------------------------------------
 c = evening()

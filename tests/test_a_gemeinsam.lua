@@ -95,6 +95,31 @@ sim.act(2, "take", c, 3); sim.run(3000)
 T.gearFails = false
 check(sim.act(1, "start", c, 2) or c.steps[2].state == "running", "eigenes Feld noch einmal starten")
 
+-- wartet der Start noch, wird das Feld beim Ausstieg wieder frei; der Hof ist raus und verliert Ruf
+c = shared()
+doField(1, c, 1)
+AK.book.rep[2] = {[c.customer] = 5}
+sim.act(2, "takeLease", c, 2)
+check(c.steps[2].state == "queued" and AK.trade.getParty(c, 2) ~= nil, "Hof 2 wartet auf den Start")
+sim.act(2, "cancel", c, 0); sim.run(3000)
+check(sim.states(c) == "paid ready ready" and c.steps[2].farmId == 0 and not c.steps[2].useLease and #g_missionManager.missions == 0, "Feld wieder frei: " .. sim.states(c))
+check(c.state == "active" and AK.trade.getParty(c, 2) == nil and AK.getRep(2, c.customer) == 5 - AK.cfg("repLost"), "Hof 2 ist raus, Ruf " .. AK.getRep(2, c.customer))
+doField(2, c, 2); doField(1, c, 3)
+check(c.state == "done" and c.bonus == 20800 and AK.trade.getParty(c, 2).share > 0, "er kann das Feld doch noch machen: " .. c.state)
+
+-- ein gemeinsamer Vertrag zaehlt als laufender, solange der Hof dort noch Arbeit hat
+c = shared()
+AK.settings.maxActiveChainsPerFarm = 1
+sim.field({id = 9, ha = 5, ripe = true, fruit = 1})
+AK.settings.offerEvening = 1
+sim.settle(); sim.hour()
+local evening = sim.contracts("evening", "offer")[1]
+AK.book.rep = {[1] = {[evening.customer] = 9}, [2] = {[evening.customer] = 9}}
+sim.act(1, "take", c, 1); sim.run(3000)
+check(sim.button(evening, 1, "accept").off == "akb_off_limit" and sim.button(evening, 2, "accept").off == nil, "das eigene Feld belegt den Platz")
+sim.work(c, 1); sim.act(1, "settle", c, 1)
+check(c.state == "active" and sim.button(evening, 1, "accept").off == nil, "eigenes Feld fertig: Platz frei, auch wenn andere noch arbeiten")
+
 ---------------------------------------------------------------------------------------------------
 -- Hof geloescht: seine Felder ohne Schuld weg oder wieder frei
 ---------------------------------------------------------------------------------------------------

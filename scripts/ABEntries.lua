@@ -323,7 +323,8 @@ local function addStepRows(rows, c, farmId)
         if not st.optional then
             n = n + 1
             local state, color = stepState(c, st, farmId)
-            add(rows, "step", stepLabel(c, st, n), state, AK.formatMoney(st.pay), color)
+            local isUnpaid = CLOSED_COLOR[c.state] ~= nil and st.state ~= "paid"     -- dafuer gab es nichts
+            add(rows, "step", stepLabel(c, st, n), state, not isUnpaid and AK.formatMoney(st.pay) or nil, color)
         end
     end
 end
@@ -807,14 +808,14 @@ local function doneEntry(c, farmId)
     if asVehicle then
         add(rows, "total", T("akb_total_vehicle"), nil, AK.formatMoney(c.vehicle.price), "good")
         add(rows, "text", T("akb_vehicle_got", c.vehicle.name, AK.formatMoney(c.vehicle.price)), nil, nil, "white")
-    else
-        if bonus > 0 then
-            local label = c.delivery ~= nil and "akb_delivery_got" or "akb_bonus_got"
-            add(rows, "amount", T(c.shared and "akb_shared_got" or label), nil, AK.formatMoney(bonus))
-        end
-        if lease > 0 then
-            add(rows, "amount", T("akb_lease_paid"), nil, AK.formatMoney(-lease))
-        end
+    elseif bonus > 0 then
+        local label = c.delivery ~= nil and "akb_delivery_got" or "akb_bonus_got"
+        add(rows, "amount", T(c.shared and "akb_shared_got" or label), nil, AK.formatMoney(bonus))
+    end
+    if lease > 0 then
+        add(rows, "amount", T("akb_lease_paid"), nil, AK.formatMoney(-lease))
+    end
+    if not asVehicle then
         add(rows, "total", T("akb_total_got"), nil, AK.formatMoney(got), "good")
     end
     addPartyRows(rows, c)

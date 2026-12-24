@@ -48,10 +48,8 @@ local function readMap(streamId, readValue)
     return map
 end
 
----32-Bit-Zahl auf dem Weg: 0.7 kommt als 0.69999998 an und wird wieder 0.7
 local function readNumber(streamId)
-    local v = streamReadFloat32(streamId)
-    return v == math.floor(v) and v or tonumber(string.format("%.7g", v))
+    return AK.cleanFloat(streamReadFloat32(streamId))
 end
 
 ---alle Einstellungen, damit Knoepfe und Summen beim Mitspieler gleich gerechnet werden (auch die aus AK.registerDefaults)

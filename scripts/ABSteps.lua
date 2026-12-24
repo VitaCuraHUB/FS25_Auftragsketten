@@ -19,6 +19,8 @@ local DAY_END = 24 * 60 * 60 * 1000 - 1
 -- Auftrag und Schritt
 ---------------------------------------------------------------------------------------------------
 
+AK.FIELD_SECONDS = 10   -- so lange nach dem Abrechnen kann das Feld noch den alten Zustand zeigen
+
 AK.stepByUid = {}   -- Server: uniqueId -> {c, index}
 
 local HAS_MISSION = {running = true, finished = true}
@@ -344,10 +346,12 @@ function AK.settleStep(c, index)
         return
     end
     st.state = "paid"
+    local lease = st.useLease and st.leaseCost or 0
     if c.vehicle ~= nil then
         c.heldMoney = c.heldMoney + st.pay
+        AK.pay(st.farmId, -lease)
     else
-        AK.pay(st.farmId, st.pay - (st.useLease and st.leaseCost or 0))
+        AK.pay(st.farmId, st.pay - lease)
     end
     AK.onStepPaid(c, index)
 end
@@ -401,17 +405,29 @@ local function dismissStep(mission, superFunc, c, index, ...)
     AK.onStepPaid(c, index)
 end
 
+local workedAt = {}     -- Feldnummer -> g_time, zu der dort ein begonnener Auftrag wegfiel
+
+---Zeigt das Feld nach einem Auftrag evtl. noch den alten Zustand?
+function AK.isFieldChanging(fieldId)
+    local since = workedAt[fieldId]
+    return since ~= nil and g_time - since < AK.FIELD_SECONDS * 1000
+end
+
 ---Ein Auftrag ist weg. Nach dem Abrechnen ist das normal.
 local function onMissionRemoved(mission)
+    local fieldId = AK.getFieldId(mission)
+    if fieldId ~= nil and mission:getWasStarted() then
+        workedAt[fieldId] = g_time
+    end
     local c, index = AK.getEntry(mission)
     if c == nil then
         return
     end
     local st = c.steps[index]
     unbind(st)
+    AK.touch(c)
     if st.state == "running" then
         st.state, st.useLease = "ready", false
-        AK.touch(c)
     elseif st.state == "finished" then
         AK.settleStep(c, index)
     end
@@ -735,7 +751,7 @@ end, "FieldManager.onFinishedGrowthPeriod")
 ---------------------------------------------------------------------------------------------------
 
 local function reset()
-    queue, toDismiss, toDelete = {}, {}, {}
+    queue, toDismiss, toDelete, workedAt = {}, {}, {}, {}
 end
 
 AK.registerModule("Schritte", {
