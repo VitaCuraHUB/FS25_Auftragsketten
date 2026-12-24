@@ -7,7 +7,7 @@ math.randomseed(4711)
 -- geht: S = Spielstand, N = Netz
 local FIELDS = {
     book = "contracts/SN nextId/S monthNo/SN rep/SN sold/S farmSeen/S history/SN "
-        .. "market/SN marketNext/SN marketSince/SN lotDrawn/S tollTotal/SN tollFarm/SN broken/N",
+        .. "market/SN marketNext/SN marketSince/SN lotDrawn/S tollTotal/SN tollFarm/SN rules/S broken/N",
     contract = "id/SN rev/N kind/SN shared/SN state/SN farmId/SN forFarmId/SN customer/SN customerName/SN fruit/SN areaHa/SN tier/SN "
         .. "payFactor/SN bonusPercent/SN bonus/SN bonusPaid/S createdMonth/SN offerUntil/SN acceptedMonth/SN acceptedBy/SN closedMonth/SN "
         .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN lot/SN toll/SN",
@@ -99,6 +99,24 @@ check(table.concat(names, " ") == "AKStateEvent ABStateEvent" and cleo.world.boo
     "spaeter Beitritt: Einstellungen und Stand kommen an (" .. table.concat(names, " ") .. ")")
 check(cleo.world.book.contracts[id].heldMoney == 0 and cleo.world.book.contracts[id].steps[1].uniqueId == "", "Internes bleibt am Server")
 check(cleo.world.book.contracts[shared].parties[2].amount == 20, "auch ohne Hof sieht man den Stand")
+
+-- Erntepreise 1,5-fach: der Mitspieler rechnet Lohn und Miete wie der Server, nicht mit dem Faktor zum Quadrat
+local function rechnung()
+    return {AK.getPriceIndex(), AK.cfg("payScale"), AK.cfg("rewardFloor"), AK.cfg("bonusMax"), AK.estimateTypeReward("sowMission", 6.5),
+        AK.getLeaseShareCost(AK.estimateTypeReward("sowMission", 6.5), "large")}
+end
+local keptIndex, keptShare = AK.priceIndex, AK.settings.leaseShareLarge
+AK.priceIndex, AK.settings.leaseShareLarge = 1.5, 35
+local server, gleich, mitspieler = rechnung(), true, nil
+FSBaseMission.onConnectionFinishedLoading(g_currentMission, cleo.toClient)
+T.receive(cleo)
+AK.priceIndex = 1       -- beim Mitspieler zaehlt der Wert des Servers
+T.at(cleo, function() mitspieler = rechnung() end)
+for i, v in ipairs(server) do gleich = gleich and math.abs(v - mitspieler[i]) < 0.01 * math.max(1, v / 1000) end
+check(gleich and server[1] == 1.5 and server[6] > 0, string.format("1,5-fache Preise: Lohn %d / %d, Miete %d / %d", server[5], mitspieler[5], server[6], mitspieler[6]))
+AK.priceIndex, AK.settings.leaseShareLarge = keptIndex, keptShare
+FSBaseMission.onConnectionFinishedLoading(g_currentMission, cleo.toClient)
+T.receive(cleo)
 
 -- Auftrags-Objekt fehlt noch und kommt spaeter
 local st = cleo.world.book.contracts[id].steps[1]

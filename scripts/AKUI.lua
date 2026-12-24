@@ -17,6 +17,7 @@ AK.client = {
 ---ev = AKStateEvent: settings, factors, vehicleRewards
 function AK.onStateReceived(ev)
     AK.settings = ev.settings
+    AK.priceIndex = ev.priceIndex       -- der Wert des Servers gilt, auch wenn hier andere Preise geladen waeren
     AK.factors = ev.factors
     AK.vehicleRewards = ev.vehicleRewards
     AK.client.received = true

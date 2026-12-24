@@ -115,12 +115,17 @@ function AK.debug(fmt, ...)
     end
 end
 
-function AK.cfg(name)
-    local s = AK.settings or AK.DEFAULTS
-    local v = s[name]
+---Wert, wie er in der Datei steht, ohne die Erntepreise. So geht er auch an die Mitspieler
+function AK.rawCfg(name)
+    local v = (AK.settings or AK.DEFAULTS)[name]
     if v == nil then
         v = AK.DEFAULTS[name]
     end
+    return v
+end
+
+function AK.cfg(name)
+    local v = AK.rawCfg(name)
     if AK.PRICE_KEYS[name] and type(v) == "number" then
         return v * AK.getPriceIndex()
     end
@@ -330,10 +335,6 @@ function AK.loadSettings()
                             s[name] = AK.DEFAULTS[name]
                         end
                     end
-                end
-                -- bis 0.10.0: Leihgeraete kosteten 260 EUR je Stueck, egal wie gross; offene Angebote kommen mit der neuen Miete
-                if version < 9 then
-                    AK.dropOldOffers = true
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)

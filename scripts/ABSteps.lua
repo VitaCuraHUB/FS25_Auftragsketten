@@ -564,12 +564,13 @@ end
 ---einmal, wenn der Spielstand ganz da ist
 function AK.bindLoaded()
     AK.convertOld()
-    -- Angebote mit dem alten Lohn verschwinden, angenommene Vertraege behalten ihn
-    if AK.dropOldOffers then
-        AK.dropOldOffers = nil
+    -- Angebote mit altem Lohn oder alter Miete verschwinden, angenommene Vertraege behalten beides. Ohne Feldarbeit (Lieferung, Los,
+    -- Fabrik der Karte) aendert sich nichts. Die Regel steht im Spielstand: jeder Spielstand holt das fuer sich nach
+    if (AK.book.rules or 0) < AK.OFFER_RULES then
+        AK.book.rules = AK.OFFER_RULES
         for _, id in ipairs({unpack(AK.book.order)}) do
             local c = AK.getContract(id)
-            if c ~= nil and c.state == "offer" and c.kind ~= "delivery" then
+            if c ~= nil and c.state == "offer" and c.kind ~= "delivery" and c.kind ~= "lot" and c.kind ~= "toll" then
                 AK.dropOffer(c)
             end
         end

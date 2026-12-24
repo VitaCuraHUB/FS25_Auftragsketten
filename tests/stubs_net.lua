@@ -71,7 +71,7 @@ NetworkUtil = {
 
 -- Mitspieler
 T.clients = {}
-local WORLD = {"book", "settings", "client", "bookReceived", "factors", "vehicleRewards"}
+local WORLD = {"book", "settings", "priceIndex", "client", "bookReceived", "factors", "vehicleRewards"}
 
 local function send(inbox, conn, event)
     local stream = T.newStream()

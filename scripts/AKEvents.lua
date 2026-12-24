@@ -55,14 +55,15 @@ end
 ---alle Einstellungen, damit Knoepfe und Summen beim Mitspieler gleich gerechnet werden (auch die aus AK.registerDefaults)
 function AKStateEvent:writeStream(streamId, connection)
     for _, name in ipairs(AK.NUMBER_KEYS) do
-        streamWriteFloat32(streamId, AK.cfg(name))
+        streamWriteFloat32(streamId, AK.rawCfg(name))     -- ohne Erntepreise, sonst rechnet der Mitspieler sie doppelt
     end
     for _, name in ipairs(AK.BOOL_KEYS) do
-        streamWriteBool(streamId, AK.cfg(name))
+        streamWriteBool(streamId, AK.rawCfg(name))
     end
     for _, name in ipairs(AK.STRING_KEYS) do
-        streamWriteString(streamId, AK.cfg(name))
+        streamWriteString(streamId, AK.rawCfg(name))
     end
+    streamWriteFloat32(streamId, AK.getPriceIndex())
     writeMap(streamId, AK.factors, function(s, v) streamWriteFloat32(s, v) end)
     writeMap(streamId, AK.vehicleRewards, AK.writeVehicleStream)
 end
@@ -81,6 +82,7 @@ function AKStateEvent:readStream(streamId, connection)
     for _, name in ipairs(AK.STRING_KEYS) do
         self.settings[name] = streamReadString(streamId)
     end
+    self.priceIndex = readNumber(streamId)
     self.factors = readMap(streamId, readNumber)
     self.vehicleRewards = readMap(streamId, AK.readVehicleStream)
     self:run(connection)

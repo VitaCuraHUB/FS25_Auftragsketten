@@ -133,6 +133,7 @@ end
 -- Ausser node und record ist nie etwas nil: leer ist 0, "" oder false (AK.fillFields).
 
 AK.KINDS = {"evening", "prep", "season", "grass", "multi", "delivery", "lot", "toll"}
+AK.OFFER_RULES = 2      -- 1 = Lohn ab 0.9.1, 2 = Miete der Leihgeraete nach Groesse (0.10.1); aeltere Angebote verschwinden beim Laden
 AK.GONE_FARM = 255      -- so eine Hofnummer vergibt das Spiel nie; die Nummer eines geloeschten Hofs bekommt der naechste neue
 
 local S, N, NO = true, true, false
@@ -156,6 +157,7 @@ AK.SCHEMA = {
         F("lotDrawn", "i32", S, NO, nil, {"str"}),                  -- wie oft eine Frucht schon ausgelost wurde
         F("tollTotal", "i32", S, N, nil, {"str"}),                  -- Fabriken der Karte: verarbeitete Liter je Gebaeude, alle Hoefe
         F("tollFarm", "i32", S, N, nil, {"u8", "str"}),             -- tollFarm[farmId][Gebaeude] = Liter
+        F("rules", "u16", S, NO),                                   -- nach welchen Regeln die offenen Angebote stehen (AK.OFFER_RULES)
         F("broken", "bool", NO, N)                                  -- der Spielstand des Buchs war nicht lesbar, alles ruht
     },
     contract = {
@@ -314,6 +316,7 @@ end
 function AK.newBook()
     local book = AK.fillFields({}, "book")
     book.nextId = 1
+    book.rules = AK.OFFER_RULES
     book.order = {}     -- ids in Anlage-Reihenfolge; ergibt sich beim Lesen aus der Reihenfolge der Vertraege
     return book
 end

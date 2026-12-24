@@ -210,7 +210,10 @@ profile folder. Values are read at server start; the players get them from the s
 
 - **Leased gear costs a share of the pay** of that work: 15 % for small, 25 % for medium, 35 % for large gear, never less than before.
   The game asks 260 euro per vehicle whatever its size, so big fields with leased gear paid up to 1.7 times an own field per hour.
-  Contracts you have already accepted in the book keep their rent; open offers are drawn again.
+  Contracts you have already accepted in the book keep their rent; open offers are drawn again in every savegame. A single
+  contract of the game that is running with leased gear during the update pays the new rent, so finish it before.
+- **Players on a server saw too much money** for single contracts when crop prices are raised by a mod: the price factor was
+  applied twice on their side (1.5 times became 2.25). Only the display was wrong, the server always paid the right amount.
 - Short texts in the list no longer end with a comma.
 
 ### 0.10.0
