@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.9.1"
+AK.VERSION = "0.10.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -44,6 +44,7 @@ AK.DEFAULTS = {
     -- Pay follows the working time and is measured against farming an own field (per hour of work): about 1.3 times of it on
     -- 1 ha (help for the start), the same on 3-4 ha, less on big fields. Calculated with scripts/hub/auftrags-vergleich.py of the
     -- server repository.
+    payFollowsPrices = true,        -- pay and size limits follow the crop prices of the running game (AK.getPriceIndex)
     payScale = 0.7,                 -- share of the game's reward per ha
     -- minimum reward of a field contract (before the random factor): rewardFloor x AK.WORK_WEIGHT x ha^rewardFloorExp,
     -- at least the one of 1 ha; for the way to the field and hitching, so it matters on small fields
@@ -115,7 +116,41 @@ function AK.cfg(name)
     if v == nil then
         v = AK.DEFAULTS[name]
     end
+    if AK.PRICE_KEYS[name] and type(v) == "number" then
+        return v * AK.getPriceIndex()
+    end
     return v
+end
+
+-- Pay is measured against farming an own field, so it follows the crop prices of the running game: a mod or a map that pays
+-- 1.5 times for grain also lifts the pay of the contracts 1.5 times. These are the prices of the game itself (euro per litre).
+AK.BASE_PRICES = {WHEAT = 0.337, BARLEY = 0.313, OAT = 0.532, CANOLA = 0.603, SORGHUM = 0.43, MAIZE = 0.38, SOYBEAN = 0.778,
+    SUNFLOWER = 0.673}
+AK.PRICE_KEYS = {payScale = true, rewardFloor = true, chainMinSum = true, tierMediumSum = true, tierMediumMaxSum = true,
+    tierLargeSum = true, tierLargeMaxSum = true, bonusMax = true}
+AK.priceIndex = nil
+
+---crop prices of this game compared with the ones of the plain game, 0.5 to 3; 1 before the game knows its goods
+function AK.getPriceIndex()
+    if AK.priceIndex == nil then
+        local s = AK.settings or AK.DEFAULTS
+        if g_fillTypeManager == nil or g_fillTypeManager.getFillTypeByName == nil then
+            return 1
+        end
+        local sum, n = 0, 0
+        for name, base in pairs(AK.BASE_PRICES) do
+            local fillType = g_fillTypeManager:getFillTypeByName(name)
+            local price = fillType ~= nil and tonumber(fillType.pricePerLiter) or 0
+            if price > 0 then
+                sum, n = sum + price / base, n + 1
+            end
+        end
+        if n == 0 or s.payFollowsPrices == false then
+            return 1
+        end
+        AK.priceIndex = math.floor(math.max(0.5, math.min(3, sum / n)) * 100 + 0.5) / 100
+    end
+    return AK.priceIndex
 end
 
 function AK.text(key, ...)
@@ -196,7 +231,7 @@ AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
     "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward"}
-AK.BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
+AK.BOOL_KEYS = {"enabled", "payFollowsPrices", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
 AK.STRING_KEYS = {"multiTypes"}
 
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true, multiMinFieldHa = true,
@@ -311,6 +346,8 @@ function AK.loadSettings()
     s.multiMinFields = math.max(2, math.floor(s.multiMinFields))
     s.multiMaxFields = math.max(s.multiMinFields, math.floor(s.multiMaxFields))
     AK.settings = s
+    AK.priceIndex = nil
+    AK.log("Erntepreise dieses Spiels: %.2f-fach, Loehne folgen", AK.getPriceIndex())
 end
 
 ---------------------------------------------------------------------------------------------------

@@ -37,6 +37,20 @@ for _, ha in ipairs({1, 2, 3.6}) do
     check(hi / lo < 1.6, string.format("%s ha: alle Arbeiten zahlen je Stunde aehnlich (%d bis %d)", ha, lo, hi))
 end
 
+-- Teurere Ernte (Mod oder Karte): Lohn und Stufen steigen im selben Mass
+local kept = g_fillTypeManager
+local dear = {WHEAT = 0.337 * 1.5, MAIZE = 0.38 * 1.5}
+g_fillTypeManager = {getFillTypeByName = function(_, name) return dear[name] and {pricePerLiter = dear[name]} or nil end}
+AK.priceIndex = nil
+check(AK.getPriceIndex() == 1.5 and AK.getRewardFloor(1, "sowMission") == 4050 and AK.cfg("tierLargeSum") == 42000, "Ernte 1,5-fach: Lohn 1,5-fach")
+check(math.abs(AK.estimateTypeReward("sowMission", 30) / 30 - AK.getRate("sowMission") * 0.7 * 1.5) < 0.01, "auch der Satz je ha")
+AK.settings.payFollowsPrices, AK.priceIndex = false, nil
+check(AK.getRewardFloor(1, "sowMission") == 2700, "abschaltbar")
+AK.settings.payFollowsPrices, AK.priceIndex = nil, nil
+g_fillTypeManager = kept
+check(AK.getPriceIndex() == 1 and AK.getRewardFloor(1, "sowMission") == 2700, "ohne Preise wie im Grundspiel")
+AK.priceIndex = nil
+
 -- Einzelauftraege des Spiels folgen derselben Regel
 sim.begin(6, {}, function() sim.field({id = 1, ha = 10, ripe = true, fruit = 1}) sim.field({id = 2, ha = 1, ripe = true, fruit = 1}) end)
 local function single(id)

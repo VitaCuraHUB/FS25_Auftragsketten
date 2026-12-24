@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.9.1 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.10.0 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -39,6 +39,18 @@ A button that does not work right now is grey, and the page says why.
 | Delivery | sell an amount of your own goods at one selling point by a certain month; the premium comes on top of the normal price |
 | Together | with two or more farms online: each farm takes fields of one harvest and is paid for them, or all deliver to one place and share the premium by liters |
 
+### The farming year
+
+The group "The farming year" in the tab "Offers" makes it worth thinking about **what** to sow.
+
+- **Market report:** in January every field crop gets its value for the year, up to 15 % above or below normal. The value for crops
+  sown in autumn is already announced in July of the year before. The game's own price list shows the prices including the report.
+- **Lots:** in January and July a few crops are drawn (never all of them). Take a lot and the harvest is bought at a **fixed price**,
+  10 to 20 % above the best month of the year. Sell at any selling point: the difference to the fixed price is booked every second.
+- A lot covers the harvest of 3 ha, or 30 % of your own fields if that is more. One lot per draw, two from 15 ha on.
+- If you do not deliver, nothing happens: no penalty, you just do not get the fixed price.
+- The high season peaks of soy beans and maize are cut to 1.25, so storing one crop for ever is no longer the best plan.
+
 ### Factories of the map
 
 Buildings that belong to nobody process your goods for a fee: every production of the map without an owner (also one
@@ -59,6 +71,8 @@ placed later), and the grain mill and the dairy of Zielonka. In the tab "Offers"
 
 ### Pay
 
+- Pay is measured against farming your own field, per hour of work. It follows the crop prices of the running game: with a mod or map
+  that pays 1.5 times for grain, contracts pay 1.5 times as well (`payFollowsPrices`).
 - Every step has a **fixed pay** from the moment of the offer. You settle each step in the contract book and get its
   pay; the last one also pays the bonus: 10 %, 15 % or 20 % of all steps, by the size of the contract (at most 20,000).
 - Extra steps (fertilizer, weeds, straw, stones, tedding) are shown below the total. They pay their own wage and do not count for the bonus.
@@ -182,9 +196,19 @@ profile folder. Values are read at server start; the players get them from the s
 | `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 7000 | vehicle reward on/off, share, minimum value |
 | `vehicleEven` | true | spread vehicles evenly over the kinds of work |
 | `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price as share of the value, offers at the same time, hours until money instead |
+| `payFollowsPrices` | true | pay and contract sizes follow the crop prices of the running game |
+| `marketReport`, `marketSpread`, `marketPeakMax` | true, 15, 1.25 | market report on, largest change in percent, highest season factor |
+| `bookLots`, `lotOffers`, `lotPerFarm`, `lotSecondHa` | true, 3, 1, 15 | lots on, crops per draw, lots per farm and draw, own hectares for a second one |
+| `lotHa`, `lotOwnShare`, `lotPriceMin`, `lotPriceMax`, `lotMonthsAfter` | 3, 0.3, 1.10, 1.20, 6 | size of a lot, fixed price compared with the best month, months to sell after the harvest |
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.10.0
+
+- New: the farming year with a market report and lots at a fixed price.
+- New: factories of the map. Buildings without an owner process your goods for a fee.
+- Pay follows the crop prices of the running game.
 
 ### 0.9.1
 
