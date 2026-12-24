@@ -437,7 +437,7 @@ local function joinTitles(list, count)
         local index = g_fillTypeManager:getFillTypeIndexByName(list[i].name)
         names[i] = index ~= nil and g_fillTypeManager:getFillTypeTitleByIndex(index) or list[i].name
     end
-    return #names > 0 and table.concat(names, ", ") or "-"
+    return #names > 0 and table.concat(names, ", ") or g_i18n:getText("akb_nothing")
 end
 
 local function notifyAll(key, ...)
@@ -454,7 +454,7 @@ local function announce(list, market)
     for i, c in ipairs(list) do
         names[i] = lots.getTitle(c)
     end
-    local drawn = #names > 0 and table.concat(names, ", ") or "-"
+    local drawn = #names > 0 and table.concat(names, ", ") or g_i18n:getText("akb_nothing")
     if AK.cfg("marketReport") then
         notifyAll(market == AK.book.marketNext and "akb_farm_marketNext" or "akb_farm_market", joinTitles(lots.getMovers(market, true, 5), 3),
             joinTitles(lots.getMovers(market, false, 5), 3), drawn)

@@ -357,6 +357,7 @@
         <text name="akb_farm_lotTaken" text="%s hat das Los %s genommen."/>
         <text name="akb_farm_lotDone" text="Los %s erfüllt. Der Festpreis hat euch %s extra gebracht."/>
         <text name="akb_farm_lotOver" text="Das Los %s ist abgelaufen. Der Festpreis hat euch %s extra gebracht."/>
+        <text name="akb_nothing" text="nichts"/>
         <text name="akb_farm_market" text="Marktbericht: gefragt %s, schwach %s. Neue Lose im Auftragsbuch: %s."/>
         <text name="akb_farm_marketNext" text="Ausblick aufs nächste Jahr: gefragt %s, schwach %s. Lose für die Herbstsaat: %s."/>
         <text name="akb_farm_lots" text="Neue Lose im Auftragsbuch: %s."/>

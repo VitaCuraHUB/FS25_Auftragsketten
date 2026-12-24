@@ -357,6 +357,7 @@
         <text name="akb_farm_lotTaken" text="%s took the lot %s."/>
         <text name="akb_farm_lotDone" text="Lot %s fulfilled. The fixed price earned you %s extra."/>
         <text name="akb_farm_lotOver" text="The lot %s has expired. The fixed price earned you %s extra."/>
+        <text name="akb_nothing" text="nothing"/>
         <text name="akb_farm_market" text="Market report: in demand %s, weak %s. New lots in the contract book: %s."/>
         <text name="akb_farm_marketNext" text="Outlook for next year: in demand %s, weak %s. Lots for autumn sowing: %s."/>
         <text name="akb_farm_lots" text="New lots in the contract book: %s."/>
