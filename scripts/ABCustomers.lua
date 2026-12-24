@@ -1,43 +1,258 @@
 -- FS25_Auftragsketten - Auftragsbuch: Kunden (Bauern der Karte, Verkaufsstellen), Ruf, Hof-Rollen
+--
+-- Schluessel eines Kunden: "npc:" und Name des Bauern, "station:" und uniqueId des Gebaeudes der Verkaufsstelle.
 
 local AK = Auftragsketten
 
----NOCH LEER: Kunde eines Felds: key, Anzeigename
+-- gemeinsame Helfer von ABCustomers.lua, ABDelivery.lua und ABShared.lua
+AK.trade = {}
+local trade = AK.trade
+
+AK.registerDefaults({
+    -- Ruf: Stufe 1 Neukunde, 2 Bekannt, 3 Stammkunde, 4 Vertrauter
+    repLevel2 = 3, repLevel3 = 8, repLevel4 = 16,   -- ab so vielen Punkten
+    repBonus2 = 2, repBonus3 = 5, repBonus4 = 8,    -- Zuschlag auf den Bonus in Prozentpunkten
+    repExtraMonths = 1,                             -- Stufe 4: so viele Monate laengere Fristen
+    repDone = 1, repDoneBig = 2, repLost = 1        -- Punkte: erfuellt / gross oder gemeinsam erfuellt / gekuendigt oder verpasst
+})
+
+local MAX_LEVEL = 4
+local LARGE_FROM_LEVEL = 2  -- grosse Vertraege erst ab dieser Stufe
+
+---------------------------------------------------------------------------------------------------
+-- Verkaufsstellen
+---------------------------------------------------------------------------------------------------
+
+local function getStationName(station, placeable)
+    for _, object in ipairs({station, placeable}) do
+        local ok, name = pcall(object.getName, object)
+        if ok and name ~= nil and name ~= "" then
+            return name
+        end
+    end
+    return AK.text("akb_customer_station")
+end
+
+---Schluessel einer Verkaufsstelle, nil = keine (ein gerade gebautes, noch nie gespeichertes Gebaeude hat evtl. noch keinen)
+function trade.getStationId(station)
+    local placeable = station.owningPlaceable
+    local id = placeable ~= nil and placeable:getUniqueId() or nil
+    return id ~= "" and id or nil
+end
+
+---alle Verkaufsstellen der Karte: Liste {id, name, station, owned}
+function trade.getStations()
+    local list = {}
+    local system = g_currentMission ~= nil and g_currentMission.storageSystem or nil
+    if system == nil then
+        return list
+    end
+    for _, station in pairs(system:getUnloadingStations()) do
+        -- auch Silos und Staelle stehen in dieser Liste
+        if station.isSellingPoint and not station.hideFromPricesMenu and station.getEffectiveFillTypePrice ~= nil then
+            local id = trade.getStationId(station)
+            if id ~= nil then
+                local owner = station.owningPlaceable:getOwnerFarmId()
+                table.insert(list, {id = id, name = getStationName(station, station.owningPlaceable), station = station,
+                    owned = owner ~= nil and owner ~= FarmManager.SPECTATOR_FARM_ID})
+            end
+        end
+    end
+    return list
+end
+
+---nil = gibt es nicht (mehr)
+function trade.getStation(id)
+    for _, s in ipairs(trade.getStations()) do
+        if s.id == id then
+            return s
+        end
+    end
+    return nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- Kunden
+---------------------------------------------------------------------------------------------------
+
+local function getNpcTitle(npc)
+    return npc.title or npc.name
+end
+
+---Kunde eines Felds: key, Anzeigename. Nur der Server fragt: fehlt in der Karte der Name, wuerfelt das Spiel an jedem PC anders.
 function AK.customerOfField(field)
-    return "npc:UNKNOWN", AK.text("akb_customer_unknown")
+    local farmland = field ~= nil and field.farmland or nil
+    local npc = farmland ~= nil and farmland.getNPC ~= nil and farmland:getNPC() or nil
+    if npc == nil or npc.name == nil then
+        return "npc:UNKNOWN", AK.text("akb_customer_unknown")
+    end
+    return "npc:" .. npc.name, getNpcTitle(npc)
 end
 
----NOCH LEER: Angaben zu einem Kunden, auch beim Mitspieler. kind = "npc" oder "station"
+---Name, den der Server in einem Vertrag mit diesem Kunden festgehalten hat
+local function getNameFromBook(key)
+    for _, c in pairs(AK.book.contracts) do
+        if c.customer == key then
+            return c.customerName
+        end
+    end
+    for _, list in pairs(AK.book.history) do
+        for _, c in ipairs(list) do
+            if c.customer == key then
+                return c.customerName
+            end
+        end
+    end
+    return nil
+end
+
+---Angaben zu einem Kunden, auch beim Mitspieler. kind = "npc" oder "station"
 function AK.getCustomer(key)
-    return {key = key, kind = "npc", name = "", npcName = "", stationId = ""}
+    local kind, id = string.match(key, "^(%a+):(.*)$")
+    local customer = {key = key, kind = kind, npcName = "", stationId = ""}
+    if kind == "station" then
+        customer.stationId = id
+        -- der Mitspieler kennt nur von Gebaeuden der Karte die uniqueId
+        local s = trade.getStation(id)
+        customer.name = s ~= nil and s.name or getNameFromBook(key) or AK.text("akb_customer_station")
+    else
+        customer.npcName = id
+        local npc = g_npcManager ~= nil and g_npcManager:getNPCByName(id) or nil
+        customer.name = npc ~= nil and getNpcTitle(npc) or getNameFromBook(key) or AK.text("akb_customer_unknown")
+    end
+    return customer
 end
 
----NOCH LEER: Ruf-Punkte
+---------------------------------------------------------------------------------------------------
+-- Ruf
+---------------------------------------------------------------------------------------------------
+
 function AK.getRep(farmId, key)
-    return 0
+    local farm = AK.book.rep[farmId]
+    return farm ~= nil and farm[key] or 0
 end
 
----NOCH LEER: Stufe 1-4, Punkte bis zur naechsten Stufe (nil = hoechste Stufe)
+---Stufe 1-4, Punkte bis zur naechsten Stufe (nil = hoechste Stufe)
 function AK.getRepLevel(points)
-    return 1, nil
+    for level = 2, MAX_LEVEL do
+        local need = AK.cfg("repLevel" .. level)
+        if points < need then
+            return level - 1, need - points
+        end
+    end
+    return MAX_LEVEL, nil
 end
 
----NOCH LEER: Zuschlag auf den Bonus in Prozentpunkten
+---Stufe, die fuer Vorteile zaehlt. Sind die Kunden abgeschaltet, ist jeder Neukunde.
+function trade.getLevel(farmId, key)
+    if not AK.cfg("bookCustomers") then
+        return 1
+    end
+    return (AK.getRepLevel(AK.getRep(farmId, key)))
+end
+
+---Zuschlag auf den Bonus in Prozentpunkten
 function AK.getRepBonus(farmId, key)
-    return 0
+    local level = trade.getLevel(farmId, key)
+    return level > 1 and AK.cfg("repBonus" .. level) or 0
 end
 
----NOCH LEER: zusaetzliche Monate Frist
+---zusaetzliche Monate Frist
 function AK.getRepExtraMonths(farmId, key)
-    return 0
+    return trade.getLevel(farmId, key) == MAX_LEVEL and AK.cfg("repExtraMonths") or 0
 end
 
----NOCH LEER: darf der Hof Vertraege dieser Groesse annehmen? Sonst false und die fehlenden Vertraege
+---Darf der Hof Vertraege dieser Groesse annehmen? Sonst false und die fehlenden Punkte
 function AK.canTakeTier(farmId, key, tier)
+    if tier ~= "large" or not AK.cfg("bookCustomers") then
+        return true, nil
+    end
+    local missing = AK.cfg("repLevel" .. LARGE_FROM_LEVEL) - AK.getRep(farmId, key)
+    if missing > 0 then
+        return false, missing
+    end
     return true, nil
 end
 
----NOCH LEER: erlaubt die Hof-Rolle (FS25_ServerRules) diese Auftragsart? Ohne die Mod immer true
+---gibt es den Hof noch?
+function trade.farmExists(farmId)
+    if farmId == nil or farmId == FarmManager.SPECTATOR_FARM_ID then
+        return false
+    end
+    return g_farmManager == nil or g_farmManager.getFarmById == nil or g_farmManager:getFarmById(farmId) ~= nil
+end
+
+---Server: Ergebnis eines Vertrags fuer einen Hof. fulfilled: true = erfuellt, false = verpasst oder gekuendigt, nil = keine Schuld
+function trade.addResult(farmId, c, fulfilled)
+    if fulfilled == nil or not AK.cfg("bookCustomers") or not trade.farmExists(farmId) then
+        return
+    end
+    local change = -AK.cfg("repLost")
+    if fulfilled then
+        change = AK.cfg((c.shared or c.tier == "large") and "repDoneBig" or "repDone")
+    end
+    local before = AK.getRep(farmId, c.customer)
+    local after = math.max(0, before + change)
+    if after == before then
+        return
+    end
+    local rep = AK.book.rep
+    rep[farmId] = rep[farmId] or {}
+    rep[farmId][c.customer] = after
+    AK.markDirty()
+    local level = AK.getRepLevel(after)
+    if level ~= AK.getRepLevel(before) then
+        AK.notifyFarm(farmId, "akb_farm_rep", c.customerName, "@akb_rep_level_" .. level)
+    end
+end
+
+local RESULTS = {done = true, missed = false, cancelled = false}  -- ended: keine Schuld
+
+AK.registerModule("kunden", {
+    onContractClosed = function(c, state)
+        if c.shared then
+            for _, party in ipairs(c.parties) do
+                trade.addResult(party.farmId, c, trade.getPartyResult(c, party, state))
+            end
+        else
+            trade.addResult(c.farmId, c, RESULTS[state])
+        end
+    end,
+    onFarmDeleted = function(farmId)
+        AK.book.rep[farmId] = nil
+        AK.markDirty()
+    end
+})
+
+---------------------------------------------------------------------------------------------------
+-- Hof-Rollen aus FS25_ServerRules
+---------------------------------------------------------------------------------------------------
+
+---Fragt ServerRulesRoles[fnName](Rolle des Hofs, value). Ohne die Mod, ohne Rolle und wenn die Mod nur warnt: erlaubt
+local function askRole(farmId, fnName, value)
+    local ok, allowed = pcall(function()
+        local env = _G["FS25_ServerRules"] or getfenv(0)["FS25_ServerRules"]
+        local roles = env ~= nil and env.ServerRulesRoles or nil
+        if roles == nil then
+            return true
+        end
+        local role = roles.getRoleOfFarm(farmId)
+        return role == nil or roles.getMode() ~= "block" or roles[fnName](role, value)
+    end)
+    if not ok and not trade.roleWarned then
+        trade.roleWarned = true
+        AK.log("Warnung: Hof-Rollen nicht lesbar, alles gilt als erlaubt: %s", tostring(allowed))
+    end
+    return not ok or allowed == true
+end
+
+---Erlaubt die Hof-Rolle diese Auftragsart?
 function AK.roleAllows(farmId, typeName)
-    return true
+    -- die Mod fragt einen Auftrag nach seiner Art, dieser hier hat nur das
+    return askRole(farmId, "canTakeMission", {type = {name = typeName}})
+end
+
+---Erlaubt die Hof-Rolle, diese Ware zu verkaufen?
+function trade.roleAllowsSale(farmId, fillTypeIndex)
+    return askRole(farmId, "canSell", fillTypeIndex)
 end
