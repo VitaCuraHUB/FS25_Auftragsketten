@@ -289,7 +289,7 @@
         <text name="akb_err_taken" text="Another farm has just accepted this contract."/>
         <text name="akb_err_already" text="Somebody from your farm has just done that."/>
         <text name="akb_err_field" text="This work is not possible on the field right now. We try again every hour."/>
-        <text name="akb_err_busy" text="Other leased vehicles are being delivered right now. Your start is next."/>
+        <text name="akb_err_busy" text="Another job is starting right now. Yours is next."/>
         <text name="akb_err_gear" text="The leased vehicles could not be delivered. It costs nothing. Please start again, with or without leased vehicles."/>
         <text name="akb_err_broken" text="The savegame of the contract book is damaged. There are no contracts here until the owner of the server repairs the file."/>
         <text name="akb_err_unknown" text="That did not work. Please try again."/>

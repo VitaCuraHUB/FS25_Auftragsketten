@@ -289,7 +289,7 @@
         <text name="akb_err_taken" text="Den Vertrag hat gerade ein anderer Hof angenommen."/>
         <text name="akb_err_already" text="Das hat gerade schon jemand von eurem Hof gemacht."/>
         <text name="akb_err_field" text="Auf dem Feld geht diese Arbeit im Moment nicht. Wir versuchen es jede Stunde neu."/>
-        <text name="akb_err_busy" text="Gerade werden andere Leihgeräte bereitgestellt. Euer Start kommt gleich dran."/>
+        <text name="akb_err_busy" text="Gerade startet noch eine andere Arbeit. Eure kommt gleich dran."/>
         <text name="akb_err_gear" text="Die Leihgeräte konnten nicht bereitgestellt werden. Es kostet nichts. Bitte noch einmal starten, mit oder ohne Leihgeräte."/>
         <text name="akb_err_broken" text="Der Spielstand des Auftragsbuchs ist beschädigt. Bis der Betreiber des Servers die Datei repariert, gibt es hier keine Verträge."/>
         <text name="akb_err_unknown" text="Das hat nicht geklappt. Bitte noch einmal versuchen."/>
