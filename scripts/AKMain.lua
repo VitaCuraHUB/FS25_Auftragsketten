@@ -60,6 +60,15 @@ end
 
 -- Stunden seit dem letzten Monatswechsel, solange onMonth noch aussteht; sonst nil
 local monthWait = nil
+local monthTime = 0
+-- so lange (echte Zeit) wird hoechstens auf das Wachstum gewartet, falls das Spiel sein Ende nie meldet
+local GROWTH_MAX_MS = 10 * 60 * 1000
+
+---Waechst es gerade? Auf dem Dedicated Server dauerte das ueber eine Minute, im Einzelspieler wenige Sekunden.
+local function isGrowing()
+    local growth = g_currentMission.growthSystem
+    return growth ~= nil and (growth.currentGrowthPeriod ~= nil or (growth.numEngineStepsActive or 0) > 0)
+end
 
 ---Hat der Monat gewechselt, aber das Wachstum ist noch nicht fertig? Dann stimmt der Zustand der Felder nicht.
 function AK.isMonthPending()
@@ -79,7 +88,8 @@ local function onHour()
     end
     if monthWait ~= nil then
         monthWait = monthWait + 1
-        if monthWait >= 2 then
+        -- beim Schlafen vergehen zwei Stunden, bevor die Felder fertig gewachsen sind
+        if monthWait >= 2 and (not isGrowing() or (g_time or 0) - monthTime > GROWTH_MAX_MS) then
             reportMonth()
         end
     end
@@ -101,7 +111,7 @@ local function subscribe()
         reportMonth()
         AK.callModules("onMonthEnd")
         AK.book.monthNo = AK.book.monthNo + 1
-        monthWait = 0
+        monthWait, monthTime = 0, g_time or 0
         AK.markDirty()
     end)
     on(MessageType.FINISHED_GROWTH_PERIOD, reportMonth)

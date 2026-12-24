@@ -246,6 +246,35 @@ end
 check(AK.book.farmSeen[1] == AK.cal.monthNo(), "danach zaehlt der Besuch")
 
 ---------------------------------------------------------------------------------------------------
+-- Server mit langsamem Wachstum: der ganze Monat vergeht, waehrend noch gewartet wird. Wer in der Zeit da war, war da.
+---------------------------------------------------------------------------------------------------
+for _, present in ipairs({true, false}) do
+    c = evening(6)
+    run(c, 1, "accept"); settle(c, 1)
+    sim.online({1})
+    sim.month(); sim.settle()
+    local env, now = g_currentMission.environment, AK.cal.monthNo()
+    c.steps[2].state, c.steps[2].readyMonth, c.steps[2].dueMonth = "ready", now + 1, now + 1
+    local function change(secondsOnline)
+        env.currentPeriod = env.currentPeriod % 12 + 1
+        g_messageCenter:publish(MessageType.PERIOD_CHANGED, env.currentPeriod)
+        sim.online(present and {1} or {})
+        sim.run(secondsOnline * 1000)
+    end
+    g_currentMission.growthSystem = {numEngineStepsActive = 2}
+    sim.online({})
+    change(30)
+    check(AK.isFieldStateOld() and AK.book.farmSeen[1] == now, "waehrend des Wartens zaehlt noch der alte Monat")
+    change(30)
+    check(c.state == "active", "solange es waechst, wird keine Frist geprueft")
+    g_currentMission.growthSystem = nil
+    g_messageCenter:publish(MessageType.FINISHED_GROWTH_PERIOD, env.currentPeriod, false)
+    sim.settle()
+    check(c.state == (present and "missed" or "ended") and (present or c.closeReason == "akb_reason_away"),
+        "Monat ganz im Warten, Hof " .. (present and "da: verpasst, " or "nicht da: ohne Schuld, ") .. c.state .. " " .. c.closeReason)
+end
+
+---------------------------------------------------------------------------------------------------
 -- Sehr schnelle Zeit (Schlafen): keine echte Sekunde je Spielstunde, abgerechnet wird trotzdem vor dem Monatswechsel
 ---------------------------------------------------------------------------------------------------
 local runTime = sim.run

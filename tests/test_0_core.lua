@@ -82,6 +82,21 @@ publish(MessageType.PERIOD_CHANGED)
 publish(MessageType.PERIOD_CHANGED)
 publish(MessageType.FINISHED_GROWTH_PERIOD)
 check(AK.cal.monthNo() == 4 and count("onMonth") == 4, "zwei Monate direkt nacheinander: beide gemeldet")
+-- Schlafen: zwei Stunden sind um, bevor die Felder fertig gewachsen sind
+g_currentMission.growthSystem = {numEngineStepsActive = 2, currentGrowthPeriod = 3}
+publish(MessageType.PERIOD_CHANGED)
+for _ = 1, 5 do publish(MessageType.HOUR_CHANGED) end
+check(count("onMonth") == 4 and AK.isMonthPending(), "waechst es noch, wird auch nach Stunden nicht gemeldet")
+g_currentMission.growthSystem = {numEngineStepsActive = 0}
+publish(MessageType.FINISHED_GROWTH_PERIOD)
+check(count("onMonth") == 5 and not AK.isMonthPending(), "nach dem Wachstum gemeldet")
+g_currentMission.growthSystem = {numEngineStepsActive = 2}
+publish(MessageType.PERIOD_CHANGED)
+g_time = (g_time or 0) + 11 * 60000
+publish(MessageType.HOUR_CHANGED); publish(MessageType.HOUR_CHANGED)
+check(count("onMonth") == 6, "bleibt das Ende des Wachstums aus, geht es nach zehn Minuten trotzdem weiter")
+g_currentMission.growthSystem = nil
+AK.book.monthNo = 4
 check(AK.cal.periodOf(4) == 7 and AK.cal.periodOf(10) == 1 and AK.cal.periodOf(3) == 6, "Monat zu monthNo ueber den Jahreswechsel")
 
 -- Hoefe und Beitritt

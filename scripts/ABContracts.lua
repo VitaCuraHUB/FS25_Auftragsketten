@@ -1082,6 +1082,17 @@ local function disownSteps(c, farmId)
     end
 end
 
+-- Hoefe, die seit dem Monatswechsel da waren, solange die Fristen des alten Monats noch nicht geprueft sind: farmId -> Monat
+local seenWaiting = {}
+
+---Die Fristen sind geprueft (oder der naechste Monat beginnt schon): jetzt zaehlt, wer in der Wartezeit da war
+local function takeSeenWaiting()
+    for farmId, month in pairs(seenWaiting) do
+        AK.book.farmSeen[farmId] = month
+    end
+    seenWaiting = {}
+end
+
 ---ein Hof wurde geloescht: seine Auftraege loescht das Spiel
 local function onFarmDeleted(farmId)
     for _, id in ipairs({unpack(AK.book.order)}) do
@@ -1102,7 +1113,7 @@ local function onFarmDeleted(farmId)
             AK.touch(c)
         end
     end
-    AK.book.farmSeen[farmId] = nil
+    AK.book.farmSeen[farmId], seenWaiting[farmId] = nil, nil
     AK.book.history[farmId] = nil
     for _, list in pairs(AK.book.history) do
         for _, c in ipairs(list) do
@@ -1116,7 +1127,7 @@ end
 
 AK.registerModule("Vertraege", {
     onLoaded = function()
-        settling, isClosing = {}, {}
+        settling, isClosing, seenWaiting = {}, {}, {}
         needsBind, growthWait = true, 0
     end,
     onSecond = function()
@@ -1129,16 +1140,20 @@ AK.registerModule("Vertraege", {
             growthWait = 1
         end
         -- nach einem Monatswechsel erst, wenn die Fristen des alten Monats geprueft sind: wer jetzt kommt, war dort nicht da
-        for _, farmId in ipairs(AK.isFieldStateOld() and {} or AK.getOnlineFarms()) do
-            AK.book.farmSeen[farmId] = AK.book.monthNo
+        local seen = AK.isFieldStateOld() and seenWaiting or AK.book.farmSeen
+        for _, farmId in ipairs(AK.getOnlineFarms()) do
+            seen[farmId] = AK.book.monthNo
         end
         if AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
             AK.settleFinished()
         end
-        if growthWait > 0 then
+        if AK.isMonthPending() then
+            return      -- es waechst noch, danach wartet growthWait von vorn
+        elseif growthWait > 0 then
             growthWait = growthWait - 1
             if growthWait == 0 then
                 checkAll()
+                takeSeenWaiting()
             end
         elseif not AK.isFieldStateOld() then
             checkSettled()
@@ -1156,7 +1171,10 @@ AK.registerModule("Vertraege", {
             checkAll()
         end
     end,
-    onMonthEnd = AK.settleFinished,
+    onMonthEnd = function()
+        AK.settleFinished()
+        takeSeenWaiting()
+    end,
     onMonth = function()
         callHandlers("onMonth")
         growthWait = GROWTH_SECONDS
