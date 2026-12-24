@@ -211,7 +211,8 @@ AK.learnedRates = {}
 
 AK.SETTINGS_VERSION = 6
 
-local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
+-- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
+AK.NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "offerBale",
     "chainMinFieldHa", "chainMinSum", "tierMediumSum", "tierMediumMaxSum", "tierLargeSum", "tierLargeMaxSum",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
@@ -221,8 +222,8 @@ local NUMBER_KEYS = {"bonusPercent", "offerMulti", "offerPrep", "offerSeason", "
     "waitOptionalHours", "waitPrepHours", "waitBaleHours", "waitSeasonHours",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward", "offerIntervalSec"}
-local BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
-local STRING_KEYS = {"multiTypes"}
+AK.BOOL_KEYS = {"enabled", "leaseConfirm", "leaseCheckServer", "randomReward", "vehicleReward", "vehicleEven", "debug"}
+AK.STRING_KEYS = {"multiTypes"}
 
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true, multiMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
@@ -235,13 +236,13 @@ function AK.writeSettings(filename, s)
         return
     end
     setXMLInt(xml, "auftragsketten#settingsVersion", AK.SETTINGS_VERSION)
-    for _, k in ipairs(NUMBER_KEYS) do
+    for _, k in ipairs(AK.NUMBER_KEYS) do
         setXMLFloat(xml, "auftragsketten.settings." .. k, s[k])
     end
-    for _, k in ipairs(BOOL_KEYS) do
+    for _, k in ipairs(AK.BOOL_KEYS) do
         setXMLBool(xml, "auftragsketten.settings." .. k, s[k])
     end
-    for _, k in ipairs(STRING_KEYS) do
+    for _, k in ipairs(AK.STRING_KEYS) do
         setXMLString(xml, "auftragsketten.settings." .. k, s[k])
     end
     saveXMLFile(xml)
@@ -258,19 +259,19 @@ function AK.loadSettings()
     if fileExists(filename) then
         local xml = loadXMLFile("AKSettings", filename)
         if xml ~= nil and xml ~= 0 then
-            for _, k in ipairs(NUMBER_KEYS) do
+            for _, k in ipairs(AK.NUMBER_KEYS) do
                 local v = getXMLFloat(xml, "auftragsketten.settings." .. k)
                 if v ~= nil then
                     s[k] = v
                 end
             end
-            for _, k in ipairs(BOOL_KEYS) do
+            for _, k in ipairs(AK.BOOL_KEYS) do
                 local v = getXMLBool(xml, "auftragsketten.settings." .. k)
                 if v ~= nil then
                     s[k] = v
                 end
             end
-            for _, k in ipairs(STRING_KEYS) do
+            for _, k in ipairs(AK.STRING_KEYS) do
                 local v = getXMLString(xml, "auftragsketten.settings." .. k)
                 if v ~= nil then
                     s[k] = v
@@ -309,7 +310,7 @@ function AK.loadSettings()
         AK.log("Standard-Einstellungen geschrieben: %s", filename)
     end
     -- whole numbers (the XML reader returns floats)
-    for _, k in ipairs(NUMBER_KEYS) do
+    for _, k in ipairs(AK.NUMBER_KEYS) do
         if AK.FLOAT_KEYS[k] == nil and type(s[k]) == "number" then
             s[k] = math.floor(s[k] + 0.5)
         end

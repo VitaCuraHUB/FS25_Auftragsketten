@@ -89,9 +89,9 @@ function AK.showNotification(farmId, key, args)
     local a = {}
     for i = 1, 4 do
         a[i] = args[i] or ""
-        -- "@key": a text of the mod, translated on this PC
-        if type(a[i]) == "string" and string.sub(a[i], 1, 1) == "@" then
-            a[i] = AK.text(string.sub(a[i], 2))
+        -- texts of the mod and money are translated on this PC
+        if type(a[i]) == "string" then
+            a[i] = AK.argText(a[i])
         end
     end
     local mi = MONEY_ARG[key]
@@ -447,51 +447,6 @@ local function wrapDetails(cls)
     end
 end
 
-AK.wrappedReward = {}
-
----random reward: the outermost getReward multiplies with the contract's factor (server and clients
----use the same factor, so the menu shows what is paid)
-local function wrapReward(cls)
-    if cls == nil or AK.wrappedReward[cls] or rawget(cls, "getReward") == nil then
-        return
-    end
-    AK.wrappedReward[cls] = true
-    local orig = cls.getReward
-    cls.getReward = function(self, ...)
-        if AK.displayActive and not AK.inOwnCalc and not AK.inReward then
-            AK.inOwnCalc = true
-            local okD, d = pcall(AK.getDisplayReward, self)
-            AK.inOwnCalc = false
-            if okD and d ~= nil then
-                return d
-            end
-        end
-        if AK.inReward then
-            return orig(self, ...)
-        end
-        AK.inReward = true
-        local ok, r = pcall(orig, self, ...)
-        AK.inReward = false
-        if not ok then
-            error(r)
-        end
-        if type(r) == "number" and self.field ~= nil then
-            -- small fields: minimum reward (before the random factor)
-            local okA, ha = pcall(AK.getAreaHa, self)
-            if okA and ha ~= nil then
-                r = math.max(r, AK.getRewardFloor(ha))
-            end
-        end
-        if type(r) == "number" then
-            local okF, f = pcall(AK.getFactor, self)
-            if okF and f ~= nil and f ~= 1 then
-                return r * f
-            end
-        end
-        return r
-    end
-end
-
 ---amount for the contracts menu: a big contract shows its whole pay (all fields + bonus), a chain or
 ---big contract with a vehicle shows the vehicle value; nil = the normal reward. Only for offered and
 ---running contracts (the tally of a finished contract stays the real pay)
@@ -527,19 +482,12 @@ function AK.withDisplay(superFunc, self, ...)
     return unpack(res, 2)
 end
 
----after all contract types are registered (also those of other mods)
+---title and details of all contract types
 function AK.wrapMissionClasses()
-    local classes = {AbstractMission, AbstractFieldMission}
-    if g_missionManager ~= nil then
-        for _, mt in ipairs(g_missionManager.missionTypes or {}) do
-            table.insert(classes, mt.classObject)
-        end
-    end
-    for _, cls in ipairs(classes) do
+    for _, cls in ipairs(AK.getMissionClasses()) do
         wrapTitle(cls)
         wrapDetails(cls)
         wrapFinished(cls)
-        wrapReward(cls)
     end
 end
 

@@ -2,7 +2,7 @@
 
 local AK = Auftragsketten
 
-AK.timers = {maintain = 0, autoStart = 0, offers = 5000, broadcast = 0}
+AK.timers = {maintain = 0, autoStart = 0, offers = 5000, broadcast = 0, second = 0}
 
 ---------------------------------------------------------------------------------------------------
 -- Diagnosis (server log) - shows what the game offers, so a test can confirm the assumptions
@@ -45,24 +45,104 @@ end
 -- Start
 ---------------------------------------------------------------------------------------------------
 
+---Ordner des Spielstands, nil = noch nie gespeichert
+local function getSaveDir()
+    local info = g_currentMission ~= nil and g_currentMission.missionInfo or nil
+    return info ~= nil and info.savegameDirectory or nil
+end
+
+---Auftragsbuch lesen. Nach einem Fehler wird es in dieser Sitzung nicht gespeichert, die Datei bleibt, wie sie ist.
+local function loadBook()
+    AK.loadFailed = false
+    local dir = getSaveDir()
+    if dir == nil then
+        return
+    end
+    local ok, res = pcall(AK.loadBook, dir)
+    if not ok or res == false then
+        AK.loadFailed = true
+        AK.book = AK.newBook()
+        AK.log("FEHLER beim Laden des Auftragsbuchs: %s", ok and "Datei nicht lesbar" or tostring(res))
+    end
+end
+
+local function saveBook()
+    local dir = getSaveDir()
+    if dir == nil or AK.loadFailed then
+        return
+    end
+    local ok, err = pcall(AK.saveBook, dir)
+    if not ok then
+        AK.log("FEHLER beim Speichern des Auftragsbuchs: %s", tostring(err))
+    end
+end
+
+-- Stunden seit dem letzten Monatswechsel, solange onMonth noch aussteht; sonst nil
+local monthWait = nil
+
+local function reportMonth()
+    if monthWait ~= nil then
+        monthWait = nil
+        AK.callModules("onMonth", AK.cal.monthNo(), AK.cal.period())
+    end
+end
+
+local function onHour()
+    if not AK.savegameReady then
+        return
+    end
+    if monthWait ~= nil then
+        monthWait = monthWait + 1
+        if monthWait >= 2 then
+            reportMonth()
+        end
+    end
+    AK.callModules("onHour")
+end
+
+---Monat und geloeschte Hoefe fuer die Module. Gezaehlt wird der Monat beim Wechsel, gemeldet erst nach dem Wachstum.
+---Vermutet: ohne Wachstum meldet das Spiel das nicht, darum spaetestens bei der zweiten vollen Stunde danach (onHour).
+local function subscribeModules()
+    local function on(messageType, func)
+        g_messageCenter:subscribe(messageType, function(_, ...)
+            if AK.savegameReady then
+                func(...)
+            end
+        end, AK)
+    end
+    on(MessageType.PERIOD_CHANGED, function()
+        reportMonth()
+        AK.book.monthNo = AK.book.monthNo + 1
+        monthWait = 0
+        AK.markDirty()
+    end)
+    on(MessageType.FINISHED_GROWTH_PERIOD, reportMonth)
+    on(MessageType.FARM_DELETED, function(farmId)
+        AK.callModules("onFarmDeleted", farmId)
+    end)
+end
+
 function AK.onMissionLoaded()
     if AK.isInitialized then
         return
     end
     AK.isInitialized = true
     AK.wrapMissionClasses()
+    AK.wrapRewards()
     if g_server ~= nil then
         AK.loadSettings()
         local ok, err = pcall(AK.load)
         if not ok then
             AK.log("FEHLER beim Laden der Ketten: %s", tostring(err))
         end
+        loadBook()
         if g_messageCenter ~= nil and MessageType ~= nil and MessageType.HOUR_CHANGED ~= nil then
             g_messageCenter:subscribe(MessageType.HOUR_CHANGED, function()
                 local okH, errH = pcall(AK.onHourChanged)
                 if not okH then
                     AK.log("Fehler (Stunde): %s", tostring(errH))
                 end
+                onHour()
             end, AK)
         else
             AK.log("Warnung: MessageType.HOUR_CHANGED fehlt - Folge-Schritte werden nur alle paar Sekunden geprueft")
@@ -72,6 +152,7 @@ function AK.onMissionLoaded()
                 AK.savegameLoadedMsg = true
             end, AK)
         end
+        subscribeModules()
         pcall(AK.logDiagnosis)
         addConsoleCommand("akStatus", "Auftragsketten: alle Ketten anzeigen", "consoleStatus", AK)
         addConsoleCommand("akOffer", "Auftragsketten: neues Angebot erzeugen (multi|prep|season|bale)", "consoleOffer", AK)
@@ -80,6 +161,7 @@ function AK.onMissionLoaded()
         AK.settings = nil
         AK.client.joinTime = g_time or 0
     end
+    AK.callModules("onLoaded")
 end
 
 function AK:consoleVehicles()
@@ -125,16 +207,29 @@ function listener:loadMap(name)
 end
 
 function listener:deleteMap()
+    AK.callModules("onDeleteMap")
     if g_messageCenter ~= nil and g_messageCenter.unsubscribeAll ~= nil then
         pcall(g_messageCenter.unsubscribeAll, g_messageCenter, AK)
     end
     AK.chains = {}
     AK.chainOrder = {}
     AK.keyIndex = {}
+    AK.book = AK.newBook()
+    monthWait = nil
     AK.isInitialized = false
     AK.savegameReady = false
     AK.savegameLoadedMsg = false
     AK.startDelay = nil
+end
+
+---Takt fuer die Module: jedes Bild und jede echte Sekunde
+local function updateModules(dt)
+    AK.callModules("onUpdate", dt)
+    AK.timers.second = AK.timers.second - dt
+    if AK.timers.second <= 0 then
+        AK.timers.second = 1000
+        AK.callModules("onSecond")
+    end
 end
 
 function listener:update(dt)
@@ -184,6 +279,7 @@ function listener:update(dt)
                 AK.log("Fehler (Angebote): %s", tostring(err))
             end
         end
+        updateModules(dt)
         if AK.dirty and t.broadcast <= 0 then
             t.broadcast = 500
             AK.broadcastState()
@@ -198,6 +294,7 @@ function listener:update(dt)
                 g_client:getServerConnection():sendEvent(AKRequestStateEvent.new())
             end
         end
+        updateModules(dt)
     end
 end
 
@@ -207,43 +304,33 @@ addModEventListener(listener)
 -- Hooks
 ---------------------------------------------------------------------------------------------------
 
-local function hookOverwrite(tbl, name, func, label)
-    if tbl ~= nil and tbl[name] ~= nil then
-        tbl[name] = Utils.overwrittenFunction(tbl[name], func)
-        return true
-    end
-    AK.log("Warnung: %s fehlt", label)
-    return false
-end
-
-local function hookAppend(tbl, name, func, label)
-    if tbl ~= nil and tbl[name] ~= nil then
-        tbl[name] = Utils.appendedFunction(tbl[name], func)
-        return true
-    end
-    AK.log("Warnung: %s fehlt", label)
-    return false
-end
-
-hookAppend(Mission00, "loadMission00Finished", function(mission, ...)
+AK.hookAppend(Mission00, "loadMission00Finished", function(mission, ...)
     local ok, err = pcall(AK.onMissionLoaded)
     if not ok then
         AK.log("FEHLER beim Start: %s", tostring(err))
     end
 end, "Mission00.loadMission00Finished")
 
-hookAppend(FSBaseMission, "onConnectionFinishedLoading", function(mission, connection, ...)
+AK.hookAppend(FSBaseMission, "onConnectionFinishedLoading", function(mission, connection, ...)
     if g_server ~= nil and connection ~= nil and AK.isInitialized then
         connection:sendEvent(AKStateEvent.new())
+        AK.callModules("onPlayerJoined", connection, AK.getConnectionFarmId(connection))
     end
 end, "FSBaseMission.onConnectionFinishedLoading")
 
-hookAppend(FSCareerMissionInfo, "saveToXMLFile", function(missionInfo, ...)
+AK.hookAppend(FSBaseMission, "onStartMission", function(mission, ...)
+    if AK.isInitialized then
+        AK.callModules("onStartMission")
+    end
+end, "FSBaseMission.onStartMission")
+
+AK.hookAppend(FSCareerMissionInfo, "saveToXMLFile", function(missionInfo, ...)
     if g_server ~= nil and AK.isInitialized then
         local ok, err = pcall(AK.save)
         if not ok then
             AK.log("FEHLER beim Speichern: %s", tostring(err))
         end
+        saveBook()
     end
 end, "FSCareerMissionInfo.saveToXMLFile")
 
@@ -265,6 +352,16 @@ function AK.getPlayerName(connection)
         return name
     end
     return nil
+end
+
+---Server: Hof des Spielers hinter einer Verbindung, 0 = keiner. Nie dem Hof in einer Nachricht glauben.
+function AK.getConnectionFarmId(connection)
+    local ok, farmId = pcall(function()
+        local user = g_currentMission.userManager:getUserByConnection(connection)
+        local farm = user ~= nil and g_farmManager:getFarmByUserId(user:getId()) or nil
+        return farm ~= nil and farm.farmId or nil
+    end)
+    return ok and farmId or FarmManager.SPECTATOR_FARM_ID
 end
 
 ---while the game handles a player's request the player's name is known (AK.actor)
@@ -324,7 +421,7 @@ function AK.notifyCollected(farmId, who, mission, chain)
 end
 
 -- server: who may start a chain contract, the shop spawn place check, chain bookkeeping
-hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission, farmId, spawnVehicles, ...)
+AK.hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission, farmId, spawnVehicles, ...)
     if g_server == nil or not AK.isInitialized or mission == nil then
         return superFunc(self, mission, farmId, spawnVehicles, ...)
     end
@@ -363,7 +460,7 @@ hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission,
 end, "MissionManager.startMission")
 
 -- server and client: a multi field contract counts as one contract for the farm limit
-hookOverwrite(MissionManager, "hasFarmReachedMissionLimit", function(self, superFunc, farmId, ...)
+AK.hookOverwrite(MissionManager, "hasFarmReachedMissionLimit", function(self, superFunc, farmId, ...)
     if not AK.isInitialized then
         return superFunc(self, farmId, ...)
     end
@@ -391,7 +488,7 @@ hookOverwrite(MissionManager, "hasFarmReachedMissionLimit", function(self, super
 end, "MissionManager.hasFarmReachedMissionLimit")
 
 -- server: size mix of the normal offers
-hookOverwrite(MissionManager, "registerMission", function(self, superFunc, mission, missionType, ...)
+AK.hookOverwrite(MissionManager, "registerMission", function(self, superFunc, mission, missionType, ...)
     local r = superFunc(self, mission, missionType, ...)
     -- random reward for every new field contract (also chain steps, created while forcing)
     if g_server ~= nil and AK.isInitialized and AK.cfg("enabled") then
@@ -419,7 +516,7 @@ hookOverwrite(MissionManager, "registerMission", function(self, superFunc, missi
 end, "MissionManager.registerMission")
 
 -- server: a step of a chain is finished
-hookAppend(AbstractMission, "finish", function(mission, finishState, ...)
+AK.hookAppend(AbstractMission, "finish", function(mission, finishState, ...)
     if g_server ~= nil and AK.isInitialized then
         local ok, err = pcall(AK.onMissionFinished, mission, finishState)
         if not ok then
@@ -430,7 +527,7 @@ end, "AbstractMission.finish")
 
 -- server: a single contract with a vehicle reward pays the vehicle instead of the reward
 -- (lease costs and other deductions stay as in the game)
-hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
+AK.hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
     if (AK.vehiclePaying ~= nil and AK.vehiclePaying == self) or self.akNoReward then
         return 0
     end
@@ -486,7 +583,7 @@ local function akDismiss(self, superFunc, ...)
     end
 end
 
-hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
+AK.hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
     local chain = nil
     if g_server ~= nil and AK.isInitialized and self.status == MissionStatus.FINISHED and self.finishState == MissionFinishState.SUCCESS then
         chain = AK.getEntry(self)
@@ -528,7 +625,7 @@ end
 
 -- client: question before leasing vehicles
 -- server: a big contract leases once; the vehicles stay for the next running field instead of vanishing
-hookOverwrite(AbstractMission, "removeAccess", function(self, superFunc, ...)
+AK.hookOverwrite(AbstractMission, "removeAccess", function(self, superFunc, ...)
     if g_server ~= nil and AK.isInitialized then
         local ok, err = pcall(AK.handOverLease, self)
         if not ok then
@@ -559,7 +656,7 @@ for _, name in ipairs({"getMissionsList", "getMissionsByFarmId"}) do
         end)
     end
 end
-hookOverwrite(InGameMenuContractsFrame, "updateList", function(self, superFunc, ...)
+AK.hookOverwrite(InGameMenuContractsFrame, "updateList", function(self, superFunc, ...)
     local before = AK.inMenuList
     AK.inMenuList = true
     local res = {pcall(superFunc, self, ...)}
@@ -571,11 +668,11 @@ hookOverwrite(InGameMenuContractsFrame, "updateList", function(self, superFunc, 
 end, "InGameMenuContractsFrame.updateList")
 
 -- contracts menu: big contracts show their whole pay (or the vehicle) in the list and the details (display only)
-hookOverwrite(InGameMenuContractsFrame, "populateCellForItemInSection", function(self, superFunc, ...)
+AK.hookOverwrite(InGameMenuContractsFrame, "populateCellForItemInSection", function(self, superFunc, ...)
     return AK.withDisplay(superFunc, self, ...)
 end, "InGameMenuContractsFrame.populateCellForItemInSection")
-hookOverwrite(InGameMenuContractsFrame, "updateDetailContents", function(self, superFunc, ...)
+AK.hookOverwrite(InGameMenuContractsFrame, "updateDetailContents", function(self, superFunc, ...)
     return AK.withDisplay(superFunc, self, ...)
 end, "InGameMenuContractsFrame.updateDetailContents")
 
-hookOverwrite(InGameMenuContractsFrame, "startContract", AK.startContractHook, "InGameMenuContractsFrame.startContract")
+AK.hookOverwrite(InGameMenuContractsFrame, "startContract", AK.startContractHook, "InGameMenuContractsFrame.startContract")

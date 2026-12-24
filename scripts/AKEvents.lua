@@ -260,7 +260,7 @@ function AK.notify(farmId, key, a, b, c, d)
         and g_currentMission.missionDynamicInfo.isMultiplayer then
         g_server:broadcastEvent(AKNotifyEvent.new(farmId, key, a, b, c, d))
     end
-    if g_client ~= nil and g_dedicatedServerInfo == nil then
+    if g_client ~= nil and g_dedicatedServer == nil then
         AK.showNotification(farmId, key, {a, b, c, d})
     end
 end

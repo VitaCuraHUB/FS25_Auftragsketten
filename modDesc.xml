@@ -37,10 +37,25 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
     <l10n filenamePrefix="l10n/translation"/>
     <extraSourceFiles>
         <sourceFile filename="scripts/Auftragsketten.lua"/>
+        <sourceFile filename="scripts/ABCore.lua"/>
+        <sourceFile filename="scripts/ABCalendar.lua"/>
+        <sourceFile filename="scripts/ABGear.lua"/>
         <sourceFile filename="scripts/AKChains.lua"/>
         <sourceFile filename="scripts/AKVehicles.lua"/>
+        <sourceFile filename="scripts/ABSteps.lua"/>
+        <sourceFile filename="scripts/ABContracts.lua"/>
+        <sourceFile filename="scripts/ABOffers.lua"/>
+        <sourceFile filename="scripts/ABCustomers.lua"/>
+        <sourceFile filename="scripts/ABDelivery.lua"/>
+        <sourceFile filename="scripts/ABShared.lua"/>
         <sourceFile filename="scripts/AKEvents.lua"/>
+        <sourceFile filename="scripts/ABNet.lua"/>
+        <sourceFile filename="scripts/ABSave.lua"/>
+        <sourceFile filename="scripts/ABNotify.lua"/>
         <sourceFile filename="scripts/AKUI.lua"/>
+        <sourceFile filename="scripts/ABEntries.lua"/>
+        <sourceFile filename="scripts/AKBookView.lua"/>
+        <sourceFile filename="scripts/AKBookMenu.lua"/>
         <sourceFile filename="scripts/AKMain.lua"/>
     </extraSourceFiles>
 </modDesc>

@@ -55,10 +55,12 @@ MissionFinishState = {NONE = 0, SUCCESS = 1, FAILED = 2, TIMED_OUT = 3, CANCELED
 MissionStartState = {OK = 0, LIMIT_REACHED = 1, ALREADY_STARTED = 2, PENDING_MISSION = 3,
     NOT_AVAILABLE_ANYMORE = 4, CANNOT_BE_STARTED_NOW = 5, NO_ACCESS = 6, NO_PERMISSION = 8}
 MoneyType = {MISSIONS = "missions"}
-MessageType = {HOUR_CHANGED = "hour", SAVEGAME_LOADED = "sgl"}
+MessageType = {HOUR_CHANGED = "hour", SAVEGAME_LOADED = "sgl", PERIOD_CHANGED = "period", FINISHED_GROWTH_PERIOD = "growth",
+    FARM_DELETED = "farmDeleted"}
 FarmManager = {SPECTATOR_FARM_ID = 0}
 FSBaseMission = {INGAME_NOTIFICATION_OK = 1, INGAME_NOTIFICATION_CRITICAL = 2, INGAME_NOTIFICATION_INFO = 3}
 FSBaseMission.onConnectionFinishedLoading = function() end
+FSBaseMission.onStartMission = function() end
 FSCareerMissionInfo = {saveToXMLFile = function() end}
 Mission00 = {loadMission00Finished = function() end}
 
@@ -343,7 +345,7 @@ function g_currentMission:addIngameNotification(kind, text) table.insert(T.notif
 g_server = {}
 function g_server:broadcastEvent(ev) table.insert(T.broadcasts, ev) end
 g_client = nil
-g_dedicatedServerInfo = {}
+g_dedicatedServer = {}
 
 -- player requests (names in messages): the game's events call the mission manager
 T.users = {}
