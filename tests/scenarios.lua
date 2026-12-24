@@ -9,7 +9,7 @@ local SETTINGS = "/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"
 ---------------------------------------------------------------------------------------------------
 AK.loadSettings()
 local s, file = AK.settings, T.files[SETTINGS]
-check(file ~= nil and file["auftragsketten#settingsVersion"] == 7, "Einstellungsdatei geschrieben, Version 7")
+check(file ~= nil and file["auftragsketten#settingsVersion"] == 8, "Einstellungsdatei geschrieben, Version 8")
 for name, v in pairs({tierLargeMaxSum = 150000, bonusMax = 40000, offerEvening = 2, offerPrep = 2, offerSeason = 2, offerBale = 1, offerMulti = 3,
     maxActiveChainsPerFarm = 3, maxRunningSteps = 4, maxRunningServer = 14, stepMonths = 1, singleMonths = 1, offerMonths = 1, autoSettleHour = 23,
     npcGuard = true, bookCustomers = true, bookDelivery = true, bookShared = true}) do
@@ -20,7 +20,7 @@ end
 T.files[SETTINGS] = {["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.settings.multiMaxDistance"] = 800, ["auftragsketten.settings.bonusPercent"] = 25}
 AK.loadSettings()
 check(AK.settings.multiMaxFields == 4 and AK.settings.multiMaxDistance == 1500, "0.1.0: neue Vorgaben")
-check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 7 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
+check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 8 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
 -- 0.1.1
 T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 2, ["auftragsketten.settings.tierLargeSum"] = 40000, ["auftragsketten.settings.tierLargeMaxSum"] = 70000}
 AK.loadSettings()
@@ -33,7 +33,7 @@ AK.loadSettings()
 s = AK.settings
 check(s.tierLargeMaxSum == 150000 and s.offerMulti == 3 and s.offerPrep == 2 and s.maxActiveChainsPerFarm == 3, "0.4.2: neue Zahlen")
 check(s.offerSeason == 5 and s.bonusMax == 30000, "eigene Werte bleiben")
--- Version 7: nichts wird mehr angefasst
+-- eigene Werte aus Version 7 bleiben
 T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 7, ["auftragsketten.settings.offerMulti"] = 4, ["auftragsketten.settings.npcGuard"] = false}
 AK.loadSettings()
 check(AK.settings.offerMulti == 4 and AK.settings.npcGuard == false, "neue Datei: Werte wie eingetragen")

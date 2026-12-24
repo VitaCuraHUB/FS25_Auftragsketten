@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.9.0"
+AK.VERSION = "0.9.1"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -24,15 +24,15 @@ AK.DEFAULTS = {
     -- big contracts (several fields, same work) also on small fields
     multiMinFieldHa = 0.5,
     -- tiers by the expected sum of the normal step rewards (without bonus), in euro
-    chainMinSum = 8000,             -- below: no contract
-    tierMediumSum = 19000,          -- from here "medium"
-    tierMediumMaxSum = 35000,       -- planning target for "medium"
-    tierLargeSum = 50000,           -- from here "large" (with 50 % bonus: 75,000 and more)
-    tierLargeMaxSum = 150000,       -- planning target for "large": 15 ha with all steps of one evening
-    bonusSmall = 25,                -- bonus in % per tier
-    bonusMedium = 35,
-    bonusLarge = 50,
-    bonusMax = 40000,               -- upper limit of the bonus of one contract in euro
+    chainMinSum = 4500,             -- below: no contract
+    tierMediumSum = 11000,          -- from here "medium"
+    tierMediumMaxSum = 20000,       -- planning target for "medium"
+    tierLargeSum = 28000,           -- from here "large"
+    tierLargeMaxSum = 105000,       -- planning target for "large": 15 ha with all steps of one evening
+    bonusSmall = 10,                -- bonus in % per tier
+    bonusMedium = 15,
+    bonusLarge = 20,
+    bonusMax = 20000,               -- upper limit of the bonus of one contract in euro
     -- every new offer of the book draws its tier: large ones stay rare
     tierProbSmall = 0.55,
     tierProbMedium = 0.35,
@@ -41,17 +41,21 @@ AK.DEFAULTS = {
     largeCooldownHours = 24,        -- after a large contract was accepted: game hours until the next large offer
     -- random reward per field contract: drawn once, the same for everybody
     randomReward = true,
-    -- minimum reward of a field contract (before the random factor): rewardFloor x ha^rewardFloorExp,
-    -- at least rewardFloor; small fields pay more, big fields keep the game reward
-    rewardFloor = 5000,
-    rewardFloorExp = 0.7,
+    -- Pay follows the working time and is measured against farming an own field (per hour of work): about 1.3 times of it on
+    -- 1 ha (help for the start), the same on 3-4 ha, less on big fields. Calculated with scripts/hub/auftrags-vergleich.py of the
+    -- server repository.
+    payScale = 0.7,                 -- share of the game's reward per ha
+    -- minimum reward of a field contract (before the random factor): rewardFloor x AK.WORK_WEIGHT x ha^rewardFloorExp,
+    -- at least the one of 1 ha; for the way to the field and hitching, so it matters on small fields
+    rewardFloor = 2700,
+    rewardFloorExp = 0.8,
     rndNormalShare = 0.70, rndNormalMin = 0.85, rndNormalMax = 1.15,
     rndGoodShare = 0.20, rndGoodMin = 1.15, rndGoodMax = 1.35,
     rndTopMin = 1.35, rndTopMax = 1.60, -- the rest (10 %): "[Top]"
     -- vehicle as reward: after the euro value is set, a roll decides money or vehicle
     vehicleReward = true,
     vehicleShare = 0.20,            -- share of the contracts that pay a vehicle
-    vehicleMinValue = 10000,        -- no vehicle below this value (euro)
+    vehicleMinValue = 7000,         -- no vehicle below this value (euro)
     vehicleMinPriceShare = 0.60,    -- vehicle costs 60-100 % of the value
     vehicleMaxOffers = 2,           -- vehicle offers at the same time
     vehicleFallbackHours = 24,      -- spawn place full this long: money instead
@@ -171,9 +175,16 @@ AK.RATE_DEFAULTS = {
     baleWrapMission = 1500
 }
 AK.RATE_FACTOR = 1.1  -- difficulty "normal"
+
+-- working time of a contract type compared with cultivating the same field; other types (also of other mods) count 1
+AK.WORK_WEIGHT = {
+    harvestMission = 1.3, plowMission = 1.5, cultivateMission = 1, sowMission = 1, baleMission = 0.85, baleWrapMission = 0.8,
+    stonePickMission = 1.1, mowMission = 0.7, tedderMission = 0.5, fertilizeMission = 0.5, herbicideMission = 0.5,
+    weedMission = 0.6, hoeMission = 0.6
+}
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 7
+AK.SETTINGS_VERSION = 8
 
 -- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
 AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
@@ -181,7 +192,7 @@ AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
-    "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
+    "payScale", "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward"}
@@ -191,7 +202,7 @@ AK.STRING_KEYS = {"multiTypes"}
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true, multiMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
     rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true,
-    vehicleShare = true, vehicleMinPriceShare = true, rewardFloorExp = true}
+    vehicleShare = true, vehicleMinPriceShare = true, rewardFloorExp = true, payScale = true}
 
 function AK.writeSettings(filename, s)
     local xml = createXMLFile("AKSettings", filename, "auftragsketten")
@@ -269,6 +280,17 @@ function AK.loadSettings()
                             s[name] = AK.DEFAULTS[name]
                         end
                     end
+                end
+                -- bis 0.9.0: der Lohn war je Arbeitsstunde etwa doppelt so hoch wie ein eigener Acker
+                if version < 8 then
+                    for name, old in pairs({chainMinSum = 8000, tierMediumSum = 19000, tierMediumMaxSum = 35000, tierLargeSum = 50000,
+                        tierLargeMaxSum = 150000, bonusSmall = 25, bonusMedium = 35, bonusLarge = 50, bonusMax = 40000, rewardFloor = 5000,
+                        rewardFloorExp = 0.7, vehicleMinValue = 10000}) do
+                        if s[name] == old then
+                            s[name] = AK.DEFAULTS[name]
+                        end
+                    end
+                    AK.dropOldOffers = true
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)
@@ -356,18 +378,18 @@ end
 -- Money: reward per ha, tiers, bonus
 ---------------------------------------------------------------------------------------------------
 
----minimum reward of a field contract with this area (0 = off)
-function AK.getRewardFloor(ha)
+---minimum reward of a field contract of this type with this area (0 = off)
+function AK.getRewardFloor(ha, typeName)
     local base = AK.cfg("rewardFloor") or 0
     if base <= 0 or ha == nil or ha <= 0 then
         return 0
     end
-    return base * math.max(1, ha) ^ (AK.cfg("rewardFloorExp") or 0.7)
+    return base * (AK.WORK_WEIGHT[typeName or ""] or 1) * math.max(1, ha) ^ (AK.cfg("rewardFloorExp") or 0.8)
 end
 
 ---expected reward (without random factor) of a contract type on a field of this area
 function AK.estimateTypeReward(typeName, ha)
-    return math.max(AK.getRate(typeName) * ha, AK.getRewardFloor(ha))
+    return math.max(AK.getRate(typeName) * AK.cfg("payScale") * ha, AK.getRewardFloor(ha, typeName))
 end
 
 ---euro per ha of a contract type (learned from existing contracts, else the default)

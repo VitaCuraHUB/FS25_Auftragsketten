@@ -564,6 +564,16 @@ end
 ---einmal, wenn der Spielstand ganz da ist
 function AK.bindLoaded()
     AK.convertOld()
+    -- Angebote mit dem alten Lohn verschwinden, angenommene Vertraege behalten ihn
+    if AK.dropOldOffers then
+        AK.dropOldOffers = nil
+        for _, id in ipairs({unpack(AK.book.order)}) do
+            local c = AK.getContract(id)
+            if c ~= nil and c.state == "offer" and c.kind ~= "delivery" then
+                AK.dropOffer(c)
+            end
+        end
+    end
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
         if c.state == "active" then
@@ -612,7 +622,7 @@ local function wrapReward(cls)
             error(r)
         end
         if type(r) == "number" and self.field ~= nil then
-            r = math.max(r, AK.getRewardFloor(AK.getAreaHa(self))) * AK.getFactor(self)
+            r = math.max(r * AK.cfg("payScale"), AK.getRewardFloor(AK.getAreaHa(self), AK.getTypeName(self))) * AK.getFactor(self)
         end
         return r
     end

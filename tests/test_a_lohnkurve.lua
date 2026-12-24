@@ -1,0 +1,68 @@
+-- Lohn gegen eigenen Ackerbau, mit den echten Vorgaben (run.py laedt hier und bei br163 lohn_bis_0_9_0.lua nicht).
+-- Massstab: scripts/hub/auftrags-vergleich.py im Server-Repo. OWN = Gewinn je Arbeitsstunde auf dem eigenen, voll gepflegten Feld.
+local AK, sim = Auftragsketten, T.sim
+local check, finish = T.suite()
+sim.neutral()
+sim.planRates()
+local OWN = {[2] = 8528, [3.6] = 9728, [5] = 10232, [8] = 10770, [12] = 11094, [15] = 11212}
+local HOURS = {harvestMission = 1 / 4 + 0.08, baleMission = 1 / 5, cultivateMission = 1 / 4, sowMission = 1 / 4, plowMission = 1 / 2.2, fertilizeMission = 1 / 12}
+local function hours(typeName, ha) return 0.13 + (typeName == "harvestMission" and 0.05 or 0) + HOURS[typeName] * ha end
+
+-- Abendkette ueber alle Groessen: kleine Felder sind Starthilfe, grosse lohnen sich auf dem eigenen Acker mehr
+local last = 9
+for _, ha in ipairs({2, 3.6, 5, 8, 12, 15}) do
+    sim.begin(6, {offerEvening = 1}, function() sim.field({id = 1, ha = ha, ripe = true, fruit = 1}) end)
+    local c = sim.contracts("evening", "offer")[1]
+    check(c ~= nil and #c.steps == 4, ha .. " ha: Abendkette mit vier Schritten")
+    if c ~= nil then
+        local sums, time = AK.calcSums(c, 1), 0
+        for _, st in ipairs(c.steps) do time = time + hours(st.type, ha) end
+        local ratio = sums.total / time / OWN[ha]
+        check(ratio > 0.65 and ratio < 1.15 and ratio <= last + 0.02, string.format("%s ha: %d EUR in %.1f h = %.2f vom eigenen Acker", ha, sums.total, time, ratio))
+        last = ratio
+        check(ha < 12 or ratio < 0.85, "ab 12 ha gewinnt der eigene Acker deutlich")
+    end
+end
+
+-- Mindestlohn nach Arbeitszeit: schnelles Duengen zahlt nicht mehr so viel wie Ernten
+check(AK.getRewardFloor(1, "harvestMission") == 3510 and AK.getRewardFloor(1, "fertilizeMission") == 1350, "Mindestlohn folgt der Arbeit")
+check(AK.getRewardFloor(1, "fremdeMission") == 2700 and AK.getRewardFloor(0.3, "sowMission") == 2700, "unbekannte Arbeit zaehlt 1, unter 1 ha wie 1 ha")
+for _, ha in ipairs({1, 2, 3.6}) do
+    local lo, hi = 1e9, 0
+    for typeName in pairs(HOURS) do
+        local perHour = AK.estimateTypeReward(typeName, ha) / hours(typeName, ha)
+        lo, hi = math.min(lo, perHour), math.max(hi, perHour)
+    end
+    check(hi / lo < 1.6, string.format("%s ha: alle Arbeiten zahlen je Stunde aehnlich (%d bis %d)", ha, lo, hi))
+end
+
+-- Einzelauftraege des Spiels folgen derselben Regel
+sim.begin(6, {}, function() sim.field({id = 1, ha = 10, ripe = true, fruit = 1}) sim.field({id = 2, ha = 1, ripe = true, fruit = 1}) end)
+local function single(id)
+    local m = AK.generateOnField("harvestMission", AK.getFieldById(id))
+    g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMission"))
+    AK.factors = {}
+    return m:getReward()
+end
+local rate = T.types.harvestMission.rewardPerHa
+check(math.abs(single(1) - math.max(rate * 10 * 0.7, 2700 * 1.3 * 10 ^ 0.8)) < 1 and math.abs(single(2) - 3510) < 1, "Einzelauftrag: gleicher Massstab")
+
+-- Umstellung einer Datei von 0.9.0: neue Zahlen, eigene bleiben, alte Angebote verschwinden, Angenommenes behaelt seinen Lohn
+sim.begin(6, {offerEvening = 1, offerMulti = 0}, function() for i = 1, 2 do sim.field({id = i, ha = 4, ripe = true, fruit = 1}) end end)
+local mine = sim.contracts("evening", "offer")[1]
+mine.steps[1].pay = 12345
+sim.act(1, "accept", mine, 0)
+AK.settings.offerEvening = 1
+sim.hour(2)
+check(#sim.contracts("evening", "offer") >= 1, "ein weiteres Angebot steht im Buch")
+local SETTINGS = "/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"
+T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 7, ["auftragsketten.settings.rewardFloor"] = 5000, ["auftragsketten.settings.bonusLarge"] = 50,
+    ["auftragsketten.settings.tierLargeSum"] = 50000, ["auftragsketten.settings.bonusSmall"] = 30, ["auftragsketten.settings.offerEvening"] = 0}
+AK.loadSettings()
+check(AK.settings.rewardFloor == 2700 and AK.settings.bonusLarge == 20 and AK.settings.tierLargeSum == 28000 and AK.settings.payScale == 0.7, "0.9.0: neue Zahlen")
+check(AK.settings.bonusSmall == 30, "eigener Wert bleibt")
+check(T.files[SETTINGS]["auftragsketten.settings.payScale"] == 0.7 and AK.dropOldOffers == true, "Datei ergaenzt, alte Angebote vorgemerkt")
+AK.bindLoaded()
+check(#sim.contracts("evening", "offer") == 0 and AK.dropOldOffers == nil, "Angebote mit altem Lohn sind weg")
+check(AK.getContract(mine.id) == mine and mine.steps[1].pay == 12345, "der angenommene Vertrag behaelt seinen Lohn")
+return finish()

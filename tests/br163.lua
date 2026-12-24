@@ -47,6 +47,6 @@ for kind, n in pairs({evening = 12, grass = 12, multi = 12, prep = 8, season = 6
 end
 check(#totals.small > 0 and #totals.medium > 0 and #totals.large > 0, "alle drei Stufen kommen vor")
 check(#totals.large / (#totals.small + #totals.medium + #totals.large) <= 0.2, "grosse Vertraege bleiben selten")
-for _, sum in ipairs(totals.large) do check(sum <= 157500 + 40000, "Obergrenze: " .. sum) end
+for _, sum in ipairs(totals.large) do check(sum <= 105000 * 1.05 + 20000, "Obergrenze: " .. sum) end
 
 return finish()

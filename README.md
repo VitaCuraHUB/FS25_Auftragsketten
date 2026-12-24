@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.9.0 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.9.1 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -42,7 +42,7 @@ A button that does not work right now is grey, and the page says why.
 ### Pay
 
 - Every step has a **fixed pay** from the moment of the offer. You settle each step in the contract book and get its
-  pay; the last one also pays the bonus: 25 %, 35 % or 50 % of all steps, by the size of the contract (at most 40,000).
+  pay; the last one also pays the bonus: 10 %, 15 % or 20 % of all steps, by the size of the contract (at most 20,000).
 - Extra steps (fertilizer, weeds, straw, stones, tedding) are shown below the total. They pay their own wage and do not count for the bonus.
 - The rent of leased equipment depends only on the number of machines. It is shown per step and taken off when you settle.
 - **Vehicle instead of money:** some contracts give a vehicle for the whole contract; the pay of the steps and the bonus are kept for it.
@@ -81,8 +81,11 @@ They stay as they are in the game's contracts menu, with these additions:
 
 - Tags for the size: `[Small]`, `[Medium]`, `[Large]`; `[Contract]` marks work that belongs to the contract book.
 - **Random reward:** 70 % ×0.85–1.15, 20 % ×1.15–1.35, 10 % ×1.35–1.60 (tagged `[Top]`).
-- **Minimum reward:** at least `rewardFloor × area^rewardFloorExp`, 5,000 for 1 ha, about 8,100 for 2 ha.
-- **Vehicle as reward:** every fifth contract from 10,000 on, tagged `[Vehicle]`. The vehicle comes from the server's
+- **Minimum reward:** at least `rewardFloor × area^rewardFloorExp`, 2,700 for cultivating 1 ha, about 4,700 for 2 ha. Harvesting counts
+  1.3 times, plowing 1.5 times, fertilizing and spraying half of it: the pay follows the working time.
+- **Contracts and own fields:** per hour of work a contract pays about 1.3 times of an own field on 1 ha (help for the start), the
+  same on 3-4 ha and less on big fields. A lucky offer still pays up to 1.6 times of the normal one.
+- **Vehicle as reward:** every fifth contract from 7,000 on, tagged `[Vehicle]`. The vehicle comes from the server's
   shop, fits the kind of work and costs 60–100 % of the value.
 - A question before leasing vehicles, with a check of the spawn place at the shop.
 
@@ -116,10 +119,10 @@ profile folder. Values are read at server start; the players get them from the s
 | `stepMonths`, `singleMonths` | 1, 1 | months for a step and for a normal contract (1 = until the end of the next month) |
 | `lastDayHour`, `autoSettleHour` | 12, 23 | last day of the month: hour of the reminder, hour of the automatic settling |
 | `npcGuard` | true | the farmers of the game leave fields of running contracts alone |
-| `bonusSmall`, `bonusMedium`, `bonusLarge`, `bonusMax` | 25, 35, 50, 40000 | bonus in % by size, upper limit |
-| `chainMinSum`, `tierMediumSum`, `tierLargeSum` | 8000, 19000, 50000 | sum of all steps: smallest contract, from here medium, from here large |
+| `bonusSmall`, `bonusMedium`, `bonusLarge`, `bonusMax` | 10, 15, 20, 20000 | bonus in % by size, upper limit |
+| `chainMinSum`, `tierMediumSum`, `tierLargeSum` | 4500, 11000, 28000 | sum of all steps: smallest contract, from here medium, from here large |
 | `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | how often each size is drawn |
-| `tierLargeMaxSum`, `largeMaxOffers`, `largeCooldownHours` | 150000, 1, 24 | largest sum of all steps; large offers at the same time; game hours until the next one |
+| `tierLargeMaxSum`, `largeMaxOffers`, `largeCooldownHours` | 105000, 1, 24 | largest sum of all steps; large offers at the same time; game hours until the next one |
 | `contractFruits` | wheat barley oat canola sorghum maize soybean sunflower | crops in contracts |
 | `chainMinFieldHa`, `multiMinFieldHa` | 2, 0.5 | smallest field for one-field contracts / for big contracts |
 | `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 4, 1500 | fields of a big contract, largest distance in m |
@@ -146,13 +149,19 @@ profile folder. Values are read at server start; the players get them from the s
 | `quotaMinOffers`, `quotaSlack` | 6, 1 | mix applies from this many offers; tolerance |
 | `nonFieldMediumReward`, `nonFieldLargeReward` | 8000, 20000 | size of contracts without a field by reward |
 | `randomReward` | true | random reward on normal field contracts |
-| `rewardFloor`, `rewardFloorExp` | 5000, 0.7 | minimum reward of a field contract (1 ha), growth with the area; 0 = off |
-| `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 10000 | vehicle reward on/off, share, minimum value |
+| `payScale` | 0.7 | share of the game's reward per ha that field contracts pay |
+| `rewardFloor`, `rewardFloorExp` | 2700, 0.8 | minimum reward of a field contract (1 ha), growth with the area; 0 = off |
+| `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 7000 | vehicle reward on/off, share, minimum value |
 | `vehicleEven` | true | spread vehicles evenly over the kinds of work |
 | `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price as share of the value, offers at the same time, hours until money instead |
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.9.1
+
+- Balance between contracts and farming own fields: contracts pay about half of before, by working time. Offers with the old pay
+  disappear, accepted contracts keep theirs.
 
 ### 0.9.0
 
