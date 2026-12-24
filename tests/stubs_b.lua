@@ -126,7 +126,7 @@ function T.month()
 end
 
 ---------------------------------------------------------------------------------------------------
--- Funktionen der Pakete A und C, so wie der Bauplan sie an den Grenzen festlegt
+-- Vertraege schliessen, zahlen, melden im Kleinen: so pruefen die Tests Kunden, Lieferungen und Anteile fuer sich
 ---------------------------------------------------------------------------------------------------
 
 function T.fakeBook()
@@ -134,7 +134,7 @@ function T.fakeBook()
     T.paid, T.farmNews, T.allNews, T.progressSent = {}, {}, {}, {}
     T.seen = nil    -- Funktion(farmId, from, to), sonst waren immer alle da
 
-    -- die echten Vertraege aus Paket A bleiben hier aus
+    -- die echten Module fuer Vertraege, Schritte und Fahrzeuge bleiben hier aus
     local own = {Schritte = true, Vertraege = true, Fahrzeuge = true}
     for i = #AK.modules, 1, -1 do
         if own[AK.modules[i].name] then table.remove(AK.modules, i) end
@@ -217,7 +217,7 @@ function T.fakeBook()
         return false, "akb_err_already", {}
     end
 
-    -- Paket A fragt die eigene Logik einer Vertragsart jede Stunde und jeden Monat
+    -- ABContracts.lua fragt die eigene Logik einer Vertragsart jede Stunde und jeden Monat
     local function callKinds(fnName)
         for _, id in ipairs({unpack(AK.book.order)}) do
             local c = AK.getContract(id)
@@ -225,7 +225,7 @@ function T.fakeBook()
             if handler ~= nil then handler[fnName](c) end
         end
     end
-    AK.registerModule("paketA", {onHour = function() callKinds("onHour") end, onMonth = function() callKinds("onMonth") end})
+    AK.registerModule("nachbau", {onHour = function() callKinds("onHour") end, onMonth = function() callKinds("onMonth") end})
 end
 
 ---alle Meldungen mit diesem Schluessel an den Hof, danach geleert

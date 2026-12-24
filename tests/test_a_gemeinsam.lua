@@ -1,4 +1,4 @@
--- Grossauftrag fuer mehrere Hoefe: uebernehmen, abrechnen, verpassen, kuendigen, Hof geloescht (Paket A; Anteile rechnet Paket B)
+-- Grossauftrag fuer mehrere Hoefe: uebernehmen, abrechnen, verpassen, kuendigen, Hof geloescht
 local AK, sim = Auftragsketten, T.sim
 local check, finish = T.suite()
 

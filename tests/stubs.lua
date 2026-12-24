@@ -649,10 +649,6 @@ function YesNoDialog.show(cb, target, text, title, yes, no) table.insert(T.dialo
 InGameMenuContractsFrame = {}
 function InGameMenuContractsFrame:startContract(wantsLease) T.startedWithLease = wantsLease; T.startContractCalls = (T.startContractCalls or 0) + 1 end
 function InGameMenuContractsFrame:getSelectedContract() return {mission = T.selectedMission} end
--- like the game: the list cell and the details show mission:getReward()
-function InGameMenuContractsFrame:populateCellForItemInSection(list, section, index, cell) T.cellReward = T.cellMission:getReward() end
-function InGameMenuContractsFrame:updateList() T.menuList = g_missionManager:getMissionsList(T.menuFarm) end
-function InGameMenuContractsFrame:updateDetailContents(section, index) T.detailReward = T.selectedMission:getReward(); T.detailList = T.selectedMission:getDetails() end
 
 -- shop and vehicle loading (vehicle reward)
 StoreSpecies = {VEHICLE = "vehicle"}
@@ -873,43 +869,12 @@ function T.sim.planRates()
         stonePickMission = 2420, fertilizeMission = 1650, herbicideMission = 1650}) do T.types[name].rewardPerHa = rate end
 end
 
--- nur was laut AK.SCHEMA im Spielstand steht
-local function copySaved(t, schemaName)
-    local AK, copy = Auftragsketten, {}
-    local function copyValue(f, v)
-        if f.typ == "record" then return v ~= nil and copySaved(v, f.of) or nil end
-        if f.typ == "list" then local list = {} for i, item in ipairs(v) do list[i] = copySaved(item, f.of) end return list end
-        return v
-    end
-    local function copyKeys(f, v, depth)
-        if depth > #f.keys then return copyValue(f, v) end
-        local out = {}
-        for key, sub in pairs(v) do out[key] = copyKeys(f, sub, depth + 1) end
-        return out
-    end
-    for _, f in ipairs(AK.SCHEMA[schemaName]) do
-        if f.save then copy[f.name] = f.keys ~= nil and copyKeys(f, t[f.name], 1) or f.keys == nil and copyValue(f, t[f.name]) or nil end
-    end
-    return AK.fillFields(copy, schemaName)
-end
-
----Speichern und Neustart. Ohne die echte Speicherdatei (Paket C) merkt sich der Nachbau das Buch nach AK.SCHEMA.
----Fertige, nicht abgerechnete Auftraege stehen danach nicht mehr in der Auftragskarte (wie im Spiel).
+---Speichern und Neustart. Fertige, nicht abgerechnete Auftraege stehen danach nicht mehr in der Auftragskarte (wie im Spiel).
 function T.sim.restart()
-    local AK = Auftragsketten
-    local book, order = copySaved(AK.book, "book"), {unpack(AK.book.order)}
     FSCareerMissionInfo:saveToXMLFile()
     T.listener:deleteMap()
-    AK.stepByUid = {}
     for _, m in ipairs(g_missionManager.missions) do
         if m.status == MissionStatus.FINISHED then m.isInMissionMap = false end
-    end
-    if T.files["/sg/auftragsbuch.xml"] == nil then
-        function AK.loadBook()
-            book.order = order
-            AK.book = book
-            return true
-        end
     end
     T.sim.start()
 end
@@ -938,9 +903,6 @@ function T.sim.begin(period, offers, fields, online)
     T.makeGear()
     T.sim.world({period = period, online = online or {1}})
     AK.learnedRates, AK.factors, AK.vehicleRewards, AK.vehicleStats, AK.pendingVehicles, AK.largeCooldownUntil = {}, {}, {}, {}, {}, 0
-    -- nach T.sim.restart steht hier der Ersatz fuer die Speicherdatei
-    T.sim.loadBook = T.sim.loadBook or AK.loadBook
-    AK.loadBook = T.sim.loadBook
     fields()
     T.sim.start()
     T.sim.only(offers)

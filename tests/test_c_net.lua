@@ -1,4 +1,4 @@
--- Paket C: der Stand des Buchs auf dem Weg zu den Mitspielern
+-- der Stand des Buchs auf dem Weg zu den Mitspielern
 local AK = Auftragsketten
 local check, finish = T.suite()
 math.randomseed(4711)
@@ -35,7 +35,6 @@ g_currentMission.missionInfo.savegameDirectory = nil
 Mission00.loadMission00Finished()
 g_messageCenter:publish(MessageType.SAVEGAME_LOADED)
 local function run(ms) for _ = 1, ms / 100 do g_time = g_time + 100; T.listener:update(100) end end
-AK.fillOffers = function() end      -- die Einzelauftraege stoeren hier nur
 run(1000)
 
 local changes = 0

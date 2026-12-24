@@ -39,7 +39,7 @@ local function sharesOf(c, pool)
     return byFarm, sum
 end
 
----Grossauftrag wie von Paket A, fields = Liste {Hektar, Lohn}
+---Grossauftrag wie aus ABOffers.lua, fields = Liste {Hektar, Lohn}
 local function buildMulti(fields, tier, bonusPercent)
     local steps, ha = {}, 0
     for i, f in ipairs(fields) do

@@ -1,13 +1,12 @@
--- Paket C: Wuensche der Mitspieler, Rechte und Antworten
+-- Wuensche der Mitspieler, Rechte und Antworten
 local AK = Auftragsketten
 local check, finish = T.suite()
 
 g_currentMission.environment = {currentPeriod = 6, currentDay = 1, dayTime = 0}
 g_currentMission.missionInfo.savegameDirectory = nil
-AK.fillOffers = function() end      -- die Einzelauftraege stoeren hier nur
 local function run(ms) for _ = 1, ms / 100 do g_time = g_time + 100; T.listener:update(100) end end
 
--- Nachbau von Paket A: nimmt an, was da ist, und schreibt mit
+-- Nachbau von ABContracts.lua: nimmt an, was da ist, und schreibt mit
 local calls = {}
 AK.runBookAction = function(farmId, action, key, playerName, arg)
     table.insert(calls, {farmId = farmId, action = action, key = key, playerName = playerName, arg = arg})

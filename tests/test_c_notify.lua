@@ -1,10 +1,9 @@
--- Paket C: Meldungen an einen Hof oder alle, Erinnerung beim Beitritt
+-- Meldungen an einen Hof oder alle, Erinnerung beim Beitritt
 local AK = Auftragsketten
 local check, finish = T.suite()
 
 g_currentMission.environment = {currentPeriod = 6, currentDay = 1, dayTime = 0}
 g_currentMission.missionInfo.savegameDirectory = nil
-AK.fillOffers = function() end
 g_i18n.texts.akb_test = "%s fuer %s bis %s"
 g_i18n.texts.akb_farm_login = "%s laufende, %s bereit, Ende %s"
 g_i18n.texts.akb_farm_loginNoDue = "%s laufende, nichts zu tun"

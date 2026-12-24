@@ -3,8 +3,8 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.9.0 is a test version. The contract book is new; its parts are covered by automatic tests, the test in
-> the game with several players is still to come. Back up your savegame.
+> Status: 0.9.0 is a test version. The contract book is new. Automatic tests play it with a rebuilt copy of the game
+> functions; the test in the real game with several players is still to come. Back up your savegame.
 
 ## The contract book
 
@@ -31,21 +31,21 @@ A button that does not work right now is grey, and the page says why.
 | Kind | Steps |
 |---|---|
 | Evening contract | harvest → bale straw → cultivate → sow, as many steps as the month allows, on one field |
-| Prepare a field | stones or plow/cultivate → sow |
+| Prepare a field | plow or cultivate → sow; picking stones after plowing is extra |
 | Season | sow → harvest; fertilizing, weeds and straw are extra and paid on top if the field needs them |
-| Grass | mow → ted → wrap |
+| Grass | mow → wrap; tedding is extra |
 | Big contract | the same work on 2–4 fields; several players can work at the same time |
 | Delivery | sell an amount of your own goods at one selling point by a certain month; the premium comes on top of the normal price |
-| Together | with two or more farms online: each farm takes fields of one harvest, or all deliver to one place |
+| Together | with two or more farms online: each farm takes fields of one harvest and is paid for them, or all deliver to one place and share the premium by liters |
 
 ### Pay
 
 - Every step has a **fixed pay** from the moment of the offer. You settle each step in the contract book and get its
   pay; the last one also pays the bonus: 25 %, 35 % or 50 % of all steps, by the size of the contract (at most 40,000).
-- Extra steps (fertilizer, weeds, straw) are shown below the total. They pay their own wage and do not count for the bonus.
+- Extra steps (fertilizer, weeds, straw, stones, tedding) are shown below the total. They pay their own wage and do not count for the bonus.
 - The rent of leased equipment depends only on the number of machines. It is shown per step and taken off when you settle.
 - **Vehicle instead of money:** some contracts give a vehicle for the whole contract; the pay and the bonus are kept.
-- Cancelled or missed: steps that are paid stay paid, there is no bonus and no penalty in money.
+- Cancelled or missed: steps that are paid stay paid, there is no bonus and no penalty in money. Only the rent of equipment in use is due.
 
 ### Deadlines
 
@@ -94,16 +94,20 @@ profile folder. Values are read at server start; the players get them from the s
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `enabled` | true | false: no new offers, running contracts go on |
 | `bookCustomers`, `bookDelivery`, `bookShared` | true | customers and trust / deliveries / contracts for several farms. Off = no new ones, running contracts go on |
 | `offerEvening`, `offerPrep`, `offerSeason`, `offerBale`, `offerMulti` | 2, 2, 2, 1, 3 | offers at the same time: evening, prepare, season, grass, big contract |
 | `offerDelivery`, `offerSharedDelivery`, `offerSharedMulti` | 2, 1, 1 | deliveries per farm; together: deliveries, harvests |
 | `maxActiveChainsPerFarm`, `maxActiveDeliveries` | 3, 2 | running contracts per farm: field work, deliveries |
 | `maxRunningSteps`, `maxRunningServer` | 4, 14 | started steps per farm; started field contracts on the whole server |
 | `offerMonths`, `offerEveningLastHour` | 1, 21 | how many months an offer stays; no new evening contracts after this hour on the last day of the month |
-| `stepMonths`, `singleMonths`, `autoSettleHour` | 1, 1, 23 | time for a step and for a normal contract (end of the next month); hour of the automatic settling |
+| `stepMonths`, `singleMonths` | 1, 1 | months for a step and for a normal contract (1 = until the end of the next month) |
+| `lastDayHour`, `autoSettleHour` | 12, 23 | last day of the month: hour of the reminder, hour of the automatic settling |
+| `npcGuard` | true | the farmers of the game leave fields of running contracts alone |
 | `bonusSmall`, `bonusMedium`, `bonusLarge`, `bonusMax` | 25, 35, 50, 40000 | bonus in % by size, upper limit |
+| `chainMinSum`, `tierMediumSum`, `tierLargeSum` | 8000, 19000, 50000 | sum of all steps: smallest contract, from here medium, from here large |
 | `tierProbSmall`, `tierProbMedium`, `tierProbLarge` | 0.55, 0.35, 0.10 | how often each size is drawn |
-| `tierLargeMaxSum`, `largeMaxOffers` | 150000, 1 | largest sum of all steps; large offers at the same time |
+| `tierLargeMaxSum`, `largeMaxOffers`, `largeCooldownHours` | 150000, 1, 24 | largest sum of all steps; large offers at the same time; game hours until the next one |
 | `contractFruits` | wheat barley oat canola sorghum maize soybean sunflower | crops in contracts |
 | `chainMinFieldHa`, `multiMinFieldHa` | 2, 0.5 | smallest field for one-field contracts / for big contracts |
 | `multiMinFields`, `multiMaxFields`, `multiMaxDistance` | 2, 4, 1500 | fields of a big contract, largest distance in m |
@@ -118,7 +122,8 @@ profile folder. Values are read at server start; the players get them from the s
 | `deliveryPremium1` to `deliveryPremium4` | 10, 15, 20, 25 | premium in % per level |
 | `deliveryMonthsSmall`, `deliveryMonths` | 1, 2 | months for small / for all other deliveries |
 | `deliveryMinLiters`, `deliveryMaxLiters` | 5000, 150000 | amount of a delivery |
-| `sharedBonusPercent`, `sharedDeliveryPremium` | 10, 15 | together: extra when all fields are done; delivery premium |
+| `sharedMinFields`, `sharedMaxFields` | 3, 4 | fields of a harvest for several farms |
+| `sharedBonusPercent`, `sharedDeliveryPremium` | 10, 15 | together: extra in % when all fields are done; delivery premium in % |
 
 **Normal contracts and general**
 
@@ -135,29 +140,18 @@ profile folder. Values are read at server start; the players get them from the s
 | `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price as share of the value, offers at the same time, hours until money instead |
 | `debug` | false | more log lines |
 
-## Older versions
+## Versions
 
-### 0.4.2
+### 0.9.0
 
-- An optional step (fertilize, weeds, ted, straw) no longer spoils or blocks the chain: broken off or not taken within 12 game hours, the chain goes on without it.
-- Straw is decided for each field; the bonus no longer waits for a field without straw.
-- Fields of the same sowing contract or step get the same crop.
-- Grass chains saved by older versions need the wrapping step for the bonus.
+- New: the contract book, a menu page of its own. Running chains of 0.4.x become contracts of the book when the savegame is loaded;
+  the old file stays in the savegame folder.
+- New: deliveries, customers, contracts for several farms, deadlines by month, fixed pay and equipment from the offer on.
+- All players and the server need the same version.
 
-### 0.4.1
+### Before
 
-- Sowing steps: the crop is now really checked against the current month (0.4.0 asked the game in the wrong way and could plan maize or oats in September; the step then did not appear). A plan made for another season is replaced.
-- Grass chains now really work to the end: mow → ted → wrap. The game offers tedding and wrapping only on standing grass (it cuts the field and lays out grass and bales itself) and has no baling contract for grass, so the old chain stopped after mowing.
-- Season chains get a last step "bale straw" after wheat, barley and oats; other crops pay the bonus right after the harvest.
-
-### 0.4.0
-
-- Contract details: chain, big contract and vehicle lines are at the top (the game cuts the list off), with the progress of a running chain.
-- Messages say who on the farm accepted or collected a contract (name known from the request only); hint that several players can work on a big contract in parallel.
-- An expired follow-up offer no longer fails the chain: it is offered again until the waiting limit, then skipped (optional) or ended with bonus.
-- Vehicle reward: no extra money after a server restart; the players collect dialog says the pay is the vehicle; farm roles of FS25_ServerRules are respected.
-- Big contracts only on fields of the same size class (shared leased vehicles).
-- Sowing steps appear by themselves: the game only offers sowing on fields with a planned crop, so the mod plans a crop that is in season after plowing or cultivating.
+Up to 0.4.2 the mod offered chains and big contracts in the game's own contracts menu. The changes are in the commit history.
 
 ## License
 

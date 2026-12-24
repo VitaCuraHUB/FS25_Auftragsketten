@@ -19,26 +19,26 @@ AK.ON_CUT_FIELD = {tedderMission = true, baleMission = true, baleWrapMission = t
 -- defaults; the server writes them to modSettings/FS25_Auftragsketten/auftragsketten.xml once
 AK.DEFAULTS = {
     enabled = true,
-    -- chains and big contracts only on fields of at least this size (smaller fields stay single)
+    -- contracts on one field only on fields of at least this size
     chainMinFieldHa = 2,
     -- big contracts (several fields, same work) also on small fields
     multiMinFieldHa = 0.5,
     -- tiers by the expected sum of the normal step rewards (without bonus), in euro
-    chainMinSum = 8000,             -- below: no chain
+    chainMinSum = 8000,             -- below: no contract
     tierMediumSum = 19000,          -- from here "medium"
     tierMediumMaxSum = 35000,       -- planning target for "medium"
     tierLargeSum = 50000,           -- from here "large" (with 50 % bonus: 75,000 and more)
     tierLargeMaxSum = 150000,       -- planning target for "large": 15 ha with all steps of one evening
-    bonusSmall = 25,                -- chain bonus in % per tier
+    bonusSmall = 25,                -- bonus in % per tier
     bonusMedium = 35,
     bonusLarge = 50,
-    bonusMax = 40000,               -- upper limit of one chain bonus in euro
-    -- every new chain offer draws its tier: large ones stay rare
+    bonusMax = 40000,               -- upper limit of the bonus of one contract in euro
+    -- every new offer of the book draws its tier: large ones stay rare
     tierProbSmall = 0.55,
     tierProbMedium = 0.35,
     tierProbLarge = 0.10,
-    largeMaxOffers = 1,             -- large chain offers at the same time
-    largeCooldownHours = 24,        -- after a large chain was accepted: game hours until the next large offer
+    largeMaxOffers = 1,             -- large offers at the same time
+    largeCooldownHours = 24,        -- after a large contract was accepted: game hours until the next large offer
     -- random reward per field contract: drawn once, the same for everybody
     randomReward = true,
     -- minimum reward of a field contract (before the random factor): rewardFloor x ha^rewardFloorExp,
@@ -58,7 +58,7 @@ AK.DEFAULTS = {
     vehicleEven = true,             -- spread vehicles evenly over the kinds of work (each contract still drawn on its own)
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
-    -- offered chains at the same time, per kind
+    -- offers of the book at the same time, per kind
     offerMulti = 3,                 -- one of them for several farms (offerSharedMulti)
     offerPrep = 2,
     offerSeason = 2,
@@ -69,7 +69,7 @@ AK.DEFAULTS = {
     multiMaxFields = 4,
     multiMaxDistance = 1500,        -- m between the field markers
     multiTypes = "harvestMission plowMission cultivateMission sowMission fertilizeMission herbicideMission mowMission baleMission",
-    -- size mix of the normal offers (shares of the normal offers; chains come on top)
+    -- size mix of the normal offers (shares of the normal offers; the book comes on top)
     shareSmall = 0.375,
     shareMedium = 0.375,
     shareLarge = 0.25,
@@ -162,7 +162,7 @@ function AK.getSettingsDir()
     return getUserProfileAppPath() .. "modSettings/" .. AK.MOD_NAME .. "/"
 end
 
--- reward per ha of the game contracts (before the difficulty factor); only used to plan chains
+-- reward per ha of the game contracts (before the difficulty factor); only used to plan contracts of the book
 -- before the contracts exist. Real values from existing contracts replace them (AK.learnRates).
 AK.RATE_DEFAULTS = {
     plowMission = 2800, cultivateMission = 2300, sowMission = 2000, harvestMission = 2500,
@@ -225,7 +225,7 @@ function AK.loadSettings()
             for _, k in ipairs(AK.NUMBER_KEYS) do
                 local v = getXMLFloat(xml, "auftragsketten.settings." .. k)
                 if v ~= nil then
-                    s[k] = v
+                    s[k] = AK.cleanFloat(v)
                 end
             end
             for _, k in ipairs(AK.BOOL_KEYS) do
@@ -353,7 +353,7 @@ function AK.getAreaHa(mission)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Money: reward per ha, expected chain sum, tiers, bonus
+-- Money: reward per ha, tiers, bonus
 ---------------------------------------------------------------------------------------------------
 
 ---minimum reward of a field contract with this area (0 = off)

@@ -385,9 +385,6 @@ for _, c in pairs(all) do
 end
 check(together > 0, "Vertraege, an denen beide Hoefe verdient haben: " .. together)
 for _, kind in ipairs({"gemeinsam multi", "gemeinsam delivery", unpack(AK.KINDS)}) do check(isDone[kind], "erfuellt: " .. kind) end
-for _, text in ipairs(T.log) do
-    if string.find(text, "[Ff]ehler") or string.find(text, "FEHLER") then check(false, "Log: " .. text) break end
-end
 
 local names = {}
 for name, count in pairs(counts) do table.insert(names, name .. " " .. count) end

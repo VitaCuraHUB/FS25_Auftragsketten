@@ -34,27 +34,10 @@ local function writeOld(chains, factors)
     T.files["/sg/auftragsketten.xml"] = f
 end
 
----Neustart mit der alten Datei; ohne Paket C liest der Test die Faktoren selbst
+---Neustart mit der alten Datei
 local function loadOld()
-    local old = T.files["/sg/auftragsketten.xml"]
-    FSCareerMissionInfo:saveToXMLFile()
-    local hasSave = T.files["/sg/auftragsbuch.xml"] ~= nil
-    T.files["/sg/auftragsbuch.xml"], T.files["/sg/auftragsketten.xml"] = nil, old
+    T.files["/sg/auftragsbuch.xml"] = nil
     T.listener:deleteMap()
-    AK.stepByUid = {}
-    if not hasSave then
-        function AK.loadBook(dir)
-            local xml = loadXMLFile("old", dir .. "/auftragsketten.xml")
-            AK.loadVehicles(xml)
-            AK.factors = {}
-            for i = 0, 20 do
-                local key = getXMLString(xml, string.format("auftragsketten.factor(%d)#key", i))
-                if key ~= nil then AK.factors[key] = getXMLFloat(xml, string.format("auftragsketten.factor(%d)#f", i)) end
-            end
-            T.converted = AK.loadV1(xml)
-            return true
-        end
-    end
     -- schon beim Start keine neuen Angebote
     local settings = {["auftragsketten#settingsVersion"] = 7}
     for _, name in ipairs({"offerEvening", "offerPrep", "offerSeason", "offerBale", "offerMulti"}) do settings["auftragsketten.settings." .. name] = 0 end
@@ -110,7 +93,7 @@ writeOld({
 }, factors)
 loadOld()
 check(#sim.contracts() == 4 and #sim.contracts(nil, "active") == 4, "vier laufende Vertraege, der Rest faellt weg")
-if T.converted ~= nil then check(T.converted == 4, "Anzahl gemeldet") end
+check(string.find(table.concat(T.log, "\n"), "4 laufende Ketten", 1, true) ~= nil, "Anzahl gemeldet")
 local prep, season, grass, multi = sim.contracts("prep")[1], sim.contracts("season")[1], sim.contracts("grass")[1], sim.contracts("multi")[1]
 check(prep.farmId == 1 and grass.farmId == 2 and multi.bonusPercent == 40 and multi.tier == "medium" and prep.areaHa == 5, "Hof, Bonus, Stufe, Flaeche")
 check(sim.states(prep) == "skipped paid ready" and prep.steps[2].pay == 15400, "herrichten: " .. sim.states(prep))

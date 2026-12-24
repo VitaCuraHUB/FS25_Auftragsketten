@@ -48,7 +48,7 @@ for _ = 1, 36 do
                 end
             end
         end
-        -- Paket A im Kleinen: Felder werden fertig oder verpasst
+        -- Feldarbeit im Kleinen: Felder werden fertig oder verpasst
         for _, id in ipairs({unpack(AK.book.order)}) do
             local c = AK.getContract(id)
             if c.kind == "multi" then

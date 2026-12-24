@@ -1,4 +1,4 @@
--- Paket C: Auftragsbuch speichern und laden, auch kaputte und alte Dateien
+-- Auftragsbuch speichern und laden, auch kaputte und alte Dateien
 local AK = Auftragsketten
 local check, finish = T.suite()
 math.randomseed(815)
@@ -74,8 +74,6 @@ AK.vehicleRewards, AK.pendingVehicles, AK.factors = {}, {}, {}
 
 -- 2. Start mit Spielstand: Hilfen
 g_currentMission.environment = {currentPeriod = 6, currentDay = 1, dayTime = 0}
-AK.fillOffers = function() end
-AK.load = function() end      -- der Lader von 0.4.2 liest dieselbe alte Datei und wuerde Luecken verdecken
 local v1Calls, v1Factors = 0, nil
 AK.loadV1 = function(xml)
     v1Calls = v1Calls + 1
@@ -201,13 +199,11 @@ check(v1Calls == 0 and countKeys(AK.book.contracts) == 1, "danach zaehlt nur die
 T.files[NEW], T.files[OLD] = nil, old
 local convert = AK.loadV1
 AK.loadV1 = function(xml) convert(xml) error("Umwandeln kaputt") end
-local oldSave = AK.save
-AK.save = function() end      -- die alte Datei schreibt spaeter niemand mehr
 start()
 check(AK.loadFailed and countKeys(AK.book.contracts) == 0, "Umwandeln gescheitert: Buch leer")
 save()
 check(T.files[NEW] == nil and T.files[OLD] == old, "alte Datei bleibt fuer den naechsten Versuch")
-AK.loadV1, AK.save = convert, oldSave
+AK.loadV1 = convert
 start()
 check(not AK.loadFailed and v1Calls == 1, "der naechste Versuch gelingt")
 T.log = {}
