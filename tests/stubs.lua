@@ -773,18 +773,26 @@ function T.sim.start()
     T.sim.run(1500)
 end
 
----Wachstum am Ende des Monats period: ueberall, wo kein Auftrag laeuft oder fertig auf das Abrechnen wartet
+---Wachstum am Ende des Monats period: ueberall, wo kein Auftrag laeuft oder fertig auf das Abrechnen wartet.
+---T.growthDelay: so viele Millisekunden lang misst das Spiel danach noch den alten Zustand der Felder
 local function grow(period)
     for _, f in pairs(g_fieldManager.fields) do
         local st, m = f.state, f.currentMission
-        if (st.sown or st.ripe) and not st.grass and not (m ~= nil and m.isInMissionMap) then
-            local desc = T.fruits[st.fruit or 1]
-            local old = st.growth or (st.ripe and desc.maxHarvestingGrowthState or 1)
-            local info = desc.growthDataSeasonal.periods[period]
-            st.growth = info ~= nil and info.growthMapping[old] or old
-            st.ripe, st.withered = desc:getIsHarvestReady(st.growth), desc:getIsWithered(st.growth)
+        local function apply()
+            if (st.sown or st.ripe) and not st.grass and not (m ~= nil and m.isInMissionMap) then
+                local desc = T.fruits[st.fruit or 1]
+                local old = st.growth or (st.ripe and desc.maxHarvestingGrowthState or 1)
+                local info = desc.growthDataSeasonal.periods[period]
+                st.growth = info ~= nil and info.growthMapping[old] or old
+                st.ripe, st.withered = desc:getIsHarvestReady(st.growth), desc:getIsWithered(st.growth)
+            end
+            f:updateState()
         end
-        f:updateState()
+        if T.growthDelay ~= nil then
+            table.insert(T.fieldTasks, {wait = T.growthDelay, run = apply})
+        else
+            apply()
+        end
     end
 end
 

@@ -120,6 +120,15 @@ local total = AK.calcSums(c, 1).total
 playThrough(c)
 check(sim.money(1) == total, "der Lohn aendert sich nach dem Angebot nicht mehr")
 
+-- steht der Merker schon im Buch, zahlt das Schliessen nichts mehr; zweimal schliessen auch nicht
+c = season5()
+sim.act(1, "accept", c, 0); sim.run(3000); sim.work(c, 1); sim.act(1, "settle", c, 1)
+local before = sim.money(1)
+c.bonusPaid, c.bonus = true, 5000
+AK.closeContract(c, "done", "")
+AK.closeContract(c, "done", "")
+check(sim.money(1) == before and #AK.book.history[1] == 1, "Bonus kommt nie doppelt")
+
 ---------------------------------------------------------------------------------------------------
 -- Fahrzeug statt Geld
 ---------------------------------------------------------------------------------------------------
