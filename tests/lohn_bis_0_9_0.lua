@@ -3,7 +3,7 @@
 local AK = Auftragsketten
 for name, v in pairs({chainMinSum = 8000, tierMediumSum = 19000, tierMediumMaxSum = 35000, tierLargeSum = 50000, tierLargeMaxSum = 150000,
     bonusSmall = 25, bonusMedium = 35, bonusLarge = 50, bonusMax = 40000, payScale = 1, rewardFloor = 5000, rewardFloorExp = 0.7,
-    vehicleMinValue = 10000}) do
+    vehicleMinValue = 10000, leaseShareSmall = 0, leaseShareMedium = 0, leaseShareLarge = 0}) do
     AK.DEFAULTS[name] = v
 end
 AK.WORK_WEIGHT = {}

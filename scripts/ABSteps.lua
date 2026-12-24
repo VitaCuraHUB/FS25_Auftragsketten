@@ -752,12 +752,16 @@ AK.hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, .
     return superFunc(self, ...)
 end, "AbstractMission.getActualReward")
 
--- Miete, wie sie im Vertrag steht: aendert jemand die Schwierigkeit, rechnet das Spiel sonst mit einem neuen Satz
+-- Miete, wie sie im Vertrag steht: aendert jemand die Schwierigkeit, rechnet das Spiel sonst mit einem neuen Satz.
+-- Einzelauftraege auf einem Feld: derselbe Anteil am Lohn wie im Auftragsbuch. Server und Mitspieler rechnen gleich.
 AK.hookOverwrite(AbstractMission, "getVehicleCosts", function(self, superFunc, ...)
     if AK.isInitialized then
         local c, index = AK.getEntry(self)
         if c ~= nil and c.steps[index].useLease then
             return c.steps[index].leaseCost
+        end
+        if c == nil and self.field ~= nil and self.vehiclesToLoad ~= nil and #self.vehiclesToLoad > 0 then
+            return math.max(superFunc(self, ...), AK.getLeaseShareCost(AK.getMissionReward(self), AK.getSizeClass(self)))
         end
     end
     return superFunc(self, ...)

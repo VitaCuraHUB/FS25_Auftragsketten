@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.10.0 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.10.1 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -193,6 +193,7 @@ profile folder. Values are read at server start; the players get them from the s
 | `nonFieldMediumReward`, `nonFieldLargeReward` | 8000, 20000 | size of contracts without a field by reward |
 | `randomReward` | true | random reward on normal field contracts |
 | `payScale` | 0.7 | share of the game's reward per ha that field contracts pay |
+| `leaseShareSmall`, `leaseShareMedium`, `leaseShareLarge` | 15, 25, 35 | rent of leased gear in % of the pay of that work, by gear size (never less than the rent of the game); 0 = rent of the game |
 | `rewardFloor`, `rewardFloorExp` | 2700, 0.8 | minimum reward of a field contract (1 ha), growth with the area; 0 = off |
 | `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 7000 | vehicle reward on/off, share, minimum value |
 | `vehicleEven` | true | spread vehicles evenly over the kinds of work |
@@ -204,6 +205,13 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.10.1
+
+- **Leased gear costs a share of the pay** of that work: 15 % for small, 25 % for medium, 35 % for large gear, never less than before.
+  The game asks 260 euro per vehicle whatever its size, so big fields with leased gear paid up to 1.7 times an own field per hour.
+  Contracts you have already accepted in the book keep their rent; open offers are drawn again.
+- Short texts in the list no longer end with a comma.
 
 ### 0.10.0
 

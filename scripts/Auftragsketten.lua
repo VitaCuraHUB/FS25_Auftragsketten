@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.10.0"
+AK.VERSION = "0.10.1"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -61,6 +61,11 @@ AK.DEFAULTS = {
     vehicleMaxOffers = 2,           -- vehicle offers at the same time
     vehicleFallbackHours = 24,      -- spawn place full this long: money instead
     vehicleEven = true,             -- spread vehicles evenly over the kinds of work (each contract still drawn on its own)
+    -- rent of leased gear in % of the pay of that work, by the size of the gear; never less than the rent of the game. The game asks
+    -- 260 euro per vehicle whatever it is: a 15 m drill does the work of a small one in a third of the time for the same rent.
+    leaseShareSmall = 15,
+    leaseShareMedium = 25,
+    leaseShareLarge = 35,
     leaseConfirm = true,            -- ask before leasing vehicles
     leaseCheckServer = true,        -- server refuses a lease start when the shop spawn place is full
     -- offers of the book at the same time, per kind
@@ -219,7 +224,7 @@ AK.WORK_WEIGHT = {
 }
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 8
+AK.SETTINGS_VERSION = 9
 
 -- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
 AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
@@ -227,7 +232,7 @@ AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
-    "payScale", "rewardFloor", "rewardFloorExp", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
+    "payScale", "rewardFloor", "rewardFloorExp", "leaseShareSmall", "leaseShareMedium", "leaseShareLarge", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward"}
@@ -325,6 +330,9 @@ function AK.loadSettings()
                             s[name] = AK.DEFAULTS[name]
                         end
                     end
+                end
+                -- bis 0.10.0: Leihgeraete kosteten 260 EUR je Stueck, egal wie gross; offene Angebote kommen mit der neuen Miete
+                if version < 9 then
                     AK.dropOldOffers = true
                 end
                 AK.writeSettings(filename, s)

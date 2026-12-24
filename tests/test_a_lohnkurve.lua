@@ -62,6 +62,29 @@ end
 local rate = T.types.harvestMission.rewardPerHa
 check(math.abs(single(1) - math.max(rate * 10 * 0.7, 2700 * 1.3 * 10 ^ 0.8)) < 1 and math.abs(single(2) - 3510) < 1, "Einzelauftrag: gleicher Massstab")
 
+-- Miete der Leihgeraete: ein Anteil am Lohn nach Groesse der Geraete, nie unter der Miete des Spiels (260 EUR je Geraet)
+for _, x in ipairs({{ha = 1.4, size = "small", share = 15}, {ha = 3.6, size = "medium", share = 25}, {ha = 6.5, size = "large", share = 35}}) do
+    sim.begin(6, {offerEvening = 1}, function() sim.field({id = 1, ha = x.ha, ripe = true, fruit = 1}) end)
+    AK.settings.chainMinFieldHa, AK.settings.chainMinSum = 0.5, 0
+    sim.hour(2)
+    local c = sim.contracts("evening", "offer")[1]
+    check(c ~= nil or x.ha < 2, x.ha .. " ha: Angebot da")
+    for _, st in ipairs(c ~= nil and c.steps or {}) do
+        local soll = st.leaseCount > 0 and math.max(260 * st.leaseCount, AK.round10(st.pay * x.share / 100)) or 0
+        check(st.leaseSize == x.size and st.leaseCost == soll, string.format("%s ha %s: Miete %d von %d EUR Lohn", x.ha, st.type, st.leaseCost, st.pay))
+    end
+    -- Einzelauftrag im Menue des Spiels: gleicher Anteil
+    sim.field({id = 2, ha = x.ha, ripe = true, fruit = 1})
+    local m = AK.generateOnField("harvestMission", AK.getFieldById(2))
+    g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMission"))
+    AK.factors = {}
+    local soll = math.max(260 * #m.vehiclesToLoad, AK.round10(m:getReward() * x.share / 100))
+    check(math.abs(m:getVehicleCosts() - soll) < 0.01, string.format("%s ha Einzelauftrag: Miete %d", x.ha, m:getVehicleCosts()))
+    m.vehiclesToLoad = {}
+    check(m:getVehicleCosts() == 0, "ohne Leihgeraete keine Miete")
+end
+check(AK.getLeaseCost(2) == 520 and AK.getLeaseCost(0, 9000, "large") == 0 and AK.getLeaseCost(2, 100, "small") == 520, "ohne Lohn die Miete des Spiels")
+
 -- Umstellung einer Datei von 0.9.0: neue Zahlen, eigene bleiben, alte Angebote verschwinden, Angenommenes behaelt seinen Lohn
 sim.begin(6, {offerEvening = 1, offerMulti = 0}, function() for i = 1, 2 do sim.field({id = i, ha = 4, ripe = true, fruit = 1}) end end)
 local mine = sim.contracts("evening", "offer")[1]

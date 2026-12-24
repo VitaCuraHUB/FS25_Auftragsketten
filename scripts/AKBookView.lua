@@ -85,7 +85,7 @@ function V.firstFit(column, ...)
         end
         last = text
     end
-    return V.wrap(last, column)[1]
+    return (string.gsub(V.wrap(last, column)[1], "[,;:]$", ""))      -- abgeschnittene Aufzaehlung: kein haengendes Komma
 end
 
 local COLUMNS = {

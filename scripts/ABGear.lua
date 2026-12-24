@@ -35,13 +35,22 @@ function AK.getLeaseSize(ha)
     return "small"
 end
 
----Miete fuer so viele Geraete, gerechnet vom Spiel selbst
-function AK.getLeaseCost(count)
+local SHARES = {small = "leaseShareSmall", medium = "leaseShareMedium", large = "leaseShareLarge"}
+
+---Miete als Anteil am Lohn dieser Arbeit: grosse Geraete sparen viel Zeit und kosten darum mehr
+function AK.getLeaseShareCost(pay, size)
+    local key = SHARES[size or ""]
+    return key ~= nil and AK.round10((pay or 0) * AK.cfg(key) / 100) or 0
+end
+
+---Miete fuer so viele Geraete, gerechnet vom Spiel selbst; mit Lohn und Groesse mindestens der Anteil am Lohn
+function AK.getLeaseCost(count, pay, size)
     local vehicles = {}
     for i = 1, count do
         vehicles[i] = {}
     end
-    return math.floor(AbstractMission.getVehicleCosts({vehiclesToLoad = vehicles}) + 0.5)
+    local cost = math.floor(AbstractMission.getVehicleCosts({vehiclesToLoad = vehicles}) + 0.5)
+    return count > 0 and math.max(cost, AK.getLeaseShareCost(pay, size)) or cost
 end
 
 local BY_FRUIT = {harvestMission = true, sowMission = true}
@@ -60,7 +69,7 @@ end
 local function writeGroup(step, size, group)
     step.leaseSize, step.leaseVariant, step.leaseGroup = size, group.variant or "", group.identifier
     step.leaseCount, step.leaseFiles = #group.vehicles, getFiles(group)
-    step.leaseCost = AK.getLeaseCost(step.leaseCount)
+    step.leaseCost = AK.getLeaseCost(step.leaseCount, step.pay, size)
 end
 
 ---Geraetesatz fuer einen Schritt auswuerfeln und eintragen. Ohne passenden Satz bleibt leaseCount 0.

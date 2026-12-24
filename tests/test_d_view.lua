@@ -23,6 +23,7 @@ check(#lines > 1 and whole and table.concat(lines) == umlauts, "zu langes Wort: 
 check(V.firstFit("title", "Kurz", "K") == "Kurz", "firstFit: der erste passt")
 check(V.firstFit("title", string.rep("lang ", 20), "Kurz") == "Kurz", "firstFit: der zweite passt")
 check(V.firstFit("title", string.rep("lang ", 20)) == "lang lang lang lang", "firstFit: sonst am Wort gekuerzt")
+check(string.match(V.firstFit("title", string.rep("lang, ", 20)), "^lang, .*lang$") ~= nil, "firstFit: kein haengendes Komma, " .. V.firstFit("title", string.rep("lang, ", 20)))
 check(V.fits("ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWX", "head") == V.fits("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx", "head"),
     "Grossbuchstaben-Spalte misst gross")
 
