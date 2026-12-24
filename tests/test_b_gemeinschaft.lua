@@ -159,6 +159,32 @@ c.steps[2].state, c.steps[3].state = "missed", "missed"
 AK.closeContract(c, "done", "")
 check(T.sumPaid(1) == 5400 and AK.getRep(1, "npc:FARMER") == 2, "freie Felder verfallen: niemand hat Schuld, kein Zuschlag")
 
+-- Feld ohne Schuld verloren (der Besitzer hat selbst geerntet)
+c = offerMulti(FIVE)
+AK.book.rep[2] = {["npc:FARMER"] = 3}
+act(1, "take", c, 1)
+act(1, "take", c, 2)
+act(2, "takeLease", c, 3)
+setPaid(c, 1)
+setPaid(c, 2)
+c.steps[3].state = "skipped"
+check(#c.parties == 2, "beide Hoefe dabei")
+AK.closeContract(c, "done", "")
+check(T.sumPaid(1) == 10800 and T.sumPaid(2) == 0 and AK.getRep(2, "npc:FARMER") == 3, "ohne Schuld verloren: kein Bonus dafuer, Ruf bleibt")
+
+-- Hof mit fertigem Feld geloescht
+c = offerMulti(FIVE)
+act(1, "take", c, 1)
+act(2, "take", c, 2)
+act(1, "takeLease", c, 3)
+for i = 1, 3 do setPaid(c, i) end
+local gone = T.farms[2]
+T.farms[2] = nil
+g_messageCenter:publish(MessageType.FARM_DELETED, 2)
+AK.closeContract(c, "done", "")
+check(T.sumPaid(1) == 10800 and #T.paid == 1 and c.bonus == 10800, "Hof geloescht: sein Bonus geht nicht an die anderen")
+T.farms[2] = gone
+
 -- Obergrenze fuer den Bonus
 c = offerMulti({{15, 41250}, {15, 41250}, {15, 41250}}, "large", 50)
 local field = AK.getSharedFieldBonus(c, c.steps[1])
@@ -239,6 +265,11 @@ check(AK.getActions(c, 1)[1].id == "join" and #AK.getActions(c, 0) == 0, "Mitmac
 mill:sellFillType(1, 5000, FLOUR)
 check(c.delivery.delivered == 0 and c.state == "offer", "vor dem Mitmachen zaehlt nichts")
 ok, reason = act(1, "join", c, 0, "Anna")
+for name in pairs(c.parties[1]) do
+    local known = false
+    for _, f in ipairs(AK.SCHEMA.party) do known = known or f.name == name end
+    check(known, "Feld steht in AK.SCHEMA.party: " .. name)
+end
 check(ok and reason == "akb_ok_joined" and c.state == "active" and c.acceptedBy == "Anna" and c.delivery.premium == 3100, "erster Hof: Vertrag beginnt")
 check(AK.getActions(c, 1)[1].id == "cancel" and AK.getActions(c, 3)[1].id == "join" and not act(1, "join", c), "nur einmal mitmachen, andere noch dazu")
 mill:sellFillType(2, 5000, FLOUR)

@@ -109,7 +109,8 @@ local LOST = {missed = true, failed = true, skipped = true}
 function AK.getSharedBonus(c)
     local bonus, complete = 0, true
     for _, step in ipairs(c.steps) do
-        if LOST[step.state] then
+        -- ein fertiges Feld ohne Beteiligten: der Hof wurde geloescht, sein Bonus geht nicht an die anderen
+        if LOST[step.state] or (step.state == "paid" and trade.getParty(c, step.farmId) == nil) then
             complete = false
         else
             bonus = bonus + AK.getSharedFieldBonus(c, step)

@@ -71,6 +71,12 @@ AK.book.sold = {}
 check(mill:sellFillType(0, 100, WHEAT) == 50 and mill:sellFillType(1, 0, WHEAT) == 0 and mill:sellFillType(1, -10, WHEAT) == -5, "Preis immer wie im Spiel")
 check(next(AK.book.sold) == nil, "ohne Hof, ohne Menge: nichts gezaehlt")
 
+-- Fehler im Spiel selbst: kommt durch wie ohne die Mod, gezaehlt wird nichts
+local prices = mill.prices
+mill.prices = {}
+check(not pcall(mill.sellFillType, mill, 1, 100, WHEAT) and next(AK.book.sold) == nil, "Fehler des Spiels bleibt ein Fehler des Spiels")
+mill.prices = prices
+
 -- Mitspieler zaehlen nicht
 local server = g_server
 g_server = nil
