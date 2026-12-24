@@ -80,6 +80,9 @@ local function peakPrice(name)
     return (basePrice(name) or 0) * (peak or 1)
 end
 
+-- Diese Ware nimmt keine Verkaufsstelle, darum schuetzt FS25_ServerRules ihren Einkaufspreis nicht: es gibt sie zum 0,4-fachen Grundpreis
+local NEVER_SOLD = {MANURE = true, LIQUIDMANURE = true, DIGESTATE = true}
+
 ---Euro je Liter Hauptzutat: Produkte nach Abzug des Lohns, weniger die gestellten Nebenzutaten, gedeckelt
 local function perLiter(product, fee, price)
     local made, sides = 0, 0
@@ -91,7 +94,11 @@ local function perLiter(product, fee, price)
         end
     end
     local value = made * (1 - fee / 100) - sides
-    return math.max(0, math.min(value, AK.cfg("tollCap") * peakPrice(product.input)))
+    local cap = AK.cfg("tollCap") * peakPrice(product.input)
+    if NEVER_SOLD[product.input] then
+        cap = math.min(cap, AK.cfg("tollCap") * 0.4 * (basePrice(product.input) or 0))
+    end
+    return math.max(0, math.min(value, cap))
 end
 
 ---Lohn des Hofs fuer so viele Liter, zum Preis dieses Monats, auf den Euro
