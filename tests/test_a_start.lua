@@ -242,6 +242,53 @@ m:finish(MissionFinishState.SUCCESS)
 g_missionManager:dismissMission(m)
 check(c.steps[1].state == "paid" and sim.money(1) == 15430 and sim.money(2) > 0, "sein Abrechnen aendert den Vertrag nicht")
 
+-- Leihgeraete nach einem Neustart des Servers
+do
+    local function gear(id, file, farmId, state)
+        return {uniqueId = id, configFileName = file, propertyState = state or VehiclePropertyState.MISSION, getOwnerFarmId = function() return farmId end,
+            getIsBeingDeleted = function(self) return self.deleted end, delete = function(self) self.deleted = true end}
+    end
+    local old = g_currentMission.vehicleSystem
+    local tractor, drill, foreign, own = gear("v1", "traktor.xml", 2), gear("v2", "drille.xml", 2), gear("v3", "traktor.xml", 1),
+        gear("v4", "traktor.xml", 2, VehiclePropertyState.OWNED)
+    local list = {own, foreign, tractor, drill}
+    g_currentMission.vehicleSystem = {vehicles = list, getVehicleByUniqueId = function(_, id)
+        for _, v in ipairs(list) do if v.uniqueId == id then return v end end
+    end}
+    local function loaded(ids)
+        T.spawnedAgain = 0
+        return setmetatable({isServer = true, farmId = 2, status = MissionStatus.RUNNING, vehicles = {}, tryToAddMissingVehicles = true,
+            pendingVehicleUniqueIds = ids, vehiclesToLoad = {{filename = "traktor.xml"}, {filename = "drille.xml"}}, isTimedOut = function() return false end,
+            validate = function() return true end}, {__index = AbstractMission})
+    end
+    -- pausiert, noch nie gelaufen, wird gespeichert
+    local xml, mission = {}, loaded({"v1", "v2"})
+    mission:saveToXMLFile(xml, "")
+    check(#xml == 2 and mission.pendingVehicleUniqueIds == nil, "Speichern ohne Spieler: die Leihgeraete bleiben beim Auftrag")
+    mission:update(16)
+    check(#mission.vehicles == 2 and T.spawnedAgain == 0, "und keines kommt doppelt")
+    -- Spielstand, in dem die Verbindung schon fehlt
+    mission = loaded(nil)
+    mission:update(16)
+    check(#mission.vehicles == 2 and T.spawnedAgain == 0 and (mission.vehicles[1] == tractor or mission.vehicles[2] == tractor),
+        "verlorene Leihgeraete gehoeren wieder zum Auftrag")
+    mission:removeAccess()
+    check(tractor.deleted and drill.deleted and not own.deleted and not foreign.deleted, "nach dem Auftrag sind sie weg, eigene und fremde bleiben")
+    -- ein Geraet gehoert schon einem anderen Auftrag, das zweite gibt es nicht mehr
+    tractor.deleted = nil
+    local other = {vehicles = {tractor}}
+    table.insert(g_missionManager.missions, other)
+    mission = loaded(nil)
+    mission:update(16)
+    check(#mission.vehicles == 0 and T.spawnedAgain == 2, "Geraete anderer Auftraege bleiben dort, was fehlt, stellt das Spiel neu")
+    table.removeElement(g_missionManager.missions, other)
+    -- eines noch nicht geladen: nichts uebernehmen, solange gesucht wird
+    mission = loaded({"v1", "fehlt"})
+    mission:update(16)
+    check(#mission.vehicles == 1 and #mission.pendingVehicleUniqueIds == 1 and T.spawnedAgain == 0, "solange eines noch laedt, wird gewartet")
+    g_currentMission.vehicleSystem = old
+end
+
 -- das eigene Menue des Spiels: Schritte lassen sich dort nicht annehmen, aber abrechnen
 sim.act(1, "start", c, 2); sim.run(3000)
 sim.work(c, 2)

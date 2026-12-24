@@ -292,8 +292,32 @@ function AbstractMission:loadVehicles()
     end
 end
 function AbstractMission:getIsPrepared() return not self.spawnedVehicles or #self.vehiclesToLoad == #self.vehicles end
+-- wie im Spiel: gespeicherte Geraete suchen, fehlende neu dazustellen
+function AbstractMission:findVehicles()
+    for i = #(self.pendingVehicleUniqueIds or {}), 1, -1 do
+        local v = g_currentMission.vehicleSystem:getVehicleByUniqueId(self.pendingVehicleUniqueIds[i])
+        if v ~= nil then
+            table.remove(self.pendingVehicleUniqueIds, i)
+            table.insert(self.vehicles, v)
+        end
+    end
+    if self.pendingVehicleUniqueIds ~= nil and #self.pendingVehicleUniqueIds == 0 then self.pendingVehicleUniqueIds = nil end
+    if self.tryToAddMissingVehicles and self.pendingVehicleUniqueIds == nil then
+        for _, info in ipairs(#self.vehicles ~= #self.vehiclesToLoad and self.vehiclesToLoad or {}) do
+            local found = false
+            for _, v in ipairs(self.vehicles) do found = found or v.configFileName == info.filename end
+            if not found then self:spawnVehicle(info) end
+        end
+        self.tryToAddMissingVehicles = false
+    end
+end
+function AbstractMission:spawnVehicle(info) T.spawnedAgain = (T.spawnedAgain or 0) + 1 end
+function AbstractMission:saveToXMLFile(xmlFile, key)
+    for _, v in ipairs(self.vehicles) do table.insert(xmlFile, v.uniqueId) end
+end
 -- T.preparingHangs: die Vorbereitung wird nie fertig
 function AbstractMission:update(dt)
+    self:findVehicles()
     if self.status == MissionStatus.PREPARING and not T.preparingHangs then
         if self:getIsPrepared() then self.status = MissionStatus.RUNNING end
         if self.failedToLoadVehicles then self:finish(MissionFinishState.FAILED) end

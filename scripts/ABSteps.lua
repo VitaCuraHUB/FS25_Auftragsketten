@@ -781,6 +781,89 @@ AK.hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
 end, "AbstractMission.dismiss")
 
 ---------------------------------------------------------------------------------------------------
+-- Haken: Leihgeraete nach dem Laden eines Spielstands. Das Spiel sucht sie erst, wenn der Auftrag das erste Mal laeuft. Ein Server, der
+-- ohne Spieler pausiert, kommt nicht dazu und speichert den Auftrag dann ohne Geraete. Beim naechsten Beitritt stellt das Spiel neue
+-- dazu, und die alten bleiben fuer immer stehen.
+---------------------------------------------------------------------------------------------------
+
+---die gespeicherten Geraete suchen, wie AbstractMission:update
+local function findSavedVehicles(mission)
+    local pending = mission.pendingVehicleUniqueIds
+    for i = #(pending or {}), 1, -1 do
+        local vehicle = g_currentMission.vehicleSystem:getVehicleByUniqueId(pending[i])
+        if vehicle ~= nil then
+            table.remove(pending, i)
+            table.insert(mission.vehicles, vehicle)
+        end
+    end
+    if pending ~= nil and #pending == 0 then
+        mission.pendingVehicleUniqueIds = nil
+    end
+end
+
+---Leihgeraet, das zu keinem Auftrag gehoert
+local function isStray(vehicle)
+    if vehicle.propertyState ~= VehiclePropertyState.MISSION or vehicle:getIsBeingDeleted() then
+        return false
+    end
+    for _, m in ipairs(g_missionManager.missions) do
+        for _, v in ipairs(m.vehicles or {}) do
+            if v == vehicle then
+                return false
+            end
+        end
+        for _, id in ipairs(m.pendingVehicleUniqueIds or {}) do
+            if id == vehicle.uniqueId then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+---Fehlende Geraete aus denen nehmen, die der Hof noch hat: so ein Spielstand ist schon ohne Verbindung gespeichert
+local function adoptVehicles(mission)
+    for _, info in ipairs(mission.vehiclesToLoad or {}) do
+        local isThere = false
+        for _, v in ipairs(mission.vehicles) do
+            isThere = isThere or v.configFileName == info.filename
+        end
+        for _, v in ipairs(isThere and {} or g_currentMission.vehicleSystem.vehicles) do
+            if v.configFileName == info.filename and v:getOwnerFarmId() == mission.farmId and isStray(v) then
+                table.insert(mission.vehicles, v)
+                AK.log("Leihgeraet %s gehoert wieder zu seinem Auftrag (Hof %d)", info.filename, mission.farmId)
+                break
+            end
+        end
+    end
+end
+
+AK.hookOverwrite(AbstractMission, "update", function(self, superFunc, ...)
+    if self.isServer and self.tryToAddMissingVehicles and AK.isInitialized then
+        local ok, err = pcall(function()
+            findSavedVehicles(self)
+            if self.pendingVehicleUniqueIds == nil then
+                adoptVehicles(self)
+            end
+        end)
+        if not ok then
+            AK.log("Fehler (Leihgeraete suchen): %s", tostring(err))
+        end
+    end
+    return superFunc(self, ...)
+end, "AbstractMission.update")
+
+AK.hookOverwrite(AbstractMission, "saveToXMLFile", function(self, superFunc, ...)
+    if self.pendingVehicleUniqueIds ~= nil then
+        local ok, err = pcall(findSavedVehicles, self)
+        if not ok then
+            AK.log("Fehler (Leihgeraete speichern): %s", tostring(err))
+        end
+    end
+    return superFunc(self, ...)
+end, "AbstractMission.saveToXMLFile")
+
+---------------------------------------------------------------------------------------------------
 -- Haken: Felder laufender Vertraege gehoeren dem Vertrag
 ---------------------------------------------------------------------------------------------------
 
