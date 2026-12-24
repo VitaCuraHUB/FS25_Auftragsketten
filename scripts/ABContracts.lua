@@ -13,7 +13,7 @@ AK.registerDefaults({
 })
 
 local HISTORY_SIZE = 20
-local GROWTH_SECONDS = 5    -- so lange nach dem Wachstum ist das Feld sicher gemessen (im Spiel dauerte es ueber 4,5 Sekunden)
+local GROWTH_SECONDS = 10   -- so lange warten nach dem Wachstum: im Spiel zeigte das Feld noch 4,5 Sekunden nach dem Monatswechsel den alten Zustand
 local FIELD_SECONDS = 10    -- so lange nach dem Abrechnen kann das Feld noch den alten Zustand zeigen
 
 local OVER = {paid = true, skipped = true, missed = true, failed = true}
@@ -540,22 +540,21 @@ local function getFinalBonus(c, state)
     return 0
 end
 
----bonusPaid und heldPaid stehen vor dem Zahlen: nichts kommt doppelt
+---Bonus und zurueckgehaltenen Lohn zahlen. Beide Merker stehen vor dem Zahlen: nichts kommt doppelt
 local function payOut(c, state)
-    local held = c.heldPaid and 0 or c.heldMoney
-    c.heldPaid = true
-    if not c.bonusPaid then
-        c.bonusPaid = true
-        c.bonus = getFinalBonus(c, state)
+    if c.bonusPaid then
+        return
     end
+    c.bonusPaid, c.heldPaid = true, true
+    c.bonus = getFinalBonus(c, state)
     if c.shared then
         for _, share in ipairs(AK.splitBonus(c, c.bonus)) do
             AK.pay(share.farmId, share.amount)
         end
     elseif state == "done" and c.vehicle ~= nil then
-        AK.giveVehicle(c.farmId, c.vehicle, held + c.bonus)     -- das Geld gibt es nur, wenn das Fahrzeug nicht kommen kann
+        AK.giveVehicle(c.farmId, c.vehicle, c.heldMoney + c.bonus)     -- das Geld gibt es nur, wenn das Fahrzeug nicht kommen kann
     else
-        AK.pay(c.farmId, held + c.bonus)
+        AK.pay(c.farmId, c.heldMoney + c.bonus)
     end
 end
 
