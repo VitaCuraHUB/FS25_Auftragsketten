@@ -5,9 +5,18 @@ normal game contract (same reward per hectare, same progress bar, same saving an
 code). The mod links them, starts follow-up steps and pays a **chain bonus** when the whole chain
 is done.
 
-> Status: **0.1.0, early version.** Tested on a dedicated server (loading, offers, saving); the
-> player side (menu tags, lease question, follow-up steps, bonus) is not tested yet. Use at your
-> own risk; back up your savegame.
+> Status: tested on a dedicated server and in the game with one player (accept, lease, follow-up steps,
+> bonus, vehicle reward, save and load in the middle of a chain). Season and grass chains and several
+> players at the same time are only tested in part. Use at your own risk; back up your savegame.
+
+## 0.4.0
+
+- Contract details: chain, big contract and vehicle lines are at the top (the game cuts the list off), with the progress of a running chain.
+- Messages say who on the farm accepted or collected a contract (name known from the request only); hint that several players can work on a big contract in parallel.
+- An expired follow-up offer no longer fails the chain: it is offered again until the waiting limit, then skipped (optional) or ended with bonus.
+- Vehicle reward: no extra money after a server restart; the players collect dialog says the pay is the vehicle; farm roles of FS25_ServerRules are respected.
+- Big contracts only on fields of the same size class (shared leased vehicles).
+- Sowing steps appear by themselves: the game only offers sowing on fields with a planned crop, so the mod plans a crop that is in season after plowing or cultivating.
 
 ## What you get
 

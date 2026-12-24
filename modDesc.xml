@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="114">
     <author>FS25_Auftragsketten contributors</author>
-    <version>0.3.8.0</version>
+    <version>0.4.0.0</version>
     <title>
         <en>Contract Chains</en>
         <de>Auftragsketten</de>
@@ -9,20 +9,26 @@
     <description>
         <en><![CDATA[Bigger contracts with several steps - built from the game's own contracts.
 
-- Big contracts over 2-3 neighbouring fields (one contract, one bonus)
-- Chains on one field: prepare a field (stones, plow/cultivate, sow), a whole season (sow, fertilize, weeds, harvest) or grass (mow, ted, bale, wrap)
-- Every step pays the normal game reward; finishing the whole chain pays a chain bonus (default 25 %)
-- Size tags in the contracts menu: [Small] [Medium] [Large] [Chain 2/3] and a balanced mix of sizes
+- Big contracts over 2-4 fields with the same work: accept one field = all fields start; several players can work in parallel
+- Chains on one or two fields: prepare a field (stones, plow/cultivate, sow), a whole season (sow, fertilize, weeds, harvest) or grass (mow, ted, bale, wrap)
+- Every step pays the game reward; finishing the whole chain pays a chain bonus (25 %, 35 % or 50 % by size)
+- [Vehicle]: the contract or chain gives a vehicle instead of money - the vehicle replaces the whole pay (all steps and bonus)
+- [Top]: this contract pays especially well
+- Size tags: [Small] [Medium] [Large] [Chain 2/3] [4 fields]
+- You see who on your farm accepted or collected a contract
 - Question before leasing vehicles, with a check of the shop spawn place
 
 All values come from the server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Multiplayer and dedicated server.]]></en>
-        <de><![CDATA[Groessere Auftraege mit mehreren Schritten - gebaut aus den Auftraegen des Spiels.
+        <de><![CDATA[Größere Aufträge mit mehreren Schritten - gebaut aus den Aufträgen des Spiels.
 
-- Grossauftraege ueber 2-3 benachbarte Felder (ein Auftrag, ein Bonus)
-- Ketten auf einem Feld: Feld herrichten (Steine, Pfluegen/Grubbern, Saeen), eine ganze Saison (Saeen, Duengen, Unkraut, Ernten) oder Gras (Maehen, Wenden, Pressen, Wickeln)
-- Jeder Schritt zahlt den normalen Spiel-Lohn; wer die ganze Kette schafft, bekommt einen Kettenbonus (Standard 25 %)
-- Groessen im Auftragsmenue: [Klein] [Mittel] [Gross] [Kette 2/3] und ein ausgewogener Groessen-Mix
-- Rueckfrage vor dem Mieten von Leihgeraeten, mit Pruefung des Ausgabeplatzes am Shop
+- Großaufträge über 2-4 Felder mit gleicher Arbeit: ein Feld annehmen = alle Felder starten; mehrere Spieler können gleichzeitig arbeiten
+- Ketten auf ein oder zwei Feldern: Feld herrichten (Steine, Pflügen/Grubbern, Säen), eine ganze Saison (Säen, Düngen, Unkraut, Ernten) oder Gras (Mähen, Wenden, Pressen, Wickeln)
+- Jeder Schritt zahlt den Spiel-Lohn; wer die ganze Kette schafft, bekommt einen Kettenbonus (25, 35 oder 50 % je nach Größe)
+- [Fahrzeug]: Auftrag oder Kette bringt ein Fahrzeug statt Geld - das Fahrzeug ersetzt den ganzen Lohn (alle Schritte und Bonus)
+- [Top]: dieser Auftrag zahlt besonders gut
+- Größen: [Klein] [Mittel] [Groß] [Kette 2/3] [4 Felder]
+- Du siehst, wer an deinem Hof einen Auftrag angenommen oder abgerechnet hat
+- Rückfrage vor dem Mieten von Leihgeräten, mit Prüfung des Ausgabeplatzes am Shop
 
 Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Mehrspieler und Dedicated Server.]]></de>
     </description>

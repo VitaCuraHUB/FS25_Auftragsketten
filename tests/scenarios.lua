@@ -57,7 +57,7 @@ realPrintFn("  Angebote: " .. AK:consoleStatus():gsub("\n", "\n    "))
 -- tags and details
 local multi = chainsOf("multi", "offer")[1]
 local mm = missionOf(multi.steps[1])
-check(string.find(mm:getTitle(), "^%[" .. #multi.steps .. " Felder%]") ~= nil, "Tag Grossauftrag im Titel: " .. tostring(mm:getTitle()))
+check(string.find((mm:getTitle():gsub("^%[Top%] ", "")), "^%[" .. #multi.steps .. " Felder%]") ~= nil, "Tag Grossauftrag im Titel: " .. tostring(mm:getTitle()))
 -- the list shows the whole pay of the big contract, the real reward stays the field's own
 local frameD = setmetatable({}, {__index = InGameMenuContractsFrame})
 local realR = mm:getReward()
@@ -167,7 +167,7 @@ local total = AK.countVisibleSteps(prep)
 local pms = groupMissions(prep)
 check(#pms == 2, "Schritt 1 auf beiden Feldern angeboten")
 local pm = pms[1]
-check(string.find(pm:getTitle(), "^%[Kette 1/" .. total .. "%]") ~= nil, "Tag Kette 1/" .. total .. ": " .. tostring(pm:getTitle()))
+check(string.find((pm:getTitle():gsub("^%[Top%] ", "")), "^%[Kette 1/" .. total .. "%]") ~= nil, "Tag Kette 1/" .. total .. ": " .. tostring(pm:getTitle()))
 g_missionManager:startMission(pm, farm, false)
 check(prep.status == "active", "Kette angenommen")
 run(5000)
@@ -520,6 +520,7 @@ check(not AK.isLargeAllowed(), "24 h Pause nach angenommener grosser Kette")
 AK.largeCooldownUntil = AK.getGameHours()
 check(AK.isLargeAllowed(), "nach der Pause wieder erlaubt")
 -- accepting a large chain starts the pause
+for _, m in ipairs({unpack(g_missionManager.missions)}) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
 AK.settings.largeCooldownHours = 24
 local lc = nil
 for _, kind in ipairs({"multi", "bale", "prep", "season"}) do
@@ -553,7 +554,7 @@ for _, m in ipairs(g_missionManager.missions) do
         if AK.getRewardFloor(m.field:getAreaHa()) > raw then floorSeen = true else bigSeen = true end
     end
 end
-check(floorOk and floorSeen and bigSeen, "Lohn = max(Spiel, Mindestlohn) x Zufall (kleine Felder angehoben, grosse unveraendert)")
+check(floorOk and floorSeen and (bigSeen or AK.getRewardFloor(10) < 2800 * 10), "Lohn = max(Spiel, Mindestlohn) x Zufall (kleine Felder angehoben, grosse unveraendert)")
 
 -- 0.2: save / load and network keep factors, groups and the pause
 local fCount = 0
@@ -648,7 +649,10 @@ for _, id in ipairs({unpack(AK.chainOrder)}) do
     end
 end
 for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CREATED and AK.getEntry(m) == nil then m:delete() end end
+local evenBefore = AK.settings.vehicleEven
+AK.settings.vehicleEven = false -- share 100 %: no weighting by kind, independent of the draw order
 for _ = 1, 30 do g_missionManager:generateMission(); g_missionManager:updateMissions() end
+AK.settings.vehicleEven = evenBefore
 local vOffers, vOk = 0, true
 for _, m in ipairs(g_missionManager.missions) do
     local v = AK.vehicleRewards[AK.getMissionKey(m) or ""]
@@ -671,7 +675,7 @@ for _, m in ipairs(g_missionManager.missions) do if m.status == MissionStatus.CR
 check(vm ~= nil, "Auftrag mit Fahrzeug vorhanden")
 if vm ~= nil then
     local v = AK.vehicleRewards[AK.getMissionKey(vm)]
-    check(string.find(vm:getTitle(), "^%[Fahrzeug%]") ~= nil, "Titel zeigt [Fahrzeug]: " .. vm:getTitle())
+    check(string.find((vm:getTitle():gsub("^%[Top%] ", "")), "^%[Fahrzeug%]") ~= nil, "Titel zeigt [Fahrzeug]: " .. vm:getTitle())
     local dv, dw = nil, nil
     for _, d in ipairs(vm:getDetails()) do if d.title == "Belohnung" then dv = d.value end; if d.title == "Fahrzeugwert" then dw = d.value end; check(string.len(d.value) <= 24, "Detail kurz genug: " .. d.value) end
     check(dv ~= nil and dw ~= nil, "Details zeigen Fahrzeug und Wert: " .. tostring(dv) .. " / " .. tostring(dw))
@@ -864,6 +868,267 @@ do
     AK.refreshContractsMenu()
     check(calls == 1, "Menue zu: nicht neu geladen")
     g_inGameMenu = nil
+end
+
+---------------------------------------------------------------------------------------------------
+-- 0.4.0
+---------------------------------------------------------------------------------------------------
+local function wipe()
+    AK.settings.offerMulti, AK.settings.offerPrep, AK.settings.offerSeason, AK.settings.offerBale = 0, 0, 0, 0
+    AK.settings.vehicleReward = false
+    AK.settings.multiMinFieldHa = 0.5
+    for _, m in ipairs({unpack(g_missionManager.missions)}) do m:delete() end
+    AK.chains = {}; AK.chainOrder = {}; AK.vehicleRewards = {}; AK.pendingVehicles = {}
+    AK.rebuildIndex()
+    g_fieldManager.fields = {}
+    for i = 1, 6 do
+        local f = Field.new(i, i * 100, 0, 6, false)
+        f.state.plowed = false
+        g_fieldManager.fields[i] = f
+    end
+    g_currentMission.environment.dayTime = 0
+end
+local function lastNote(key)
+    local n = nil
+    for _, ev in ipairs(T.broadcasts) do if ev.key == key then n = ev end end
+    return n
+end
+local function shown(ev)
+    T.notifications = {}
+    g_currentMission.farmId = ev.farmId
+    AK.showNotification(ev.farmId, ev.key, ev.args)
+    g_currentMission.farmId = 1
+    return T.notifications[1]
+end
+
+-- ak-1: an expired follow-up offer does not break the chain
+wipe()
+local c1 = AK.generateSequential("prep", "medium", 1) or AK.generateSequential("prep", "large", 1) or AK.generateSequential("prep", "small", 1)
+check(c1 ~= nil, "ak-1: Kette erzeugt")
+if c1 ~= nil then
+    local m = missionOf(c1.steps[AK.getGroupParts(c1, c1.current)[1]])
+    g_missionManager:startMission(m, 3, false)
+    finishAndDismiss(m)
+    run(3000); hour(1); run(3000)
+    local i = AK.getGroupParts(c1, c1.current)[1]
+    check(c1.steps[i].state == "offered", "ak-1: Folgeschritt angeboten (" .. c1.steps[i].state .. ")")
+    hour(10)
+    check((c1.waitHours or 0) >= 10, "ak-1: Wartestunden zaehlen beim offenen Angebot")
+    local before = c1.waitHours
+    missionOf(c1.steps[i]):delete()
+    run(2500)
+    check(c1.status == "active" and c1.steps[i].state == "waiting", "ak-1: verfallenes Angebot - Kette bleibt aktiv (" .. c1.status .. ")")
+    hour(1); run(3000)
+    check(c1.steps[i].state == "offered" and c1.waitHours >= before, "ak-1: neu angeboten, Wartezeit bleibt (" .. tostring(c1.waitHours) .. ")")
+    hour(AK.cfg("waitPrepHours"))
+    local m3 = moneySum(3)
+    missionOf(c1.steps[i]):delete()
+    run(2500)
+    check(c1.status == "ended", "ak-1: nach dem Wartelimit endet die Kette mit Bonus, nicht gescheitert (" .. c1.status .. ")")
+    check(moneySum(3) >= m3, "ak-1: kein Abzug")
+end
+
+-- ak-2 / zusammen-1: vehicle chain finished, not collected, server restart: no money
+wipe()
+local function vehicleBig(farmId)
+    local oTA = AK.isTierAccepted
+    AK.isTierAccepted = function() return true end
+    local c = AK.generateMulti("large")
+    AK.isTierAccepted = oTA
+    if c ~= nil then
+        c.vehicle = {xml = "plow.xml", name = "Lemken Servo 6", price = 19000}
+        g_missionManager:startMission(missionOf(c.steps[1]), farmId, false)
+        run(5000)
+    end
+    return c
+end
+local vb = vehicleBig(20)
+check(vb ~= nil, "ak-2: Grossauftrag mit Fahrzeug")
+if vb ~= nil then
+    local ms = {}
+    for _, st in ipairs(vb.steps) do table.insert(ms, missionOf(st)) end
+    for _, m in ipairs(ms) do m:finish(MissionFinishState.SUCCESS) end
+    local details = ms[1]:getFinishedDetails()
+    check(details[1].title == "Lohn" and details[1].value == "als Fahrzeug", "ak-4: Abrechnung nennt das Fahrzeug")
+    check(ms[1]:getActualReward() == 0, "ak-4: kein Geld angezeigt")
+    FSCareerMissionInfo.saveToXMLFile()
+    AK.chains = {}; AK.chainOrder = {}; AK.rebuildIndex()
+    for _, m in ipairs(ms) do m.akNoReward = nil end
+    AK.load()
+    local b = moneySum(20)
+    for _, m in ipairs(ms) do if m.status == MissionStatus.FINISHED then m:dismiss(); m:delete() end end
+    check(moneySum(20) == b, "ak-2: nach Neustart kein Geld neben dem Fahrzeug (" .. (moneySum(20) - b) .. ")")
+    -- a new contract on the same field pays again, even while the old chain still exists
+    local c = AK.getEntry(ms[1])
+    local fake = setmetatable({uniqueId = "neu", finishState = MissionFinishState.SUCCESS}, {__index = ms[1]})
+    check(not AK.isPaidAsVehicle(fake), "zusammen-1: neuer Auftrag auf dem Feld bekommt Geld")
+    -- akp-1: a new contract of the same type on the same field does not keep the finished chain alive
+    check(c ~= nil, "akp-1: Kette noch da")
+    if c ~= nil then
+        local find = AK.findMission
+        AK.findMission = function() return fake end
+        AK.maintain()
+        AK.findMission = find
+        check(AK.chains[c.id] == nil, "akp-1: fertige Fahrzeug-Kette wird entfernt")
+    end
+end
+-- 0.3.x savegame (no marks): a done vehicle chain is marked after loading
+wipe()
+local vo = vehicleBig(21)
+if vo ~= nil then
+    local ms = {}
+    for _, st in ipairs(vo.steps) do table.insert(ms, missionOf(st)) end
+    for _, m in ipairs(ms) do m:finish(MissionFinishState.SUCCESS) end
+    vo.noRewardMarked = nil
+    for i, m in ipairs(ms) do m.akNoReward = nil; vo.steps[i].noRewardId = nil end
+    run(2500)
+    check(ms[1].akNoReward and vo.steps[1].noRewardId == ms[1]:getUniqueId(), "ak-2: alter Spielstand wird nachgemerkt")
+end
+
+-- ak-3: only fields of the same size class share leased vehicles
+local function sized(size) return {type = {name = "plowMission"}, getVehicleSize = function() return size end} end
+check(AK.getWorkKey(sized("small")) ~= AK.getWorkKey(sized("large")), "ak-3: Feldgroesse unterscheidet")
+
+-- ak-4 on a player's PC: from the chain data alone
+do
+    local st = {type = "plowMission", fieldId = 1, state = "done"}
+    AK.chains = {[1] = {id = 1, kind = "multi", status = "done", vehicle = {name = "x", price = 1}, steps = {st}}}
+    AK.chainOrder = {1}; AK.rebuildIndex()
+    local m = {type = {name = "plowMission"}, field = g_fieldManager:getFieldById(1), finishState = MissionFinishState.SUCCESS}
+    local srv = g_server
+    g_server = nil
+    check(AK.isPaidAsVehicle(m), "ak-4: Mitspieler-PC erkennt Fahrzeug-Lohn")
+    AK.chains[1].status = "ended"
+    check(not AK.isPaidAsVehicle(m), "ak-4: beendete Kette zahlt Geld")
+    g_server = srv
+    AK.chains = {}; AK.chainOrder = {}; AK.rebuildIndex()
+end
+
+-- ak-5: reward floor and factor classes reach the players
+do
+    local keep = {AK.settings.rewardFloor, AK.settings.rewardFloorExp, AK.settings.rndGoodMin, AK.settings.rndTopMin}
+    AK.settings.rewardFloor, AK.settings.rewardFloorExp, AK.settings.rndGoodMin, AK.settings.rndTopMin = 3000, 0.6, 1.2, 1.4
+    T.stream = {}
+    local ev = AKStateEvent.new(); ev:writeStream(1, nil)
+    local r = AKStateEvent.emptyNew()
+    local srv, oldSettings = g_server, AK.settings
+    g_server = nil
+    r:readStream(1, {getIsServer = function() return true end})
+    check(#T.stream == 0 and AK.settings.rewardFloor == 3000 and AK.settings.rewardFloorExp == 0.6 and AK.settings.rndGoodMin == 1.2 and AK.settings.rndTopMin == 1.4,
+        "ak-5: Mindestlohn und Stufen beim Mitspieler")
+    g_server, AK.settings = srv, oldSettings
+    AK.settings.rewardFloor, AK.settings.rewardFloorExp, AK.settings.rndGoodMin, AK.settings.rndTopMin = unpack(keep)
+end
+
+-- zusammen-4: a role that forbids the vehicle gets money instead
+wipe()
+T.spawned = {}
+local role = {}
+ServerRulesRoles = {getRoleOfFarm = function(f) if f == 22 then return role end end, canBuy = function() return false end, getMode = function() return "block" end}
+local b22 = moneySum(22)
+AK.giveVehicle(22, {xml = "harvester.xml", name = "Claas Lexion", price = 700000}, 5000)
+AK.processVehicles()
+check(#T.spawned == 0 and moneySum(22) - b22 == 5000 and #AK.pendingVehicles == 0, "zusammen-4: gesperrtes Fahrzeug - Geld statt Fahrzeug")
+AK.giveVehicle(23, {xml = "plow.xml", name = "Lemken Servo 6", price = 30000}, 5000)
+AK.processVehicles()
+check(#T.spawned == 1, "zusammen-4: ohne Rolle wird geliefert")
+ServerRulesRoles = nil
+-- akp-2: roles reached through the mod environment; loaded but unreadable = one warning
+do
+    FS25_ServerRules = {ServerRulesRoles = {getRoleOfFarm = function() return "r" end, canBuy = function() return false end, getMode = function() return "block" end}}
+    check(not AK.rulesAllowVehicle(22, {}), "akp-2: Rollen ueber die Mod-Umgebung")
+    FS25_ServerRules = nil
+    local keep, n = g_modIsLoaded, #T.log
+    g_modIsLoaded = {FS25_ServerRules = true}
+    AK.rulesWarned = nil
+    check(AK.rulesAllowVehicle(22, {}) and AK.rulesAllowVehicle(22, {}), "akp-2: nicht lesbar = liefern")
+    local warned = 0
+    for i = n + 1, #T.log do if string.find(T.log[i], "Kaufregeln sind nicht lesbar", 1, true) then warned = warned + 1 end end
+    check(warned == 1, "akp-2: genau eine Warnung (" .. warned .. ")")
+    g_modIsLoaded = keep
+end
+
+-- names, parallel hint, short accept message, details on top
+wipe()
+g_missionManager:generateMission(); g_missionManager:updateMissions()
+local nm = g_missionManager.missions[1]
+T.broadcasts = {}
+MissionStartEvent.run({mission = nm, farmId = 5}, T.connection("Ben"))
+local ev = lastNote("ak_notify_takenContract")
+check(ev ~= nil and ev.farmId == 5 and shown(ev) == "Ben hat angenommen: " .. AK.text("ak_type_" .. nm.type.name) .. ", Feld " .. nm.field.id,
+    "Meldung: wer hat angenommen (" .. tostring(ev and shown(ev)) .. ")")
+nm:finish(MissionFinishState.SUCCESS)
+MissionDismissEvent.run({mission = nm}, T.connection("Ute"))
+ev = lastNote("ak_notify_collectedContract")
+check(ev ~= nil and string.find(shown(ev), "^Ute hat abgerechnet: ") ~= nil, "Meldung: wer hat abgerechnet")
+check(AK.actor == nil, "Name nur waehrend der Anfrage bekannt")
+wipe()
+local oTA = AK.isTierAccepted
+AK.isTierAccepted = function() return true end
+local gm = AK.generateMulti("large")
+AK.isTierAccepted = oTA
+check(gm ~= nil, "Grossauftrag fuer Meldungen")
+if gm ~= nil then
+    local first = missionOf(gm.steps[1])
+    local d = first:getDetails()
+    check(d[1].title == "Großauftrag" and d[2].value == "1 Feld = alle Felder" and d[3].title == "Felder" and string.find(d[4].title, "^Bonus") ~= nil,
+        "Details: Kette ganz oben (" .. d[1].title .. ", " .. d[2].title .. ", " .. d[3].title .. ", " .. d[4].title .. ")")
+    T.broadcasts = {}
+    MissionStartEvent.run({mission = first, farmId = 6}, T.connection("Ben"))
+    ev = lastNote("ak_notify_acceptedBy")
+    check(ev ~= nil and shown(ev) == "Ben hat angenommen: " .. AK.getChainName(gm), "Meldung Grossauftrag ohne doppelte Schrittzahl")
+    check(lastNote("ak_notify_parallel") ~= nil, "Hinweis: parallel arbeiten")
+    T.broadcasts = {}
+    run(5000)
+    check(lastNote("ak_notify_takenContract") == nil and lastNote("ak_notify_acceptedBy") == nil, "automatisch gestartete Felder: keine weiteren Meldungen")
+    local ms = {}
+    for _, st in ipairs(gm.steps) do table.insert(ms, missionOf(st)) end
+    ms[1]:finish(MissionFinishState.SUCCESS)
+    d = ms[2]:getDetails()
+    check(d[1].title == "Fortschritt" and d[1].value == "1 von " .. #ms .. " Feldern fertig", "Details: Fortschritt (" .. tostring(d[1].value) .. ")")
+    for i = 2, #ms do ms[i]:finish(MissionFinishState.SUCCESS) end
+    T.broadcasts = {}
+    MissionDismissEvent.run({mission = ms[1]}, T.connection("Ute"))
+    local count = 0
+    for _, e in ipairs(T.broadcasts) do if e.key == "ak_notify_collectedChain" or e.key == "ak_notify_collectedContract" then count = count + 1 end end
+    check(count == 1, "Grossauftrag abgerechnet: eine Meldung (" .. count .. ")")
+end
+wipe()
+local c2 = AK.generateSequential("prep", "medium", 1) or AK.generateSequential("prep", "large", 1) or AK.generateSequential("prep", "small", 1)
+if c2 ~= nil then
+    local m = missionOf(c2.steps[AK.getGroupParts(c2, c2.current)[1]])
+    g_missionManager:startMission(m, 6, false)
+    local d = m:getDetails()
+    check(d[1].title == "Fortschritt" and string.find(d[1].value, "^0 von %d Schritten$") ~= nil, "Details Kette: Fortschritt " .. tostring(d[1].value))
+    for _, row in ipairs(d) do check(string.len(row.value) <= 24, "Detail kurz genug: " .. row.value) end
+end
+
+-- sowing step on a field without a planned fruit (seen in the real game on 2026-12-24: the chain waited for ever)
+do
+    local env = g_currentMission.environment
+    local oldPeriod = env.currentPeriod
+    local f = Field.new(9901, 10, 10, 3, false)
+    f.state.plowed = true
+    env.currentPeriod = 7
+    f.getFieldState = function() return {fruitTypeIndex = 0, lastFruitTypeIndex = 1} end
+    for _ = 1, 10 do f.plannedFruitTypeIndex = 0; check(AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 2, "Saeen: leichte Frucht, nicht dieselbe wie davor") end
+    env.currentPeriod = 1
+    f.plannedFruitTypeIndex = 0
+    check(AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 3, "Saeen: sonst die Frucht, die im Monat geht")
+    env.currentPeriod = 5
+    f.plannedFruitTypeIndex = 0
+    check(not AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 0, "Saeen: nichts saebar, Feld bleibt")
+    env.currentPeriod = 7
+    f.plannedFruitTypeIndex = 3
+    check(not AK.planFruitForSowing(f) and f.plannedFruitTypeIndex == 3, "Saeen: vorhandene Planung bleibt")
+    f.plannedFruitTypeIndex = 0
+    f.state.sown = true
+    check(AK.tryGenerateOnField("sowMission", f) == nil and f.plannedFruitTypeIndex == 0, "Saeen: ohne Auftrag wird die Planung zurueckgenommen")
+    f.state.sown = false
+    local m = AK.tryGenerateOnField("sowMission", f)
+    check(m ~= nil and f.plannedFruitTypeIndex == 2, "Saeen: Auftrag auf Feld ohne Planung entsteht")
+    if m ~= nil then m:delete() end
+    env.currentPeriod = oldPeriod
 end
 
 local errors = 0

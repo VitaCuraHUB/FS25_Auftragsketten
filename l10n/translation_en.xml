@@ -72,7 +72,7 @@
         <text name="ak_lease_yes" text="Yes, lease"/>
         <text name="ak_lease_no" text="No"/>
 
-        <text name="ak_notify_accepted" text="Contract chain accepted: %s (%s steps)"/>
+        <text name="ak_notify_accepted" text="Accepted: %s (%s steps)"/>
         <text name="ak_notify_partDone" text="%s: field done, %s left"/>
         <text name="ak_notify_fieldNext" text="%s: field %s done - please go on to field %s (%s left)"/>
         <text name="ak_notify_stepDone" text="%s: step done! Please collect it in the contracts menu - the next step follows when the field is ready"/>
@@ -86,5 +86,18 @@
         <text name="ak_notify_vehicleBlocked" text="Reward %s: the spawn place at the shop is blocked - please move vehicles away."/>
         <text name="ak_notify_vehicleMoney" text="Reward %s not possible - %s paid instead."/>
         <text name="ak_notify_limit" text="At most %s contract chains at the same time - please finish one first."/>
+        <text name="ak_notify_acceptedMulti" text="Accepted: %s"/>
+        <text name="ak_notify_acceptedBy" text="%s accepted: %s"/>
+        <text name="ak_notify_parallel" text="Tip: several players can work on the fields at the same time."/>
+        <text name="ak_notify_takenContract" text="%s accepted: %s, field %s"/>
+        <text name="ak_notify_takenChain" text="%s accepted: %s"/>
+        <text name="ak_notify_collectedContract" text="%s collected: %s, field %s"/>
+        <text name="ak_notify_collectedChain" text="%s collected: %s"/>
+        <text name="ak_contract" text="contract"/>
+        <text name="ak_details_progress" text="Progress"/>
+        <text name="ak_details_progressFields" text="%d of %d fields done"/>
+        <text name="ak_details_progressSteps" text="%d of %d steps"/>
+        <text name="ak_details_payAs" text="Reward"/>
+        <text name="ak_details_payAsVehicle" text="as vehicle"/>
     </texts>
 </l10n>

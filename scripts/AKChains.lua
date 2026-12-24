@@ -211,7 +211,58 @@ end
 -- with the field we want)
 ---------------------------------------------------------------------------------------------------
 
+-- fruits every common seed drill or planter can sow: preferred for our sowing step
+AK.EASY_SEED = {WHEAT = true, BARLEY = true, OAT = true, CANOLA = true, SORGHUM = true, MAIZE = true, SOYBEAN = true, SUNFLOWER = true}
+
+---the game refuses every sowing contract on a field without a planned fruit (plannedFruitTypeIndex 0). After our
+-- plowing step that is the normal case, so the chain would wait until it gives up. Pick a fruit that can be sown now.
+-- Returns true if the field got a fruit (the caller takes it back when no contract came out of it).
+function AK.planFruitForSowing(field)
+    local unknown = FruitType ~= nil and FruitType.UNKNOWN or 0
+    if field == nil or type(field.plannedFruitTypeIndex) ~= "number" or field.plannedFruitTypeIndex ~= unknown
+        or g_fruitTypeManager == nil or g_fruitTypeManager.getFruitTypes == nil then
+        return false
+    end
+    local env = g_currentMission ~= nil and g_currentMission.environment or nil
+    local period = env ~= nil and env.currentPeriod or nil
+    local last = nil
+    if field.getFieldState ~= nil then
+        local okState, state = pcall(field.getFieldState, field)
+        last = okState and type(state) == "table" and state.lastFruitTypeIndex or nil
+    end
+    -- best group first: easy to sow and not the same fruit as before, then easy, then the rest
+    local groups = {{}, {}, {}}
+    for _, ft in pairs(g_fruitTypeManager:getFruitTypes() or {}) do
+        if ft.allowsSeeding and ft.useForFieldMissions and ft.index ~= nil and ft.index ~= unknown then
+            local ok, can = true, true
+            if period ~= nil and ft.getIsPlantableInPeriod ~= nil then
+                ok, can = pcall(ft.getIsPlantableInPeriod, ft, period)
+            end
+            if ok and can then
+                local g = not AK.EASY_SEED[ft.name or ""] and 3 or (ft.index == last and 2 or 1)
+                table.insert(groups[g], ft.index)
+            end
+        end
+    end
+    local list = #groups[1] > 0 and groups[1] or (#groups[2] > 0 and groups[2] or groups[3])
+    if #list == 0 then
+        return false
+    end
+    table.sort(list)
+    field.plannedFruitTypeIndex = list[math.random(1, #list)]
+    return true
+end
+
 function AK.tryGenerateOnField(typeName, field)
+    local planned = typeName == "sowMission" and field ~= nil and field.currentMission == nil and AK.planFruitForSowing(field)
+    local mission = AK.tryGenerateOnFieldNow(typeName, field)
+    if mission == nil and planned then
+        field.plannedFruitTypeIndex = FruitType ~= nil and FruitType.UNKNOWN or 0
+    end
+    return mission
+end
+
+function AK.tryGenerateOnFieldNow(typeName, field)
     if g_missionManager == nil or field == nil or field.currentMission ~= nil then
         return nil
     end
@@ -385,6 +436,13 @@ function AK.getWorkKey(m)
     end
     if fruit ~= nil then
         table.insert(parts, "f" .. tostring(fruit))
+    end
+    -- the game reads the leased vehicle group per size class of the field: only the same size may share vehicles
+    if m.getVehicleSize ~= nil then
+        local ok, size = pcall(m.getVehicleSize, m)
+        if ok and size ~= nil then
+            table.insert(parts, "s" .. tostring(size))
+        end
     end
     return table.concat(parts, "/")
 end
@@ -727,10 +785,69 @@ function AK.onStepStarted(chain, index, farmId)
             -- large chains stay rare: a pause before the next large offer
             AK.largeCooldownUntil = AK.getGameHours() + AK.cfg("largeCooldownHours")
         end
-        AK.notify(farmId, "ak_notify_accepted", AK.getChainName(chain), tostring(AK.countVisibleSteps(chain)))
+        local who = AK.actor
+        if chain.kind == AK.KIND_MULTI then
+            if who ~= nil then
+                AK.notify(farmId, "ak_notify_acceptedBy", who, AK.getChainName(chain))
+            else
+                AK.notify(farmId, "ak_notify_acceptedMulti", AK.getChainName(chain))
+            end
+            AK.notify(farmId, "ak_notify_parallel")
+        elseif who ~= nil then
+            AK.notify(farmId, "ak_notify_acceptedBy", who, AK.getChainName(chain))
+        else
+            AK.notify(farmId, "ak_notify_accepted", AK.getChainName(chain), tostring(AK.countVisibleSteps(chain)))
+        end
         AK.log("Kette %d angenommen von Hof %d", chain.id, farmId)
+    elseif AK.actor ~= nil and not AK.autoStarting then
+        AK.notify(farmId, "ak_notify_takenContract", AK.actor, "@ak_type_" .. tostring(st.type), tostring(st.fieldId))
     end
     AK.markDirty()
+end
+
+---the vehicle replaces the pay of this step's contract: remember the contract itself (saved), so that
+---collecting it after a restart pays no money and a later contract on the same field is not affected
+function AK.markNoReward(st)
+    local m = AK.findMission(st.type, st.fieldId)
+    if m == nil or m.status == MissionStatus.DISMISSED or m.status == MissionStatus.CREATED then
+        return
+    end
+    m.akNoReward = true
+    if m.getUniqueId ~= nil then
+        local id = m:getUniqueId()
+        if id ~= nil then
+            st.noRewardId = tostring(id)
+        end
+    end
+end
+
+---does this contract pay a vehicle instead of the money? (server: exact contract; client: from the chain data)
+function AK.isPaidAsVehicle(mission)
+    if mission == nil then
+        return false
+    end
+    if mission.akNoReward then
+        return true
+    end
+    local chain, index = AK.getEntry(mission)
+    if chain == nil then
+        return AK.vehicleRewards ~= nil and AK.vehicleRewards[AK.getMissionKey(mission) or ""] ~= nil
+    end
+    local st = chain.steps[index]
+    if st == nil then
+        return false
+    end
+    if st.noRewardId ~= nil then
+        return mission.getUniqueId ~= nil and tostring(mission:getUniqueId()) == st.noRewardId
+    end
+    if chain.vehicle == nil then
+        return false
+    end
+    if chain.status == "active" then
+        return true
+    end
+    -- the client does not get the contract ids
+    return g_server == nil and chain.status == "done" and st.state == "done"
 end
 
 function AK.payBonus(chain, complete)
@@ -751,12 +868,10 @@ function AK.payBonus(chain, complete)
             -- money or vehicle: the vehicle replaces the whole pay (all steps plus bonus, that is the fallback)
             for _, st in ipairs(chain.steps) do
                 if st.state == "done" then
-                    local m = AK.findMission(st.type, st.fieldId)
-                    if m ~= nil then
-                        m.akNoReward = true
-                    end
+                    AK.markNoReward(st)
                 end
             end
+            chain.noRewardMarked = true
             AK.giveVehicle(chain.farmId, chain.vehicle, sum + bonus)
         elseif bonus + held > 0 then
             -- chain stopped early: the held step money and the bonus for the finished steps
@@ -993,9 +1108,12 @@ function AK.advance(chain)
                 AK.setGroupWaiting(chain, gg, "skipped")
             end
             local newGroup = (g ~= chain.current) or not started
+            -- an expired offer of the same step keeps its waiting time, so that the limit can run out
+            if g ~= chain.current then
+                chain.waitHours = 0
+            end
             chain.current = g
             if newGroup then
-                chain.waitHours = 0
                 local fields = {}
                 for _, i in ipairs(AK.getGroupParts(chain, g)) do
                     if chain.steps[i].state == "offered" then
@@ -1027,6 +1145,45 @@ function AK.getWaitLimit(chain)
     return AK.cfg("waitPrepHours")
 end
 
+---the current step has offers but nothing was accepted yet
+function AK.isGroupOnlyOffered(chain, g)
+    local offered = false
+    for _, i in ipairs(AK.getGroupParts(chain, g)) do
+        local s = chain.steps[i].state
+        if s == "active" or s == "done" then
+            return false
+        end
+        if s == "offered" then
+            offered = true
+        end
+    end
+    return offered
+end
+
+---an offer of the current step expired unaccepted: wait again; only after the waiting limit the
+---step is skipped (optional) or the chain ends with the bonus - never "failed"
+function AK.offerExpired(chain, index)
+    local g = AK.getGroup(chain, index)
+    chain.steps[index].state = "waiting"
+    AK.rebuildIndex()
+    AK.markDirty()
+    if g ~= chain.current or AK.isGroupStarted(chain, g) then
+        return
+    end
+    local opt = AK.isGroupOptional(chain, g)
+    local limit = opt and AK.cfg("waitOptionalHours") or AK.getWaitLimit(chain)
+    if (chain.waitHours or 0) < limit then
+        return
+    end
+    if opt then
+        AK.setGroupWaiting(chain, g, "skipped")
+        AK.groupFinished(chain, g, false)
+    else
+        AK.log("Kette %d: Schritt nicht angenommen (%d Std.) - Kette endet mit Bonus", chain.id, chain.waitHours)
+        AK.finishChain(chain, "ended")
+    end
+end
+
 function AK.onHourChanged()
     if not AK.getIsServer() or not AK.isInitialized then
         return
@@ -1035,7 +1192,9 @@ function AK.onHourChanged()
         local c = AK.chains[id]
         if c ~= nil and c.status == "active" and c.kind ~= AK.KIND_MULTI then
             local g = c.current
-            if AK.countWaitingParts(c, g) > 0 and not c.fieldBusy then
+            if AK.countWaitingParts(c, g) == 0 and AK.isGroupOnlyOffered(c, g) then
+                c.waitHours = (c.waitHours or 0) + 1
+            elseif AK.countWaitingParts(c, g) > 0 and not c.fieldBusy then
                 c.waitHours = (c.waitHours or 0) + 1
                 if not AK.advance(c) and c.status == "active" and AK.countWaitingParts(c, g) > 0 then
                     local opt = AK.isGroupOptional(c, g)
@@ -1061,6 +1220,20 @@ function AK.onHourChanged()
             end
         end
     end
+end
+
+---is the contract of this step still there? With a remembered contract id only exactly that one counts,
+---so a new contract on the same field does not keep the finished chain alive
+function AK.hasStepContract(st)
+    if st.noRewardId == nil then
+        return AK.findMission(st.type, st.fieldId) ~= nil
+    end
+    for _, m in ipairs(g_missionManager.missions) do
+        if m.getUniqueId ~= nil and tostring(m:getUniqueId()) == st.noRewardId then
+            return true
+        end
+    end
+    return false
 end
 
 ---regular check (server, every few seconds)
@@ -1116,6 +1289,12 @@ function AK.maintain()
                         if c.kind == AK.KIND_MULTI then
                             st.state = "skipped"
                             AK.markDirty()
+                        elseif st.state == "offered" then
+                            for i, s2 in ipairs(c.steps) do
+                                if s2 == st then
+                                    AK.offerExpired(c, i)
+                                end
+                            end
                         else
                             st.state = "failed"
                             AK.finishChain(c, "failed")
@@ -1137,11 +1316,20 @@ function AK.maintain()
                     end
                 end
             else
+                -- savegames of 0.3.x: finished, not yet collected contracts of a vehicle chain
+                if c.status == "done" and c.vehicle ~= nil and c.vehicle.xml ~= nil and not c.noRewardMarked then
+                    c.noRewardMarked = true
+                    for _, st in ipairs(c.steps) do
+                        if st.state == "done" then
+                            AK.markNoReward(st)
+                        end
+                    end
+                end
                 -- finished chains disappear when none of their contracts is left
                 local left = false
                 for _, st in ipairs(c.steps) do
                     if st.type ~= nil and st.state ~= "skipped" and st.state ~= "released" and st.state ~= "pending"
-                        and AK.findMission(st.type, st.fieldId) ~= nil then
+                        and AK.hasStepContract(st) then
                         left = true
                     end
                 end
@@ -1347,6 +1535,9 @@ function AK.save()
             setXMLInt(xml, k .. "#waitHours", c.waitHours or 0)
             setXMLInt(xml, k .. "#bonus", c.bonus or 0)
         setXMLInt(xml, k .. "#heldMoney", math.floor(c.heldMoney or 0))
+            if c.noRewardMarked then
+                setXMLBool(xml, k .. "#noRewardMarked", true)
+            end
             if c.vehicle ~= nil and c.vehicle.xml ~= nil then
                 AK.saveVehicleData(xml, k .. ".vehicle", c.vehicle)
             end
@@ -1359,6 +1550,9 @@ function AK.save()
                 setXMLBool(xml, sk .. "#optional", st.optional == true)
                 setXMLString(xml, sk .. "#state", st.state)
                 setXMLFloat(xml, sk .. "#reward", st.reward or 0)
+                if st.noRewardId ~= nil then
+                    setXMLString(xml, sk .. "#noRewardId", st.noRewardId)
+                end
             end
             i = i + 1
         end
@@ -1403,6 +1597,7 @@ function AK.load()
             waitHours = getXMLInt(xml, k .. "#waitHours") or 0,
             bonus = getXMLInt(xml, k .. "#bonus") or 0,
             heldMoney = getXMLInt(xml, k .. "#heldMoney") or 0,
+            noRewardMarked = getXMLBool(xml, k .. "#noRewardMarked") == true,
             steps = {}
         }
         if c.fieldId == 0 then
@@ -1429,7 +1624,8 @@ function AK.load()
                 fieldId = getXMLInt(xml, sk .. "#fieldId"),
                 optional = getXMLBool(xml, sk .. "#optional") == true,
                 state = getXMLString(xml, sk .. "#state") or "pending",
-                reward = getXMLFloat(xml, sk .. "#reward") or 0
+                reward = getXMLFloat(xml, sk .. "#reward") or 0,
+                noRewardId = getXMLString(xml, sk .. "#noRewardId")
             })
             j = j + 1
         end

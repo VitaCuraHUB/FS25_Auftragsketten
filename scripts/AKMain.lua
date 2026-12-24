@@ -244,6 +244,82 @@ hookAppend(FSCareerMissionInfo, "saveToXMLFile", function(missionInfo, ...)
     end
 end, "FSCareerMissionInfo.saveToXMLFile")
 
+---name of the player behind a connection, nil when not certain
+function AK.getPlayerName(connection)
+    if connection == nil or g_currentMission == nil then
+        return nil
+    end
+    local info = g_currentMission.missionDynamicInfo
+    local users = g_currentMission.userManager
+    if info == nil or not info.isMultiplayer or users == nil or users.getUserByConnection == nil then
+        return nil
+    end
+    local ok, name = pcall(function()
+        local user = users:getUserByConnection(connection)
+        return user ~= nil and user:getNickname() or nil
+    end)
+    if ok and type(name) == "string" and name ~= "" then
+        return name
+    end
+    return nil
+end
+
+---while the game handles a player's request the player's name is known (AK.actor)
+local function hookPlayerEvent(cls, label)
+    if cls == nil or cls.run == nil then
+        AK.log("Warnung: %s fehlt - Meldungen ohne Spielernamen", label)
+        return
+    end
+    local orig = cls.run
+    cls.run = function(self, connection, ...)
+        local before = AK.actor
+        if g_server ~= nil and connection ~= nil and connection.getIsServer ~= nil and not connection:getIsServer() then
+            AK.actor = AK.getPlayerName(connection)
+        end
+        local res = {pcall(orig, self, connection, ...)}
+        AK.actor = before
+        if not res[1] then
+            error(res[2], 0)
+        end
+        return unpack(res, 2)
+    end
+end
+
+hookPlayerEvent(MissionStartEvent, "MissionStartEvent")
+hookPlayerEvent(MissionDismissEvent, "MissionDismissEvent")
+
+---short contract description for messages: type and field, or the game's title
+function AK.getContractArgs(mission)
+    local t = AK.getTypeName(mission)
+    local field = AK.getFieldId(mission)
+    local key = "ak_type_" .. tostring(t)
+    if field ~= nil and AK.text(key) ~= key then
+        return "@" .. key, tostring(field)
+    end
+    local ok, title = pcall(mission.getTitle, mission)
+    return (ok and title ~= nil) and tostring(title) or "@ak_contract", nil
+end
+
+function AK.notifyContract(farmId, who, mission, verb)
+    local what, field = AK.getContractArgs(mission)
+    if field ~= nil then
+        AK.notify(farmId, "ak_notify_" .. verb .. "Contract", who, what, field)
+    else
+        AK.notify(farmId, "ak_notify_" .. verb .. "Chain", who, what)
+    end
+end
+
+function AK.notifyCollected(farmId, who, mission, chain)
+    if mission.status ~= MissionStatus.DISMISSED then
+        return
+    end
+    if chain ~= nil then
+        AK.notify(farmId, "ak_notify_collectedChain", who, AK.getChainName(chain))
+    else
+        AK.notifyContract(farmId, who, mission, "collected")
+    end
+end
+
 -- server: who may start a chain contract, the shop spawn place check, chain bookkeeping
 hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission, farmId, spawnVehicles, ...)
     if g_server == nil or not AK.isInitialized or mission == nil then
@@ -268,6 +344,12 @@ hookOverwrite(MissionManager, "startMission", function(self, superFunc, mission,
         end
     end
     local state = superFunc(self, mission, farmId, spawnVehicles, ...)
+    if chain == nil and state == MissionStartState.OK and AK.actor ~= nil and not AK.autoStarting then
+        local ok, err = pcall(AK.notifyContract, farmId, AK.actor, mission, "taken")
+        if not ok then
+            AK.log("Fehler bei der Meldung zum Annehmen: %s", tostring(err))
+        end
+    end
     if chain ~= nil and state == MissionStartState.OK then
         local ok, err = pcall(AK.onStepStarted, chain, index, farmId)
         if not ok then
@@ -349,6 +431,13 @@ hookOverwrite(AbstractMission, "getActualReward", function(self, superFunc, ...)
     if (AK.vehiclePaying ~= nil and AK.vehiclePaying == self) or self.akNoReward then
         return 0
     end
+    if AK.isInitialized then
+        -- also on the players' PCs, so that the collect dialog does not show money that is not paid
+        local ok, asVehicle = pcall(AK.isPaidAsVehicle, self)
+        if ok and asVehicle then
+            return 0
+        end
+    end
     return superFunc(self, ...)
 end, "AbstractMission.getActualReward")
 
@@ -399,7 +488,19 @@ hookOverwrite(AbstractMission, "dismiss", function(self, superFunc, ...)
     if g_server ~= nil and AK.isInitialized and self.status == MissionStatus.FINISHED and self.finishState == MissionFinishState.SUCCESS then
         chain = AK.getEntry(self)
     end
+    local who = nil
+    if g_server ~= nil and AK.isInitialized and not AK.collecting and self.status == MissionStatus.FINISHED
+        and self.finishState == MissionFinishState.SUCCESS then
+        who = AK.actor
+    end
+    local farmId = self.farmId
     local res = {akDismiss(self, superFunc, ...)}
+    if who ~= nil then
+        local ok, err = pcall(AK.notifyCollected, farmId, who, self, chain)
+        if not ok then
+            AK.log("Fehler bei der Meldung zum Abrechnen: %s", tostring(err))
+        end
+    end
     if chain ~= nil and chain.kind == AK.KIND_MULTI and (chain.status == "active" or chain.status == "done") then
         local ok, err = pcall(AK.collectOtherParts, chain, self)
         if not ok then

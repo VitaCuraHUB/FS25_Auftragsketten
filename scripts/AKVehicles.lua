@@ -311,6 +311,35 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
     AK.markDirty()
 end
 
+---FS25_ServerRules roles: a vehicle the farm may not buy is not given either (money instead).
+---Read only through that mod's own functions; not readable or not loaded = allowed.
+function AK.rulesAllowVehicle(farmId, item)
+    local ok, allowed = pcall(function()
+        local env = _G["FS25_ServerRules"]
+        if type(env) ~= "table" and getfenv ~= nil then
+            env = getfenv(0)["FS25_ServerRules"]
+        end
+        local roles = type(env) == "table" and env.ServerRulesRoles or rawget(_G, "ServerRulesRoles")
+        if type(roles) ~= "table" or type(roles.getRoleOfFarm) ~= "function" or type(roles.canBuy) ~= "function" then
+            if not AK.rulesWarned and g_modIsLoaded ~= nil and g_modIsLoaded["FS25_ServerRules"] then
+                AK.rulesWarned = true
+                AK.log("Warnung: ServerRules ist geladen, aber die Kaufregeln sind nicht lesbar - Fahrzeug wird ohne Pruefung geliefert")
+            end
+            return true
+        end
+        local role = roles.getRoleOfFarm(farmId)
+        if role == nil or roles.canBuy(role, item) then
+            return true
+        end
+        return type(roles.getMode) == "function" and roles.getMode() ~= "block"
+    end)
+    if not ok then
+        AK.log("Kaufregel nicht pruefbar: %s", tostring(allowed))
+        return true
+    end
+    return allowed == true
+end
+
 function AK.processVehicles()
     if g_currentMission == nil or #AK.pendingVehicles == 0 then
         return
@@ -321,6 +350,9 @@ function AK.processVehicles()
             if item == nil then
                 table.removeElement(AK.pendingVehicles, p)
                 payInstead(p, "nicht im Shop")
+            elseif not AK.rulesAllowVehicle(p.farmId, item) then
+                table.removeElement(AK.pendingVehicles, p)
+                payInstead(p, "fuer die Rolle des Hofs gesperrt")
             elseif AK.getGameHours() >= p.since + AK.cfg("vehicleFallbackHours") then
                 table.removeElement(AK.pendingVehicles, p)
                 payInstead(p, "Ausgabeplatz zu lange belegt")

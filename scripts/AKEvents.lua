@@ -31,6 +31,10 @@ function AKStateEvent.new()
     self.nonFieldMediumReward = AK.cfg("nonFieldMediumReward")
     self.nonFieldLargeReward = AK.cfg("nonFieldLargeReward")
     self.bonusMax = AK.cfg("bonusMax")
+    self.rewardFloor = AK.cfg("rewardFloor")
+    self.rewardFloorExp = AK.cfg("rewardFloorExp")
+    self.rndGoodMin = AK.cfg("rndGoodMin")
+    self.rndTopMin = AK.cfg("rndTopMin")
     self.factors = AK.factors
     self.vehicleRewards = AK.vehicleRewards
     return self
@@ -42,6 +46,10 @@ function AKStateEvent:writeStream(streamId, connection)
     streamWriteInt32(streamId, math.floor(self.nonFieldMediumReward or 0))
     streamWriteInt32(streamId, math.floor(self.nonFieldLargeReward or 0))
     streamWriteInt32(streamId, math.floor(self.bonusMax or 0))
+    streamWriteFloat32(streamId, self.rewardFloor or 0)
+    streamWriteFloat32(streamId, self.rewardFloorExp or 0)
+    streamWriteFloat32(streamId, self.rndGoodMin or 0)
+    streamWriteFloat32(streamId, self.rndTopMin or 0)
     streamWriteUInt16(streamId, #self.chains)
     for _, c in ipairs(self.chains) do
         streamWriteUInt16(streamId, c.id)
@@ -92,6 +100,10 @@ function AKStateEvent:readStream(streamId, connection)
     self.nonFieldMediumReward = streamReadInt32(streamId)
     self.nonFieldLargeReward = streamReadInt32(streamId)
     self.bonusMax = streamReadInt32(streamId)
+    self.rewardFloor = streamReadFloat32(streamId)
+    self.rewardFloorExp = streamReadFloat32(streamId)
+    self.rndGoodMin = streamReadFloat32(streamId)
+    self.rndTopMin = streamReadFloat32(streamId)
     self.chains = {}
     local n = streamReadUInt16(streamId)
     for _ = 1, n do

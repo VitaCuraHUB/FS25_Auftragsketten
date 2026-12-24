@@ -72,7 +72,7 @@
         <text name="ak_lease_yes" text="Ja, mieten"/>
         <text name="ak_lease_no" text="Nein"/>
 
-        <text name="ak_notify_accepted" text="Auftragskette angenommen: %s (%s Schritte)"/>
+        <text name="ak_notify_accepted" text="Angenommen: %s (%s Schritte)"/>
         <text name="ak_notify_partDone" text="%s: Feld fertig, noch %s offen"/>
         <text name="ak_notify_fieldNext" text="%s: Feld %s fertig - bitte weiter zu Feld %s (noch %s offen)"/>
         <text name="ak_notify_stepDone" text="%s: Schritt geschafft! Bitte im Auftragsmenü abrechnen - danach kommt der nächste Schritt, sobald das Feld so weit ist"/>
@@ -86,5 +86,18 @@
         <text name="ak_notify_vehicleBlocked" text="Belohnung %s: Ausgabeplatz am Shop ist belegt - bitte Fahrzeuge wegfahren."/>
         <text name="ak_notify_vehicleMoney" text="Belohnung %s nicht möglich - stattdessen %s ausgezahlt."/>
         <text name="ak_notify_limit" text="Höchstens %s Auftragsketten gleichzeitig - bitte erst eine abschließen."/>
+        <text name="ak_notify_acceptedMulti" text="Angenommen: %s"/>
+        <text name="ak_notify_acceptedBy" text="%s hat angenommen: %s"/>
+        <text name="ak_notify_parallel" text="Tipp: Mehrere Spieler können die Felder gleichzeitig bearbeiten."/>
+        <text name="ak_notify_takenContract" text="%s hat angenommen: %s, Feld %s"/>
+        <text name="ak_notify_takenChain" text="%s hat angenommen: %s"/>
+        <text name="ak_notify_collectedContract" text="%s hat abgerechnet: %s, Feld %s"/>
+        <text name="ak_notify_collectedChain" text="%s hat abgerechnet: %s"/>
+        <text name="ak_contract" text="Auftrag"/>
+        <text name="ak_details_progress" text="Fortschritt"/>
+        <text name="ak_details_progressFields" text="%d von %d Feldern fertig"/>
+        <text name="ak_details_progressSteps" text="%d von %d Schritten"/>
+        <text name="ak_details_payAs" text="Lohn"/>
+        <text name="ak_details_payAsVehicle" text="als Fahrzeug"/>
     </texts>
 </l10n>

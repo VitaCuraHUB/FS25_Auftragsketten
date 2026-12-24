@@ -80,6 +80,7 @@ Field = {}
 local Field_mt = {__index = Field}
 function Field.new(id, x, z, ha, owned)
     return setmetatable({id = id, x = x, z = z, ha = ha, owned = owned or false, currentMission = nil,
+        plannedFruitTypeIndex = 0,
         state = {plowed = false, sown = false, ripe = false, grass = false, mowed = false}}, Field_mt)
 end
 function Field:getId() return self.id end
@@ -114,10 +115,14 @@ function AbstractMission.new(isServer, isClient, title, customMt)
     self.finishState = MissionFinishState.NONE
     self.reward = 0
     self.vehicles = {}
+    T.uid = (T.uid or 0) + 1
+    self.uniqueId = "m" .. T.uid
     local data = g_missionManager:getMissionTypeDataByName(self:getMissionTypeName())
     data.numInstances = data.numInstances + 1
     return self
 end
+function AbstractMission:getUniqueId() return self.uniqueId end
+function AbstractMission:getFinishedDetails() return {{title = "Lohn", value = tostring(self:getActualReward())}} end
 function AbstractMission:getTitle() return self.title end
 function AbstractMission:getDetails() return {{title = "Lohn", value = tostring(self:getReward())}} end
 function AbstractMission:getWasStarted() return self.status ~= MissionStatus.CREATED end
@@ -225,6 +230,17 @@ local function makeType(name, rewardPerHa, avail, apply)
     cls.apply = apply
     return cls
 end
+FruitType = FruitType or {}
+FruitType.UNKNOWN = 0
+T.fruits = {
+    {index = 1, name = "WHEAT", allowsSeeding = true, useForFieldMissions = true, periods = {[7] = true}},
+    {index = 2, name = "MAIZE", allowsSeeding = true, useForFieldMissions = true, periods = {[2] = true, [7] = true}},
+    {index = 3, name = "POTATO", allowsSeeding = true, useForFieldMissions = true, periods = {[1] = true, [7] = true}},
+    {index = 4, name = "GRASS", allowsSeeding = true, useForFieldMissions = false, periods = {[7] = true}},
+}
+for _, ft in ipairs(T.fruits) do ft.getIsPlantableInPeriod = function(self, p) return self.periods[p] == true end end
+g_fruitTypeManager = {getFruitTypes = function() return T.fruits end}
+
 T.titles = {harvestMission = "Ernte", plowMission = "Pfluegen", cultivateMission = "Grubbern", sowMission = "Saat",
     fertilizeMission = "Duengen", herbicideMission = "Spritzen", stonePickMission = "Steine", mowMission = "Maehen",
     tedderMission = "Wenden", baleMission = "Pressen", baleWrapMission = "Wickeln", weedMission = "Striegeln", hoeMission = "Hacken"}
@@ -237,7 +253,7 @@ T.types = {
         function(f) S(f).plowed = true end),
     cultivateMission = makeType("cultivateMission", 2300, function(f) return not S(f).plowed and not S(f).sown and not S(f).ripe and not S(f).grass end,
         function(f) S(f).plowed = true end),
-    sowMission = makeType("sowMission", 2000, function(f) return S(f).plowed and not S(f).sown end,
+    sowMission = makeType("sowMission", 2000, function(f) return S(f).plowed and not S(f).sown and f.plannedFruitTypeIndex ~= 0 end, -- like the game: no planned fruit, no contract
         function(f) S(f).sown = true; S(f).growHours = 0 end),
     fertilizeMission = makeType("fertilizeMission", 1500, function(f) return S(f).sown and not S(f).ripe and not S(f).fertilized end,
         function(f) S(f).fertilized = true end),
@@ -316,6 +332,19 @@ g_server = {}
 function g_server:broadcastEvent(ev) table.insert(T.broadcasts, ev) end
 g_client = nil
 g_dedicatedServerInfo = {}
+
+-- player requests (names in messages): the game's events call the mission manager
+T.users = {}
+g_currentMission.userManager = {getUserByConnection = function(_, c)
+    local n = T.users[c]
+    if n == nil then return nil end
+    return {getNickname = function() return n end}
+end}
+function T.connection(name) local c = {getIsServer = function() return false end}; T.users[c] = name; return c end
+MissionStartEvent = {}
+function MissionStartEvent:run(connection) self.state = g_missionManager:startMission(self.mission, self.farmId, false) end
+MissionDismissEvent = {}
+function MissionDismissEvent:run(connection) g_missionManager:dismissMission(self.mission) end
 
 -- XML in memory: files[path] = {values = {path = value}}
 T.files = {}
