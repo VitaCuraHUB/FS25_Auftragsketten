@@ -475,10 +475,16 @@ end
 local function begin()
     startYear()
     local period = AK.cal.period()
-    if period >= JULY and period < JANUARY then
+    local isAutumn = period >= JULY and period < JANUARY
+    if isAutumn then
         announceAutumn()
     end
-    announce(drawIfOn(period >= JULY and period < JANUARY and JANUARY - period or (SPRING_MONTHS - (period - JANUARY) % 12)), AK.book.market)
+    -- bis zur naechsten Ziehung; ist bis dahin keine Saatzeit mehr, die folgende
+    local list = drawIfOn(isAutumn and JANUARY - period or SPRING_MONTHS - (period - JANUARY) % 12)
+    if #list == 0 then
+        list = drawIfOn(AUTUMN_MONTHS)
+    end
+    announce(list, AK.book.market)
     AK.markDirty()
 end
 

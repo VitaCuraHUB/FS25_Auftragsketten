@@ -126,6 +126,12 @@ check(AK.book.market.WHEAT == promised and next(AK.book.marketNext) == nil, "im 
 world(6)
 check(#lots("offer") == 2 and lots("offer")[1].lot.sowFrom >= AK.cal.monthNo(), "Start im August: sofort zwei Herbstlose")
 
+-- Start im Juni: bis zum Juli ist keine Saatzeit mehr, also schon die fuer den Herbst
+world(4)
+check(#lots("offer") == 2 and AK.cal.periodOf(lots("offer")[1].lot.sowFrom) >= 6, "Start im Juni: Herbstlose, nicht nichts")
+world(12)
+check(#lots("offer") == 3, "Start im Februar: drei Fruehjahrslose")
+
 -- keine Frucht kommt zu oft und keine zu selten
 world(11)
 AK.book.lotDrawn = {}
