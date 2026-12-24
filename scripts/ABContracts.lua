@@ -986,6 +986,8 @@ local function getRefusal(c, farmId, action, index)
     local st = c.steps[index]
     if action == "accept" or action == "acceptLease" then
         return c.farmId == farmId and "akb_err_already" or "akb_err_taken"
+    elseif action == "join" and AK.isTakingPart(c, farmId) then
+        return "akb_err_already"
     elseif st ~= nil and (action == "take" or action == "takeLease") and st.farmId ~= farmId then
         return "akb_off_otherFarm"
     elseif st ~= nil and st.farmId == farmId and ((STARTS[action] and not WAITS[st.state]) or (action == "settle" and st.state == "paid")) then

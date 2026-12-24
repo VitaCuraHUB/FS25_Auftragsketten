@@ -272,6 +272,7 @@ for name in pairs(c.parties[1]) do
 end
 check(ok and reason == "akb_ok_joined" and c.state == "active" and c.acceptedBy == "Anna" and c.delivery.premium == 3100, "erster Hof: Vertrag beginnt")
 check(AK.getActions(c, 1)[1].id == "cancel" and AK.getActions(c, 3)[1].id == "join" and not act(1, "join", c), "nur einmal mitmachen, andere noch dazu")
+check(select(2, act(1, "join", c)) == "akb_err_already", "zweiter Spieler des Hofs: hat schon jemand gemacht")
 mill:sellFillType(2, 5000, FLOUR)
 check(c.delivery.delivered == 0, "Verkauf eines Hofs, der nicht mitmacht, zaehlt nicht")
 FS25_ServerRules = {ServerRulesRoles = {getRoleOfFarm = function() return {} end, getMode = function() return "block" end, canSell = function() return false end}}
