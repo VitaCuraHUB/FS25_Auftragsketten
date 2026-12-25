@@ -93,6 +93,23 @@ local function sortForTier(fields, estimate, tier)
     return out
 end
 
+-- Rueckfall in buildOffer: gerade entsteht sonst nichts, weil die Felder gross sind und niemand bekannt ist
+local asStranger = false
+
+---grosse Vertraege kommen nur von Kunden, bei denen mindestens ein Hof sie annehmen darf
+local function fieldsForTier(fields, tier)
+    if tier ~= "large" or asStranger then
+        return fields
+    end
+    local out = {}
+    for _, field in ipairs(fields) do
+        if AK.anyFarmCanTakeLarge((AK.customerOfField(field))) then
+            table.insert(out, field)
+        end
+    end
+    return out
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Vertrag zusammensetzen
 ---------------------------------------------------------------------------------------------------
@@ -119,9 +136,15 @@ local function newContract(kind, parts, tier, fruitName, offerUntil)
         return nil
     end
     c.tier = AK.getTierForSum(sum)
-    c.bonusPercent = AK.getTierBonus(c.tier)
     c.areaHa = AK.sumArea(c.steps)
     c.customer, c.customerName = AK.customerOfField(parts[1].field)
+    if asStranger and c.tier == "large" then
+        if AK.anyFarmCanTakeLarge(c.customer) then
+            return nil      -- grosse bleiben selten: an largeMaxOffers und der Pause fuehrt kein Weg vorbei
+        end
+        c.tier = "medium"
+    end
+    c.bonusPercent = AK.getTierBonus(c.tier)
     AK.fillFields(c, "contract")
     return AK.planSteps(c) and c or nil
 end
@@ -238,7 +261,7 @@ local CHAINS = {
 ---Vertrag auf einem Feld als Daten, noch nicht im Buch; nil = gerade nichts Passendes
 local function buildChainOffer(kind, tier)
     local chain = CHAINS[kind]
-    local fields = sortForTier(AK.getCandidateFields(AK.cfg("chainMinFieldHa")), function(field)
+    local fields = sortForTier(fieldsForTier(AK.getCandidateFields(AK.cfg("chainMinFieldHa")), tier), function(field)
         local sum = 0
         for _, typeName in ipairs(chain.estimate) do
             sum = sum + AK.estimateTypeReward(typeName, AK.getAreaOfField(field))
@@ -253,6 +276,13 @@ local function buildChainOffer(kind, tier)
                 part.field, part.group = field, i
             end
             local c = newContract(kind, parts, tier, fruitName, offerUntil)
+            -- noch ohne grosse Vertraege: die Abendkette kuerzen, sonst bliebe "Heute machbar" leer
+            if c == nil and kind == "evening" and tier ~= "large" and not AK.anyFarmCanTakeLarge((AK.customerOfField(field))) then
+                while c == nil and #parts > 2 do
+                    table.remove(parts)
+                    c = newContract(kind, parts, tier, fruitName, offerUntil)
+                end
+            end
             if c ~= nil then
                 return c
             end
@@ -328,7 +358,8 @@ function AK.buildMultiOffer(tier, opts)
     local candidates = AK.getCandidateFields(AK.cfg("multiMinFieldHa"))
     for _, typeName in ipairs(types) do
         local probes = 0
-        local seeds = sortForTier(hasType(typeName) and candidates or {}, function(field)
+        -- der Kunde ist der Bauer des ersten Felds
+        local seeds = sortForTier(hasType(typeName) and fieldsForTier(candidates, tier) or {}, function(field)
             return AK.estimateTypeReward(typeName, AK.getAreaOfField(field)) * minFields
         end, tier)
         for _, seed in ipairs(seeds) do
@@ -424,20 +455,32 @@ end
 local BUILD_ORDER = {"evening", "prep", "season", "grass", "multi"}
 local LIMITS = {evening = "offerEvening", prep = "offerPrep", season = "offerSeason", grass = "offerBale", multi = "offerMulti"}
 
----ein Angebot dieser Art; die gewuerfelte Stufe zuerst, sonst eine, die auf der Karte gerade geht
+local function buildTier(kind, tier)
+    if kind == "multi" then
+        return AK.buildMultiOffer(tier)
+    end
+    return buildChainOffer(kind, tier)
+end
+
+---ein Angebot dieser Art; die gewuerfelte Stufe zuerst, sonst eine, die auf der Karte gerade geht.
+---Gaebe es von der Art gar keins: beim unbekannten Kunden den grossen Vertrag als mittleren anbieten.
 local function buildOffer(kind)
     for _, tier in ipairs(LOWER_TIERS[AK.pickTargetTier()]) do
-        local c
-        if kind == "multi" then
-            c = AK.buildMultiOffer(tier)
-        else
-            c = buildChainOffer(kind, tier)
-        end
+        local c = buildTier(kind, tier)
         if c ~= nil then
             return c
         end
     end
-    return nil
+    if countOffers(kind) > 0 then
+        return nil
+    end
+    asStranger = true
+    local ok, c = pcall(buildTier, kind, "large")
+    asStranger = false
+    if not ok then
+        error(c, 0)
+    end
+    return c
 end
 
 ---nach dem Laden, jede Spielstunde und nach jedem Monatswechsel

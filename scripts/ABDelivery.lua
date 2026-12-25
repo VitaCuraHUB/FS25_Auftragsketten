@@ -519,7 +519,8 @@ local function getAcceptButton(c, farmId)
     if index == nil or not trade.roleAllowsSale(farmId, index) then
         return {id = "accept", arg = 0, off = "akb_off_role"}
     elseif not allowed then
-        return {id = "accept", arg = 0, off = "akb_off_rep", offArgs = {c.customerName, missing}}
+        local off, offArgs = AK.getRepOff(c.customerName, missing)
+        return {id = "accept", arg = 0, off = off, offArgs = offArgs}
     elseif running >= AK.cfg("maxActiveDeliveries") then
         return {id = "accept", arg = 0, off = "akb_off_limit", offArgs = {running}}
     end

@@ -168,7 +168,7 @@ AK.settings.leaseConfirm = false
 check(action("offers", 1, "acceptLease").options[1].confirm == nil, "Frage vor dem Leihen abgeschaltet")
 AK.settings.leaseConfirm = true
 F.off = {accept = {"akb_off_rep", {"Noah", 2}}, acceptLease = {"akb_off_steps", {"@akb_month_1"}}}
-check(action("offers", 1, "accept").off == "Noah gibt gro\195\159e Vertr\195\164ge erst an Bekannte. Noch 2 Vertr\195\164ge."
+check(action("offers", 1, "accept").off == "Noah kennt euch kaum. Gro\195\159e Vertr\195\164ge nach 2 weiteren Vertr\195\164gen dort."
     and #action("offers", 1, "accept").options == 0, "grauer Knopf mit Grund")
 check(string.find(action("offers", 1, "acceptLease").off, "M\195\164rz", 1, true) ~= nil, "Werte im Grund werden uebersetzt")
 F.off = {start2 = {"akb_off_wait"}}

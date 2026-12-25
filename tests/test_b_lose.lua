@@ -178,9 +178,10 @@ AK.book.market[name] = 15
 AK.lots.test.capSeason()
 mill.prices[index(name)] = c.lot.price * 1.4
 paid = sim.money(1)
+local high = price(name)        -- mit dem Jahreswert der Frucht, der ist gewuerfelt
 sell(1, name, 1000)
 sim.run(1200)
-check(c.lot.topUp == topUp and sim.money(1) - paid >= 1000 * c.lot.price * 1.4 - 1, "Handel ueber dem Festpreis: voller Handelspreis")
+check(high > c.lot.price and c.lot.topUp == topUp and sim.money(1) - paid >= 1000 * high - 1, "Handel ueber dem Festpreis: voller Handelspreis")
 mill.prices[index(name)] = ALL[name]
 
 -- in vielen kleinen Schritten wie beim Abladen, ueber die Menge hinaus

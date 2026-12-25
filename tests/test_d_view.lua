@@ -66,7 +66,10 @@ check(#V.displayRows({rows = {{kind = "gear", c1 = "a", images = {}, names = ""}
 -- Gruende der grauen Knoepfe
 local off = {{id = "start", text = "Starten", off = "Zu spaet."}, {id = "startLease", text = "Leihen", off = "Zu spaet."}, {id = "cancel", text = "Weg"}}
 rows = V.displayRows({rows = {{kind = "row", c1 = "a"}}, actions = off})
-check(#rows == 3 and rows[3].c1 == AK.text("akb_button_off", "Starten, Leihen", "Zu spaet.") and rows[3].color == "dim", "ein Grund fuer zwei Knoepfe: eine Zeile")
+check(#rows == 3 and rows[3].color == "dim" and rows[1].c1 == "a", "laufender Vertrag: der Grund bleibt unten und leise")
+rows = V.displayRows({rows = {{kind = "row", c1 = "a"}}, actions = off, reasonsOnTop = true})
+check(#rows == 3 and rows[1].c1 == AK.text("akb_button_off", "Starten, Leihen", "Zu spaet.") and rows[1].color == "warn", "ein Grund fuer zwei Knoepfe: eine Zeile, ganz oben")
+check(#V.displayRows({rows = {{kind = "row", c1 = "a"}}, actions = off, statusReason = "Zu spaet."}) == 1, "steht der Grund in der Statuszeile: nicht noch einmal")
 off[2].off = "Anderer Grund."
 check(#V.displayRows({rows = {}, actions = off}) == 2, "zwei Gruende: zwei Zeilen")
 
