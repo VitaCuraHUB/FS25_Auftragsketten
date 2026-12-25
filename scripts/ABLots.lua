@@ -272,6 +272,13 @@ function lots.getLiters(c, farmId)
     return math.max(1, math.floor(ha * 10000 * (desc ~= nil and desc.literPerSqm or 0) * CARE / 1000 + 0.5)) * 1000
 end
 
+---Anbauflaeche in Hektar, die man fuer so viele Liter etwa braucht; nil = unbekannt
+function lots.getAreaFor(c, liters)
+    local desc = g_fruitTypeManager:getFruitTypeByName(c.fruit)
+    local perHa = desc ~= nil and (desc.literPerSqm or 0) * 10000 * CARE or 0
+    return perHa > 0 and liters / perHa or nil
+end
+
 ---Lose dieser Ziehung, die der Hof schon hat. Ein zurueckgegebenes zaehlt nicht, solange nichts verkauft war.
 local function countTaken(farmId, drawMonth)
     local n = 0
@@ -292,7 +299,7 @@ function lots.getLimit(farmId)
     return AK.cfg("lotPerFarm") + (lots.getOwnArea(farmId) >= AK.cfg("lotSecondHa") and 1 or 0)
 end
 
-local function hasLot(farmId, offer)
+function lots.has(farmId, offer)
     for _, c in pairs(AK.book.contracts) do
         if c.kind == "lot" and c.state == "active" and c.farmId == farmId and c.lot.draw == offer.lot.draw and c.lot.fillType == offer.lot.fillType then
             return true
@@ -372,7 +379,7 @@ AK.registerKind("lot", {
             return {{id = "cancel", arg = 0}}
         elseif c.state ~= "offer" then
             return {}
-        elseif hasLot(farmId, c) then
+        elseif lots.has(farmId, c) then
             return {{id = "accept", arg = 0, off = "akb_off_lotHave"}}
         elseif countTaken(farmId, c.lot.draw) >= lots.getLimit(farmId) then
             return {{id = "accept", arg = 0, off = "akb_off_lotLimit", offArgs = {lots.getLimit(farmId)}}}
@@ -400,9 +407,9 @@ AK.registerKind("lot", {
     end,
 
     cancel = function(c, farmId, playerName)
-        AK.notifyFarm(farmId, "akb_farm_cancelled", playerName, "@akb_name_lot|" .. lots.getTitle(c))
+        AK.notifyFarm(farmId, "akb_farm_lotReturned", playerName, lots.getTitle(c))
         close(c, "cancelled", "")
-        return true, "akb_ok_cancelled", {}
+        return true, "akb_ok_lotReturned", {}
     end,
 
     onHour = check,

@@ -19,6 +19,9 @@
                 <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[4]" text="$l10n_akb_tab_done" onClick="onClickAkbTab4">
                     <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
                 </Button>
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[5]" text="$l10n_akb_tab_market" onClick="onClickAkbTab5">
+                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
+                </Button>
             </BoxLayout>
             <ThreePartBitmap profile="fs25_lineSeparatorTopHighlighted" position="0px -57px"/>
             <MultiTextOption profile="fs25_subCategorySelectorTabbed" id="akbPaging" position="0px -10px" onClick="onAkbPaging"/>

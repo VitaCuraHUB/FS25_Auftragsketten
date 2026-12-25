@@ -31,7 +31,7 @@ local function countOpen(farmId)
         due = math.min(due or monthNo, monthNo)
     end
     for _, c in pairs(AK.book.contracts) do
-        if AK.isTakingPart(c, farmId) then
+        if c.lot == nil and AK.isTakingPart(c, farmId) then     -- Festpreise stehen im Markt, nicht im Auftragsbuch
             contracts = contracts + 1
             for _, st in ipairs(c.steps) do
                 if OPEN_STEP[st.state] and (st.farmId == farmId or not c.shared) then

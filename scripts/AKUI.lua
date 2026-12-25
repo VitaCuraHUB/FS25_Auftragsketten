@@ -63,7 +63,7 @@ local CRITICAL = {ak_notify_spaceBlocked = true, ak_notify_vehicleBlocked = true
 -- blau: zur Kenntnis; alles andere ist gruen
 local INFO = {ak_notify_takenContract = true, ak_notify_takenOther = true, ak_notify_collectedContract = true, ak_notify_collectedOther = true,
     akb_farm_accepted = true, akb_farm_started = true,
-    akb_farm_ready = true, akb_farm_ripe = true, akb_farm_ended = true, akb_farm_cancelled = true, akb_farm_login = true,
+    akb_farm_ready = true, akb_farm_ripe = true, akb_farm_ended = true, akb_farm_cancelled = true, akb_farm_lotReturned = true, akb_farm_login = true,
     akb_farm_loginNoDue = true, akb_farm_deliveryHalf = true, akb_all_shared = true, akb_gear_changed = true}
 
 function AK.getNotificationKind(key)

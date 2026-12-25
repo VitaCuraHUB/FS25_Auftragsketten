@@ -8,7 +8,8 @@ local V = AKBookView
 AKBookMenu = {}
 local M = AKBookMenu
 
-M.TABS = {"offers", "active", "customers", "done"}
+M.TABS = {"offers", "active", "customers", "done", "market"}
+M.TAB_MARKET = 5
 M.TAB_ACTIVE = 2
 M.REFRESH_MS = 1000     -- der Fortschritt laufender Auftraege kommt vom Spiel, ohne neuen Stand vom Server
 M.WAIT_MS = 3000        -- so lange sind die Knoepfe nach einem Wunsch hoechstens grau, sonst bis zur Antwort
@@ -517,6 +518,7 @@ local function createFrame()
     function cls:onClickAkbTab2() self:akbSetTab(2) end
     function cls:onClickAkbTab3() self:akbSetTab(3) end
     function cls:onClickAkbTab4() self:akbSetTab(4) end
+    function cls:onClickAkbTab5() self:akbSetTab(M.TAB_MARKET) end
 
     -- Pfeile links und rechts der Reiter
     function cls:onAkbPaging()
@@ -530,6 +532,9 @@ local function createFrame()
         for i, name in ipairs(M.TABS) do
             local tab = self.akbTabs[i]
             local visible = name ~= "customers" or AK.cfg("bookCustomers")
+            if name == "market" then
+                visible = M.needsMarketTab()
+            end
             local function isSelected()
                 return self.akbTab == i
             end
@@ -619,8 +624,18 @@ local function openFrame()
     return M.frame ~= nil and M.frame.akbOpen and M.frame or nil
 end
 
+---Reiter "Markt" nur, wenn "Unser Hof" ihn nicht zeigen kann (Mod fehlt oder ist zu alt) und es etwas zu zeigen gibt
+function M.needsMarketTab()
+    if AKMarket.hasHofPage() then
+        return false
+    end
+    local ok, entries = pcall(AK.getBookEntries, "market", g_currentMission:getFarmId())
+    return ok and #entries > 0
+end
+
 ---ein neuer Stand ist da
 function M.onDataChanged()
+    AKMarket.onDataChanged()
     local frame = openFrame()
     if frame ~= nil then
         frame:akbGuard(frame.akbReload)
@@ -631,6 +646,9 @@ end
 function M.onResult(ok, text, contractId)
     local frame = openFrame()
     if frame == nil then
+        if AKMarket.onResult(text) then
+            return
+        end
         g_currentMission:addIngameNotification(
             ok and FSBaseMission.INGAME_NOTIFICATION_OK or FSBaseMission.INGAME_NOTIFICATION_CRITICAL, text)
         return
@@ -643,7 +661,8 @@ function M.onResult(ok, text, contractId)
         return
     end
     frame.akbMessage = {text = text, color = "good", answer = true, untilTime = g_time + M.MESSAGE_MS}
-    if pending ~= nil and OPENS_CONTRACT[pending.action] then
+    -- ein Festpreis bleibt im Markt, er steht nicht unter Laufende
+    if pending ~= nil and OPENS_CONTRACT[pending.action] and frame.akbTab ~= M.TAB_MARKET then
         frame:akbSetTab(M.TAB_ACTIVE)
         frame.akbSelectedKey = "c" .. contractId
     end

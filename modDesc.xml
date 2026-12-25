@@ -58,6 +58,7 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
         <sourceFile filename="scripts/ABEntries.lua"/>
         <sourceFile filename="scripts/AKBookView.lua"/>
         <sourceFile filename="scripts/AKBookMenu.lua"/>
+        <sourceFile filename="scripts/AKMarket.lua"/>
         <sourceFile filename="scripts/AKMain.lua"/>
     </extraSourceFiles>
 </modDesc>
