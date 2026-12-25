@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.10.2 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.10.3 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -205,6 +205,10 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.10.3
+
+- Pay in the form of a vehicle now counts as contract income for the bank of the Hofwirtschaft mod (no money is booked).
 
 ### 0.10.2
 
