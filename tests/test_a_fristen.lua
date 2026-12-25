@@ -371,4 +371,11 @@ for _, h in ipairs({22, 23}) do
     check(after ~= nil and after.state == "active", "Neustart um " .. h .. " Uhr: Vertrag laeuft weiter (" .. (after or c).state .. " " .. tostring((after or c).closeReason) .. ")")
 end
 
+-- Steine sammeln bricht das Spiel im Winter ab: im November keine Frist bis Dezember versprechen (Monat 9 = November)
+for _, x in ipairs({{8, 1}, {9, 0}}) do
+    sim.begin(x[1], {}, function() sim.field({id = 1, ha = 5, plowed = true}) end)
+    check(AK.getFinishMonth({type = "stonePickMission", dueMonth = AK.cal.monthNo() + 1}) == AK.cal.monthNo() + x[2], "Steine: Frist im Monat " .. x[1])
+    check(AK.getFinishMonth({type = "plowMission", dueMonth = AK.cal.monthNo()}) == AK.cal.monthNo() + 1, "Pfluegen: weiter bis zum naechsten Monat")
+end
+
 return finish()

@@ -655,7 +655,7 @@ end
 ---Einzelauftrag: vor dem Start die laengere Frist, bei einer Absage die alte zurueck
 local function startSingle(self, superFunc, mission, farmId, spawnVehicles, ...)
     local endDate = mission.endDate
-    if endDate ~= nil and endDate.endDay < AK.cal.endDay(AK.cal.monthNo() + AK.cfg("singleMonths")) then
+    if endDate ~= nil and endDate.endDay < AK.cal.endDay(AK.cal.monthNo() + AK.cfg("singleMonths")) and not AK.endsInWinter(AK.getTypeName(mission)) then
         AK.setMissionDeadline(mission, AK.cal.monthNo() + AK.cfg("singleMonths"))
     end
     local state = superFunc(self, mission, farmId, spawnVehicles, ...)

@@ -213,6 +213,7 @@ profile folder. Values are read at server start; the players get them from the s
 - **Work you have started may be finished in the next month** (it used to expire at midnight, also while sleeping). Only sowing has to
   be finished in the same month, the book says so when it starts.
 - Factories of the map pay in the last hour of the month, before the bank collects its rates, at the price of that month.
+- Picking stones: in November the deadline ends with the month, the game cancels that work in winter.
 
 ### 0.10.1
 

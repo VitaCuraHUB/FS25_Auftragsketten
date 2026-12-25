@@ -198,10 +198,17 @@ end
 function AK.getFinishMonth(st)
     if st.type == "harvestMission" then
         return AK.cal.monthNo() + AK.cfg("stepMonths")
+    elseif AK.endsInWinter(st.type) then
+        return AK.cal.monthNo()
     elseif st.type ~= "sowMission" then
         return math.max(st.dueMonth, AK.cal.monthNo() + 1)
     end
     return st.dueMonth
+end
+
+---Steine sammeln bricht das Spiel am 1. Dezember als gescheitert ab: im November keine Frist bis in den Winter zusagen
+function AK.endsInWinter(missionType)
+    return missionType == "stonePickMission" and AK.cal.isWinter(AK.cal.periodOf(AK.cal.monthNo() + 1))
 end
 
 ---Ist das Feld frei fuer diesen Schritt? Alle Pflichtschritte davor sind bezahlt, kein freiwilliger laeuft noch.
