@@ -239,4 +239,31 @@ for _, r in ipairs(e.rows) do
     check(string.find((r.c1 or "") .. (r.c2 or ""), "Ganz neu", 1, true) == nil, "Verlauf: " .. tostring(r.c1) .. " " .. tostring(r.c2))
 end
 
+---------------------------------------------------------------------------------------------------
+-- Lohn als Fahrzeug: Hofwirtschaft erfaehrt den Wert einmal (ohne Buchung), beim Ersatz in Geld nicht zusaetzlich
+---------------------------------------------------------------------------------------------------
+do
+    local told = {}
+    FS25_Hofwirtschaft = {HWBank = {sachEinnahme = function(farmId, money) table.insert(told, {farmId, money}) return true end}}
+    T.spawned, AK.pendingVehicles, T.spawnBlocked = {}, {}, false
+    local before = sim.money(1)
+    AK.giveVehicle(1, {xml = "plow.xml", name = "Servo", price = 5000, kind = "plowMission"}, 5000)
+    sim.run(40000)
+    check(#T.spawned == 1 and #told == 1 and told[1][1] == 1 and told[1][2] == 5000, "die Bank erfaehrt den Wert des Fahrzeugs einmal")
+    check(sim.money(1) == before, "ohne Geldbuchung")
+    -- kommt das Fahrzeug nicht, gibt es Geld: das sieht die Bank selbst
+    T.spawnBlocked = true
+    AK.giveVehicle(1, {xml = "plow.xml", name = "Servo", price = 5000, kind = "plowMission"}, 5000)
+    sim.hour((AK.cfg("vehicleFallbackHours") or 24) + 2)
+    check(#AK.pendingVehicles == 0 and sim.money(1) == before + 5000 and #told == 1, "Ersatz in Geld: nicht zweimal gemeldet")
+    -- ein Fehler dort oder keine Mod: die Lieferung laeuft trotzdem
+    FS25_Hofwirtschaft = {HWBank = {sachEinnahme = function() error("kaputt") end}}
+    T.spawned, T.spawnBlocked = {}, false
+    AK.giveVehicle(1, {xml = "plow.xml", name = "Servo", price = 5000, kind = "plowMission"}, 5000)
+    sim.run(40000)
+    check(#T.spawned == 1 and #AK.pendingVehicles == 0, "Fehler bei der Bank stoert die Lieferung nicht")
+    FS25_Hofwirtschaft = nil
+    AK.tellBankVehiclePay(1, 5000)
+end
+
 return finish()

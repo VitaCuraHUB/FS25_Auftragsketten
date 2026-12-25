@@ -305,11 +305,33 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
         end
         AK.log("Fahrzeug-Belohnung geliefert: %s an Hof %d", p.name, p.farmId)
         AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
+        AK.tellBankVehiclePay(p.farmId, p.money)
     else
         deleteVehicles(vehicles)
         payInstead(p, "Laden fehlgeschlagen")
     end
     AK.markDirty()
+end
+
+---Hofwirtschaft (if installed): the pay came as a vehicle. The bank counts its money value like income from a mission.
+---Nothing is booked here; in the money fallback (payInstead) the money itself is what the bank sees.
+function AK.tellBankVehiclePay(farmId, money)
+    if (money or 0) <= 0 then
+        return
+    end
+    local ok, err = pcall(function()
+        local env = _G["FS25_Hofwirtschaft"]
+        if type(env) ~= "table" and getfenv ~= nil then
+            env = getfenv(0)["FS25_Hofwirtschaft"]
+        end
+        local bank = type(env) == "table" and env.HWBank or nil
+        if type(bank) == "table" and type(bank.sachEinnahme) == "function" then
+            bank.sachEinnahme(farmId, money)
+        end
+    end)
+    if not ok then
+        AK.log("Bank (Hofwirtschaft) nicht erreichbar: %s", tostring(err))
+    end
 end
 
 ---FS25_ServerRules roles: a vehicle the farm may not buy is not given either (money instead).
