@@ -360,4 +360,15 @@ AK.getFieldById(1).state.ripe, AK.getFieldById(1).state.cut = false, true
 sim.hour()
 check(AK.getContract(c.id) == nil, "schon geerntet: Angebot weg")
 
+-- Server startet in der letzten Stunde des Monats neu: der Saisonvertrag ueberlebt auch dann den Winter
+for _, h in ipairs({22, 23}) do
+    c = season(8, "WHEAT")
+    run(c, 1, "accept"); settle(c, 1)
+    sim.toHour(h); sim.restart()
+    c = AK.getContract(c.id)
+    sim.month(); sim.settle()
+    local after = AK.getContract(c.id)
+    check(after ~= nil and after.state == "active", "Neustart um " .. h .. " Uhr: Vertrag laeuft weiter (" .. (after or c).state .. " " .. tostring((after or c).closeReason) .. ")")
+end
+
 return finish()

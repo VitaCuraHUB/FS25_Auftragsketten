@@ -584,6 +584,9 @@ local function onHour(c)
     checkOrder(c)
     if c.state == "active" and AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
         process(c)
+        if c.toll.liters < 1 then
+            close(c, c.toll.closing and "cancelled" or "done", "")      -- alles geliefert und bezahlt: nichts mehr offen
+        end
     end
 end
 

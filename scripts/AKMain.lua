@@ -223,6 +223,7 @@ local function isSavegameReady(dt)
         AK.startDelay = (AK.startDelay or 15000) - dt
         if AK.startDelay <= 0 or AK.savegameLoadedMsg then
             AK.savegameReady = true
+            knownPeriod = getPeriod()       -- sonst fehlte nach einem Neustart kurz vor Mitternacht der Schutz in onHour
             AK.log("Start des Auftragsbuchs (%d Vertraege, %d Auftraege)", #AK.book.order, #g_missionManager.missions)
         end
     end
