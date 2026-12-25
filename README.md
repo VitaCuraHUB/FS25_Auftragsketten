@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.10.1 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.10.2 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -205,6 +205,14 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.10.2
+
+- **Season contracts no longer end in March.** The game reports the hour before the change of the month; at that moment the book looked
+  at the new month with the old growth and thought winter crops would never get ripe.
+- **Work you have started may be finished in the next month** (it used to expire at midnight, also while sleeping). Only sowing has to
+  be finished in the same month, the book says so when it starts.
+- Factories of the map pay in the last hour of the month, before the bank collects its rates, at the price of that month.
 
 ### 0.10.1
 

@@ -125,6 +125,9 @@ end
 
 ---noch freies Kontingent dieses Monats: was in offenen Auftraegen aller Hoefe steckt, ist vergeben
 function toll.getFree(stationId)
+    if AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
+        return 0        -- die Abrechnung dieses Monats laeuft schon
+    end
     local used = 0
     for _, c in pairs(AK.book.contracts) do
         if c.kind == "toll" and c.state == "active" and c.toll.stationId == stationId then
@@ -576,6 +579,14 @@ local function checkOrder(c)
     end
 end
 
+---letzte Stunde des Monats: auszahlen, bevor die Bank beim Monatswechsel ihre Raten holt. Spaeter Geliefertes kommt mit monthEnd
+local function onHour(c)
+    checkOrder(c)
+    if c.state == "active" and AK.cal.isLastDayFrom(AK.cfg("autoSettleHour")) then
+        process(c)
+    end
+end
+
 local function monthEnd(c)
     if c.state ~= "active" then
         return
@@ -644,7 +655,7 @@ AK.registerKind("toll", {
         return true, "akb_ok_tollCancel", {}
     end,
 
-    onHour = checkOrder,
+    onHour = onHour,
     onMonth = monthEnd
 })
 

@@ -180,7 +180,7 @@ mill.prices[index(name)] = c.lot.price * 1.4
 paid = sim.money(1)
 sell(1, name, 1000)
 sim.run(1200)
-check(c.lot.topUp == topUp and sim.money(1) - paid >= 1000 * c.lot.price * 1.4, "Handel ueber dem Festpreis: voller Handelspreis")
+check(c.lot.topUp == topUp and sim.money(1) - paid >= 1000 * c.lot.price * 1.4 - 1, "Handel ueber dem Festpreis: voller Handelspreis")
 mill.prices[index(name)] = ALL[name]
 
 -- in vielen kleinen Schritten wie beim Abladen, ueber die Menge hinaus

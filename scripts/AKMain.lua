@@ -70,9 +70,18 @@ local function isGrowing()
     return growth ~= nil and (growth.currentGrowthPeriod ~= nil or (growth.numEngineStepsActive or 0) > 0)
 end
 
+-- Monat des Spiels, den das Auftragsbuch schon kennt. Um Mitternacht stellt das Spiel den Monat um, meldet dann die Stunde und erst
+-- danach den Monatswechsel: bei der Stunde passen Kalender und Felder nicht zusammen (Wintergetreide saehe aus, als wuerde es nie reif)
+local knownPeriod = nil
+
+local function getPeriod()
+    local env = g_currentMission.environment
+    return env ~= nil and env.currentPeriod or nil
+end
+
 ---Hat der Monat gewechselt, aber das Wachstum ist noch nicht fertig? Dann stimmt der Zustand der Felder nicht.
 function AK.isMonthPending()
-    return monthWait ~= nil
+    return monthWait ~= nil or knownPeriod ~= nil and getPeriod() ~= knownPeriod
 end
 
 local function reportMonth()
@@ -86,6 +95,11 @@ local function onHour()
     if not AK.savegameReady then
         return
     end
+    if knownPeriod ~= nil and getPeriod() ~= knownPeriod then
+        knownPeriod = nil       -- der Monatswechsel kommt gleich; bleibt er aus, geht es mit der naechsten Stunde normal weiter
+        return
+    end
+    knownPeriod = getPeriod()
     if monthWait ~= nil then
         monthWait = monthWait + 1
         -- beim Schlafen vergehen zwei Stunden, bevor die Felder fertig gewachsen sind
@@ -111,7 +125,7 @@ local function subscribe()
         reportMonth()
         AK.callModules("onMonthEnd")
         AK.book.monthNo = AK.book.monthNo + 1
-        monthWait, monthTime = 0, g_time or 0
+        monthWait, monthTime, knownPeriod = 0, g_time or 0, getPeriod()
         AK.markDirty()
     end)
     on(MessageType.FINISHED_GROWTH_PERIOD, reportMonth)
@@ -186,7 +200,7 @@ function listener:deleteMap()
         pcall(g_messageCenter.unsubscribeAll, g_messageCenter, AK)
     end
     AK.book = AK.newBook()
-    monthWait = nil
+    monthWait, knownPeriod = nil, nil
     AK.isInitialized = false
     AK.savegameReady = false
     AK.savegameLoadedMsg = false

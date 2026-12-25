@@ -115,7 +115,7 @@ sim.act(1, "cancel", c, 0)
 check(c.state == "cancelled" and c.steps[1].state == "failed" and not c.steps[1].useLease and sim.money(1) == 0, "gekuendigt vor dem Start: keine Miete")
 
 ---------------------------------------------------------------------------------------------------
--- Der Monat wechselt, waehrend ein Start noch wartet: ohne Schuld zurueck, nicht gestartet und sofort verpasst
+-- Der Monat wechselt, waehrend ein Start noch wartet: die Arbeit startet danach und hat einen Monat Zeit
 ---------------------------------------------------------------------------------------------------
 c = evening()
 sim.act(1, "accept", c, 0); sim.run(3000)
@@ -135,7 +135,8 @@ single:finish(MissionFinishState.FAILED)
 g_missionManager:dismissMission(single)
 local balance = sim.money(1)
 sim.settle(); sim.hour()
-check(c.state == "ended" and c.closeReason == "akb_reason_field" and c.bonus > 0 and sim.money(1) == balance + c.bonus, "ohne Schuld beendet, keine Miete: " .. c.state .. " " .. c.closeReason)
+check(c.state == "active" and c.steps[2].state == "running" and c.steps[2].dueMonth == AK.cal.monthNo() + 1 and sim.money(1) == balance,
+    "startet im neuen Monat und hat bis zum naechsten Zeit, statt zu verfallen: " .. sim.states(c) .. " bis " .. c.steps[2].dueMonth)
 
 ---------------------------------------------------------------------------------------------------
 -- Der Auftrag eines fertigen Schritts verschwindet: Lohn minus Miete, wie beim Abrechnen

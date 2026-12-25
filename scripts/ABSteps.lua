@@ -262,6 +262,9 @@ local function onStarted(c, index)
     AK.touch(c)
     AK.log("Vertrag %d: %s auf Feld %d gestartet (Hof %d)", c.id, st.type, st.fieldId, st.farmId)
     AK.notifyFarm(st.farmId, "akb_farm_started", st.by, AK.getWorkArg(st), st.fieldId)
+    if st.dueMonth <= AK.cal.monthNo() then
+        AK.notifyFarm(st.farmId, "akb_farm_thisMonth", AK.getWorkArg(st), st.fieldId)      -- Saat im letzten Monat: vorher nicht schlafen
+    end
 end
 
 ---einmal je Sekunde ein halber Start. Was nicht klappt, stellt sich hinten an und haelt die anderen nicht auf.

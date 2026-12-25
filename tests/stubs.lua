@@ -861,6 +861,7 @@ end
 function T.sim.hour(n)
     local env = g_currentMission.environment
     for _ = 1, n or 1 do
+        local hourTold = false
         env.currentHour, env.dayTime = env.currentHour + 1, env.dayTime + HOUR_MS
         if env.currentHour == 24 then
             env.currentHour, env.dayTime = 0, 0
@@ -868,14 +869,19 @@ function T.sim.hour(n)
             if env:getDayInPeriodFromDay(env.currentMonotonicDay) == 1 then
                 local ended = env.currentPeriod
                 env.currentPeriod = ended % 12 + 1
+                -- wie das Spiel (gemessen 25.12.2026): die Stunde kommt vor dem Monat, der Monat vor dem Wachstum
+                g_messageCenter:publish(MessageType.HOUR_CHANGED, env.currentHour)
                 g_messageCenter:publish(MessageType.PERIOD_CHANGED, env.currentPeriod)
+                hourTold = true
                 T.sim.run(500)
                 grow(ended)
                 g_messageCenter:publish(MessageType.FINISHED_GROWTH_PERIOD, ended, false)
                 workNpcs()
             end
         end
-        g_messageCenter:publish(MessageType.HOUR_CHANGED, env.currentHour)
+        if not hourTold then
+            g_messageCenter:publish(MessageType.HOUR_CHANGED, env.currentHour)
+        end
         T.sim.run(1500)
     end
 end

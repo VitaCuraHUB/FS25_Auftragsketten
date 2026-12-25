@@ -289,7 +289,7 @@
         <text name="akb_err_gone" text="This offer does not exist any more."/>
         <text name="akb_err_taken" text="Another farm has just accepted this contract."/>
         <text name="akb_err_already" text="Somebody from your farm has just done that."/>
-        <text name="akb_err_field" text="This work is not possible on the field right now. We try again every hour."/>
+        <text name="akb_err_field" text="This work is not possible on the field right now. Please start it again later."/>
         <text name="akb_err_busy" text="Another job is starting right now. Yours is next."/>
         <text name="akb_err_gear" text="The leased vehicles could not be delivered. It costs nothing. Please start again, with or without leased vehicles."/>
         <text name="akb_err_broken" text="The savegame of the contract book is damaged. There are no contracts here until the owner of the server repairs the file."/>
@@ -303,6 +303,7 @@
         <text name="akb_farm_autoSettled" text="Collected at the end of the month: %s on field %s, %s."/>
         <text name="akb_farm_ready" text="%s: %s is possible now (field %s), until the end of %s."/>
         <text name="akb_farm_ripe" text="Field %s is ripe. Start the harvest by the end of %s, or it spoils."/>
+        <text name="akb_farm_thisMonth" text="%s on field %s has to be finished this month. Do not sleep before that."/>
         <text name="akb_farm_lastDay" text="Last day: %s on field %s has to be finished today."/>
         <text name="akb_farm_done" text="Contract completed: %s. Bonus %s."/>
         <text name="akb_farm_doneVehicle" text="Contract completed: %s. Your vehicle %s is being delivered to the shop."/>
@@ -335,7 +336,7 @@
         <text name="akb_market_normal" text="As usual"/>
         <text name="akb_market_next" text="Already known for next year"/>
         <text name="akb_market_value" text="%s %%"/>
-        <text name="akb_market_hint" text="The value counts all year for every sale of this crop. It is drawn in January, without looking at any farm."/>
+        <text name="akb_market_hint" text="The value counts all year for every sale of this crop. It is drawn in January, lots also come in July."/>
         <text name="akb_lot_short" text="%s per 1,000 l"/>
         <text name="akb_lot_what" text="Grow %s and sell up to %s litres at a fixed price, at any selling point."/>
         <text name="akb_lot_price" text="Fixed price per 1,000 litres"/>

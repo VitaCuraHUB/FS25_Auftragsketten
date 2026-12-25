@@ -193,10 +193,13 @@ local function getDueMonth(c, index, readyMonth, lastMonth)
     return math.min(readyMonth + AK.cfg("stepMonths") + extra, lastMonth)
 end
 
----bis wann ein Schritt fertig sein muss, der jetzt startet. Ein begonnenes Erntefeld verdirbt nicht mehr, es hat Zeit.
+---bis wann ein Schritt fertig sein muss, der jetzt startet. Ein begonnenes Erntefeld verdirbt nicht mehr, es hat Zeit. Auch jede andere
+---begonnene Arbeit darf noch in den naechsten Monat gehen: sonst verfaellt sie beim Schlafen. Nur Saeen erlaubt das Spiel danach nicht mehr.
 function AK.getFinishMonth(st)
     if st.type == "harvestMission" then
         return AK.cal.monthNo() + AK.cfg("stepMonths")
+    elseif st.type ~= "sowMission" then
+        return math.max(st.dueMonth, AK.cal.monthNo() + 1)
     end
     return st.dueMonth
 end

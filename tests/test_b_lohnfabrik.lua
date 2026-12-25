@@ -212,11 +212,11 @@ T.at(anna, function() check(AK.getContract(second.id).toll.delivered == 700, "di
 T.leave(anna)
 
 sim.month(); sim.settle()
-check(now() == 5 and sim.money(1) == wheat(10000, 5, 20), "10.000 l Weizen zu Mehl im " .. now() .. ": " .. sim.money(1))
-check(wheat(10000, 5, 20) == 3665, "von Hand: 10000 * 0,8 * 0,69 * 0,83 * 0,8 = 3665")
-check(AK.getContract(first.id) == nil and AK.book.history[1][1].state == "done" and AK.book.history[1][1].toll.paid == 3665, "erfuellt")
+check(now() == 5 and sim.money(1) == wheat(10000, 4, 20), "10.000 l Weizen zu Mehl im " .. now() .. ": " .. sim.money(1))
+check(wheat(10000, 4, 20) == math.floor(10000 * 0.8 * 0.69 * GRAIN[4] * 0.8 + 0.5), "von Hand gerechnet, Preis des Monats der Lieferung")
+check(AK.getContract(first.id) == nil and AK.book.history[1][1].state == "done" and AK.book.history[1][1].toll.paid == wheat(10000, 4, 20), "erfuellt")
 check(sim.noted(1, "akb_farm_tollPaid") == 1 and AK.book.tollFarm[1].mill == 10000 and AK.book.tollTotal.mill == 10700, "gezaehlt")
-local barley = math.floor(700 * 22 / 30 * 0.69 * 0.83 * 0.8 + 0.5)
+local barley = math.floor(700 * 22 / 30 * 0.69 * GRAIN[4] * 0.8 + 0.5)
 check(sim.money(2) == barley and AK.getContract(second.id).toll.liters == 19300 and AK.toll.getFree("mill") == 10700,
     "angefangener Auftrag laeuft weiter und belegt Kontingent: " .. sim.money(2))
 sim.month(); sim.settle()
@@ -238,11 +238,11 @@ check(#orders() == 2 and orders()[1].toll.delivered == 3000 and #sim.contracts("
 tip(millStation, 1, 500, "WHEAT")
 check(orders()[1].toll.delivered == 3500, "und es geht weiter")
 sim.month(); sim.settle()
-check(sim.money(1) == wheat(3500, 5, 20) and sim.money(2) == wheat(1000, 5, 20), "Teilmenge bezahlt: " .. sim.money(1))
+check(sim.money(1) == wheat(3500, 4, 20) and sim.money(2) == wheat(1000, 4, 20), "Teilmenge bezahlt: " .. sim.money(1))
 check(orders()[1].toll.liters == 6500 and orders()[1].toll.delivered == 0 and AK.toll.getFree("mill") == 30000 - 6500 - 4000, "der Rest laeuft weiter")
 tip(millStation, 1, 6500, "WHEAT")
 sim.month(); sim.settle()
-check(sim.money(1) == wheat(3500, 5, 20) + wheat(6500, 6, 20) and AK.book.history[1][1].state == "done", "im zweiten Monat fertig")
+check(sim.money(1) == wheat(3500, 4, 20) + wheat(6500, 5, 20) and AK.book.history[1][1].state == "done", "im zweiten Monat fertig")
 check(AK.book.history[1][1].toll.done == 10000, "zusammen 10.000 Liter")
 
 -- in der besten Saison greift der Deckel
@@ -265,7 +265,7 @@ check(sim.act(1, "cancel", first, 0) == true and #orders() == 1 and AK.toll.getF
 check(sim.button(AK.getContract(first.id), 1, "cancel") == nil, "kein zweites Kuendigen")
 check(tip(millStation, 1, 100, "WHEAT") == 100 and #sold == 1, "danach verkauft der Hof wieder normal")
 sim.month(); sim.settle()
-check(sim.money(1) == wheat(2000, 5, 20) and AK.book.history[1][1].state == "cancelled", "Geliefertes bezahlt")
+check(sim.money(1) == wheat(2000, 4, 20) and AK.book.history[1][1].state == "cancelled", "Geliefertes bezahlt")
 
 world(4)
 first = order(1, "mill", "WHEAT", "FLOUR", 2)
@@ -326,7 +326,7 @@ local money = sim.money(1)
 order(1, "mill", "WHEAT", "FLOUR", 1)
 tip(millStation, 1, 5000, "WHEAT")
 sim.month(); sim.settle()
-check(sim.money(1) - money == wheat(5000, 6, 15), "mit 15 Prozent: " .. (sim.money(1) - money))
+check(sim.money(1) - money == wheat(5000, 5, 15), "mit 15 Prozent: " .. (sim.money(1) - money))
 check(sim.noted(1, "akb_farm_tollUpgrade") == 1, "Ausbau wird nicht noch einmal gemeldet")
 AK.settings.tollUpgradeLiters = 0
 check(AK.toll.getQuota("mill") == 30000, "Ausbau abschaltbar")
@@ -362,7 +362,7 @@ e = entry("active", first.id)
 check(e.status == "Alles da. Geld zum Monatsende", "voll")
 sim.month(); sim.settle()
 e = entry("done", first.id)
-check(e ~= nil and e.sum == wheat(10000, 5, 20) .. " EUR", "unter Erledigte mit dem Lohn")
+check(e ~= nil and e.sum == wheat(10000, 4, 20) .. " EUR", "unter Erledigte mit dem Lohn")
 for _, x in ipairs(AK.getBookEntries("customers", 1)) do
     check(x.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
 end

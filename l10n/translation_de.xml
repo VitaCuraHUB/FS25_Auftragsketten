@@ -289,7 +289,7 @@
         <text name="akb_err_gone" text="Dieses Angebot gibt es nicht mehr."/>
         <text name="akb_err_taken" text="Den Vertrag hat gerade ein anderer Hof angenommen."/>
         <text name="akb_err_already" text="Das hat gerade schon jemand von eurem Hof gemacht."/>
-        <text name="akb_err_field" text="Auf dem Feld geht diese Arbeit im Moment nicht. Wir versuchen es jede Stunde neu."/>
+        <text name="akb_err_field" text="Auf dem Feld geht diese Arbeit im Moment nicht. Bitte später noch einmal starten."/>
         <text name="akb_err_busy" text="Gerade startet noch eine andere Arbeit. Eure kommt gleich dran."/>
         <text name="akb_err_gear" text="Die Leihgeräte konnten nicht bereitgestellt werden. Es kostet nichts. Bitte noch einmal starten, mit oder ohne Leihgeräte."/>
         <text name="akb_err_broken" text="Der Spielstand des Auftragsbuchs ist beschädigt. Bis der Betreiber des Servers die Datei repariert, gibt es hier keine Verträge."/>
@@ -303,6 +303,7 @@
         <text name="akb_farm_autoSettled" text="Zum Monatsende abgerechnet: %s auf Feld %s, %s."/>
         <text name="akb_farm_ready" text="%s: %s ist jetzt möglich (Feld %s), bis Ende %s."/>
         <text name="akb_farm_ripe" text="Feld %s ist reif. Ernte bis Ende %s starten, sonst verdirbt sie."/>
+        <text name="akb_farm_thisMonth" text="%s auf Feld %s muss noch diesen Monat fertig werden. Vorher nicht schlafen gehen."/>
         <text name="akb_farm_lastDay" text="Letzter Tag: %s auf Feld %s muss heute fertig werden."/>
         <text name="akb_farm_done" text="Vertrag erfüllt: %s. Bonus %s."/>
         <text name="akb_farm_doneVehicle" text="Vertrag erfüllt: %s. Euer Fahrzeug %s wird an den Shop geliefert."/>
@@ -335,7 +336,7 @@
         <text name="akb_market_normal" text="Wie immer"/>
         <text name="akb_market_next" text="Schon bekannt fürs nächste Jahr"/>
         <text name="akb_market_value" text="%s %%"/>
-        <text name="akb_market_hint" text="Der Wert gilt das ganze Jahr für jeden Verkauf dieser Frucht. Gelost wird im Januar, ganz ohne Blick auf die Höfe."/>
+        <text name="akb_market_hint" text="Der Wert gilt das ganze Jahr für jeden Verkauf dieser Frucht. Gelost wird im Januar, Lose gibt es auch im Juli."/>
         <text name="akb_lot_short" text="%s je 1.000 l"/>
         <text name="akb_lot_what" text="Baut %s an und verkauft bis zu %s Liter zum Festpreis, egal an welcher Verkaufsstelle."/>
         <text name="akb_lot_price" text="Festpreis je 1.000 Liter"/>
