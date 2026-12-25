@@ -142,6 +142,27 @@ function V.displayRows(entry)
             end
         end
     end
+    -- graue Knoepfe: einmal sagen, warum; was schon in der Statuszeile steht, nicht noch einmal.
+    -- Beim Angebot (reasonsOnTop) ganz oben und auffaellig, sonst ist es meist normales Warten: unten und leise.
+    local reasons, names = {}, {}
+    for _, a in ipairs(entry.actions or {}) do
+        if a.off ~= nil and a.off ~= entry.statusReason then
+            if names[a.off] == nil then
+                table.insert(reasons, a.off)
+                names[a.off] = {}
+            end
+            table.insert(names[a.off], a.text)
+        end
+    end
+    local function putReasons(color)
+        for _, reason in ipairs(reasons) do
+            putText(AK.text("akb_button_off", table.concat(names[reason], ", "), reason), color)
+        end
+    end
+    if entry.reasonsOnTop and #reasons > 0 then
+        putReasons("warn")
+        gap()
+    end
     for _, r in ipairs(entry.rows or {}) do
         if r.kind == "gap" then
             gap()
@@ -169,22 +190,9 @@ function V.displayRows(entry)
             putText(r.c1, r.color)
         end
     end
-    -- graue Knoepfe: einmal sagen, warum
-    local reasons, names = {}, {}
-    for _, a in ipairs(entry.actions or {}) do
-        if a.off ~= nil then
-            if names[a.off] == nil then
-                table.insert(reasons, a.off)
-                names[a.off] = {}
-            end
-            table.insert(names[a.off], a.text)
-        end
-    end
-    if #reasons > 0 then
+    if not entry.reasonsOnTop and #reasons > 0 then
         gap()
-    end
-    for _, reason in ipairs(reasons) do
-        putText(AK.text("akb_button_off", table.concat(names[reason], ", "), reason), "dim")
+        putReasons("dim")
     end
     while #out > 0 and out[#out].kind == "gap" do
         table.remove(out)

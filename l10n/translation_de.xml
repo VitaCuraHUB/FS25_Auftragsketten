@@ -124,6 +124,9 @@
         <text name="akb_short_cancelled" text="gekündigt"/>
         <text name="akb_short_settle" text="abrechnen"/>
         <text name="akb_short_wait" text="wartet"/>
+        <text name="akb_short_known" text="für Bekannte"/>
+        <text name="akb_short_blocked" text="gesperrt"/>
+        <text name="akb_status_blocked" text="Geht gerade nicht. Der Grund steht darunter."/>
 
         <!-- Detailfeld -->
         <text name="akb_row_customer" text="Kunde"/>
@@ -252,10 +255,11 @@
         <!-- warum ein Knopf grau ist -->
         <text name="akb_off_permission" text="Du darfst für diesen Hof keine Aufträge annehmen."/>
         <text name="akb_off_noFarm" text="Du gehörst zu keinem Hof."/>
-        <text name="akb_off_limit" text="Euer Hof hat schon %s laufende Verträge."/>
+        <text name="akb_off_limit" text="Euer Hof hat schon %s laufende Verträge. Erst einen fertig machen."/>
         <text name="akb_off_steps" text="Euer Hof hat schon %s Arbeiten gleichzeitig laufen. Erst eine fertig machen."/>
         <text name="akb_off_server" text="Auf dem Server laufen gerade zu viele Aufträge. Bitte später noch einmal."/>
-        <text name="akb_off_rep" text="%s gibt große Verträge erst an Bekannte. Noch %s Verträge."/>
+        <text name="akb_off_rep" text="%s kennt euch kaum. Große Verträge nach %s weiteren Verträgen dort."/>
+        <text name="akb_off_rep1" text="%s kennt euch kaum. Große Verträge nach %s weiteren Vertrag dort."/>
         <text name="akb_off_role" text="Eure Hof-Rolle erlaubt diese Arbeit nicht."/>
         <text name="akb_off_space" text="Der Platz am Shop ist belegt. Bitte erst die Fahrzeuge dort wegfahren."/>
         <text name="akb_off_noGear" text="Für diese Arbeit gibt es keine Leihgeräte."/>

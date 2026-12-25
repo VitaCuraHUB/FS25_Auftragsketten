@@ -4,7 +4,9 @@
 -- {header = true, key, title} oder ein Vertrag bzw. Kunde:
 --   key, title, listTitle, customer, sum, duration, durationColor, image, status, statusColor
 --   rows     Zeilen des Detailfelds, Arten siehe AKBookView.displayRows
---   actions  Knoepfe {id, text, off, options = {{arg, text, confirm}}}, off = warum der Knopf grau ist
+--   actions  Knoepfe {id, text, off, offKey, options = {{arg, text, confirm}}}, off = warum der Knopf grau ist
+--   reasonsOnTop  Angebot: warum ein Knopf grau ist, steht oben auf der Seite
+--   blocked  Angebot, das dieser Hof gerade nicht annehmen kann; statusReason = der Grund steht schon in der Statuszeile
 --   marks    was "Auf Karte zeigen" zeigen kann: {fields = {Feldnummern}, places = {Verkaufsstellen {name, stationId, x, z}}}
 
 local AK = Auftragsketten
@@ -453,6 +455,15 @@ local function addPartyRows(rows, c)
     end
 end
 
+---warum ein Start nicht geklappt hat (z. B. Platz am Shop belegt): steht ganz oben
+local function addNoteRows(rows, c, farmId)
+    for _, st in ipairs(c.steps) do
+        if canStart(c, st, farmId) and st.state == "ready" and st.note ~= "" then
+            add(rows, "text", AK.argText("@" .. st.note), nil, nil, "warn")
+        end
+    end
+end
+
 local function addHints(rows, c, farmId)
     local sows, harvest, isWhole, needsDropOff = false, nil, true, false
     for _, st in ipairs(c.steps) do
@@ -462,9 +473,6 @@ local function addHints(rows, c, farmId)
         if canStart(c, st, farmId) then
             if st.type == "harvestMission" and harvest == nil then
                 harvest = st
-            end
-            if st.state == "ready" and st.note ~= "" then
-                add(rows, "text", AK.argText("@" .. st.note), nil, nil, "warn")
             end
         end
     end
@@ -677,6 +685,7 @@ end
 local function fieldRows(c, farmId, sums)
     local rows = {}
     local months, last = contractSpan(c)
+    addNoteRows(rows, c, farmId)
     add(rows, "row", T("akb_row_customer"), c.customerName)
     addFieldRows(rows, c)
     add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(last)))
@@ -817,13 +826,15 @@ local function contractActions(c, farmId, sums)
             byId[a.id] = button
         end
         if off ~= nil then
-            button.off = T(off)
+            button.off, button.offKey = T(off), off
         elseif a.off ~= nil then
             local args = {}
             for i, v in ipairs(a.offArgs or {}) do
                 args[i] = AK.argText(v)
             end
-            button.off = button.off or T(a.off, unpack(args))
+            if button.off == nil then
+                button.off, button.offKey = T(a.off, unpack(args)), a.off
+            end
         elseif a.id == "process" then
             if #button.options == 0 then
                 button.options = tollOptions(c, farmId)
@@ -847,7 +858,7 @@ local function contractActions(c, farmId, sums)
         local button = byId[id]
         if button ~= nil then
             if #button.options > 0 then
-                button.off = nil        -- ein Feld ist grau, ein anderes geht
+                button.off, button.offKey = nil, nil    -- ein Feld ist grau, ein anderes geht
             end
             table.insert(list, button)
         end
@@ -941,7 +952,7 @@ local function openEntry(c, farmId)
     return e
 end
 
-local function offerEntry(c, farmId)
+local function plainOfferEntry(c, farmId)
     local e = openEntry(c, farmId)
     if c.toll ~= nil then
         local free = number(AK.toll.getFree(c.toll.stationId))
@@ -966,6 +977,33 @@ local function offerEntry(c, farmId)
     else
         e.status, e.statusColor = T("akb_status_sharedOpen"), "good"
     end
+    return e
+end
+
+local REP_OFF = {akb_off_rep = true, akb_off_rep1 = true}
+
+---Geht kein Knopf, steht der Grund oben in der Statuszeile und in der Liste statt der Dauer ein kurzes Wort.
+---Passt der Satz nicht in die eine Zeile, stellt AKBookView.displayRows ihn an den Anfang der Seite.
+local function offerEntry(c, farmId)
+    local e = plainOfferEntry(c, farmId)
+    e.reasonsOnTop = true
+    local first = e.actions[1]
+    for _, a in ipairs(e.actions) do
+        if a.off == nil then
+            return e
+        end
+    end
+    if first == nil then
+        return e
+    end
+    e.blocked = true
+    e.duration, e.durationColor = T(REP_OFF[first.offKey] and "akb_short_known" or "akb_short_blocked"), "warn"
+    if AKBookView.fits(first.off, "status") then
+        e.status, e.statusReason = first.off, first.off
+    else
+        e.status = T("akb_status_blocked")
+    end
+    e.statusColor = "warn"
     return e
 end
 
@@ -1221,10 +1259,19 @@ function tabs.offers(farmId)
     if market ~= nil then
         addTo(groups, "lots", market)
     end
+    local blocked = {}
     for _, c in ipairs(sortedContracts()) do
         if isOfferFor(c, farmId) then
-            addTo(groups, offerGroup(c), offerEntry(c, farmId))
+            local e = offerEntry(c, farmId)
+            if e.blocked then
+                table.insert(blocked, {offerGroup(c), e})
+            else
+                addTo(groups, offerGroup(c), e)
+            end
         end
+    end
+    for _, b in ipairs(blocked) do       -- in ihrer Gruppe hinter den annehmbaren
+        addTo(groups, b[1], b[2])
     end
     return flatten({"lots", "evening", "long", "multi", "delivery", "shared", "toll"}, groups)
 end

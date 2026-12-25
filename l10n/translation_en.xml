@@ -124,6 +124,9 @@
         <text name="akb_short_cancelled" text="cancelled"/>
         <text name="akb_short_settle" text="collect pay"/>
         <text name="akb_short_wait" text="waiting"/>
+        <text name="akb_short_known" text="regulars"/>
+        <text name="akb_short_blocked" text="locked"/>
+        <text name="akb_status_blocked" text="Not possible right now. See the reason below."/>
 
         <!-- details -->
         <text name="akb_row_customer" text="Customer"/>
@@ -252,10 +255,11 @@
         <!-- why a button is grey -->
         <text name="akb_off_permission" text="You may not accept contracts for this farm."/>
         <text name="akb_off_noFarm" text="You do not belong to a farm."/>
-        <text name="akb_off_limit" text="Your farm already has %s running contracts."/>
+        <text name="akb_off_limit" text="Your farm already has %s running contracts. Finish one first."/>
         <text name="akb_off_steps" text="Your farm already has %s jobs running at the same time. Finish one first."/>
         <text name="akb_off_server" text="Too many contracts are running on the server. Please try again later."/>
-        <text name="akb_off_rep" text="%s only gives large contracts to known farms. %s more contracts."/>
+        <text name="akb_off_rep" text="%s hardly knows you. Large contracts after %s more there."/>
+        <text name="akb_off_rep1" text="%s hardly knows you. Large contracts after %s more there."/>
         <text name="akb_off_role" text="The role of your farm does not allow this work."/>
         <text name="akb_off_space" text="The place at the shop is blocked. Please move the vehicles there away first."/>
         <text name="akb_off_noGear" text="There are no leased vehicles for this work."/>

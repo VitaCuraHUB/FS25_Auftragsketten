@@ -30,7 +30,7 @@ def run_test(name, out):
         for src in re.findall(r'<sourceFile filename="([^"]+)"', f.read()):
             run_file(os.path.join(root, src.replace("/", os.sep)))
     g.dofileFn = lambda file: run_file(os.path.join(tests, file))
-    if name not in ("test_a_lohnkurve", "br163", "test_b_lose"):
+    if name not in ("test_a_lohnkurve", "br163", "test_b_lose", "test_d_angebote"):
         run_file(os.path.join(tests, "lohn_bis_0_9_0.lua"))
     fails = run_file(os.path.join(tests, name + ".lua"))
     if not isinstance(fails, (int, float)):

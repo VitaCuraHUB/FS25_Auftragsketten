@@ -203,6 +203,24 @@ function AK.canTakeTier(farmId, key, tier)
     return true, nil
 end
 
+---Textschluessel und Werte, warum der Kunde dem Hof noch keinen grossen Vertrag gibt
+function AK.getRepOff(name, missing)
+    return missing == 1 and "akb_off_rep1" or "akb_off_rep", {name, missing}
+end
+
+---Kennt dieser Kunde irgendeinen Hof des Servers gut genug fuer grosse Vertraege?
+function AK.anyFarmCanTakeLarge(key)
+    if not AK.cfg("bookCustomers") then
+        return true
+    end
+    for _, farm in pairs(g_farmManager:getFarms()) do
+        if farm.farmId ~= FarmManager.SPECTATOR_FARM_ID and AK.canTakeTier(farm.farmId, key, "large") then
+            return true
+        end
+    end
+    return false
+end
+
 ---gibt es den Hof noch?
 function trade.farmExists(farmId)
     if farmId == nil or farmId == FarmManager.SPECTATOR_FARM_ID then

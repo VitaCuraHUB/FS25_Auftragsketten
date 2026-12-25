@@ -735,7 +735,7 @@ local function getContractOff(c, farmId)
     end
     local ok, missing = AK.canTakeTier(farmId, c.customer, c.tier)
     if not ok then
-        return "akb_off_rep", {c.customerName, missing}
+        return AK.getRepOff(c.customerName, missing)
     end
     return nil
 end
