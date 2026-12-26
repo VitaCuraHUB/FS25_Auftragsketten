@@ -27,7 +27,7 @@ local function brand() brands = brands + 1 return brands end
 ---je Fach eine Maschine je Preisklasse (Neupreis; der Gebrauchtwert ist rund 70 %)
 local function fullShop()
     local list = {}
-    for _, cat in ipairs({"PLOWS", "SPRAYERS", "AUGERWAGONS", "MOWERS", "FRONTLOADERTOOLS", "TRAILERS", "TRACTORSM", "WOODTRANSPORT"}) do
+    for _, cat in ipairs({"PLOWS", "SPRAYERS", "AUGERWAGONS", "MOWERS", "FORKLIFTS", "TRAILERS", "TRACTORSM", "WOODTRANSPORT"}) do
         for _, price in ipairs({6000, 22000, 60000, 220000}) do
             table.insert(list, item(cat .. price .. ".xml", cat, price, brand()))
         end
@@ -86,6 +86,7 @@ local function contract(c)
     c.id, c.state = c.id or nextId, "done"
     c.kind, c.farmId = c.kind or "season", c.farmId or 1
     c.customerName = c.customerName or "Bauer Otto"
+    c.group, c.bonus = c.group or "", c.bonus or 0
     c.steps, c.parties, c.bonusPercent, c.customer = {{pay = c.pay or 20000, optional = false, state = "paid", farmId = 1, leaseCost = 0}}, {}, 0, "npc:X"
     return c
 end
@@ -511,6 +512,111 @@ do
     for _, packet in ipairs(nobody.inbox) do funds = funds + (packet.cls == ABFundEvent and 1 or 0) end
     check(funds == 0, "ohne Fund nichts zu schicken")
     T.leave(nobody)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Nachpruefung: Werkzeug ohne Traeger, halber Satz im Spielstand, Fehler beim Laden, Anzeige beim Mitspieler
+---------------------------------------------------------------------------------------------------
+world({item("fork.xml", "FRONTLOADERTOOLS", 5000, 3), item("semi.xml", "TRAILERSSEMI", 6000, 4), item("bucket.xml", "WHEELLOADERTOOLS", 5000, 5),
+    item("lader.xml", "FRONTLOADERS", 900, 6), item("truck.xml", "TRUCKS", 900, 7)})
+do
+    check(F.pick(1, 1, "useful", 1e5) == nil, "Gabel, Schaufel, Auflieger ohne Traeger: nichts")
+    table.insert(g_currentMission.vehicleSystem.vehicles, {configFileName = "lader.xml", ownerFarmId = 1})
+    local f = F.pick(1, 2, "useful", 1e5)
+    check(f ~= nil and f.files[1] == "fork.xml", "mit Frontlader: die Gabel passt")
+    table.insert(g_currentMission.vehicleSystem.vehicles, {configFileName = "truck.xml", ownerFarmId = 1})
+    f = F.pick(1, 3, "useful", 1e5)
+    check(f ~= nil and f.files[1] == "semi.xml", "mit LKW: der Auflieger passt; die Schaufel nie ohne Radlader")
+end
+
+local function setOfTwo()
+    world({item("cutter.xml", "CUTTERS", 8000, 3), item("combine.xml", "HARVESTERS", 20000, 4, {power = 300})})
+    g_missionManager.missionVehicles = {harvestMission = {small = {{vehicles = {{filename = "combine.xml"}, {filename = "cutter.xml"}}}}}}
+    local st = F.farm(1)
+    st.fund = F.pick(1, 1, "nice", 1e5)
+    deferLoad = true
+    F.claim(1)
+    return st
+end
+do
+    setOfTwo()
+    local first = table.remove(loadQueue, 1)
+    first()                     -- das erste Fahrzeug steht schon in der Welt, das zweite noch nicht
+    check(#g_currentMission.vehicleSystem.vehicles == 1, "halb geladen")
+    roundtrip()
+    loadQueue, deferLoad = {}, false
+    second()
+    check(#g_currentMission.vehicleSystem.vehicles == 0, "nach dem Neustart: die halbe Lieferung ist weg")
+    check(F.farms[1].fund ~= nil and F.claim(1) == true and #g_currentMission.vehicleSystem.vehicles == 2, "Satz genau einmal")
+
+    -- Ablosen statt Abholen nach dem Neustart: das halbe Fahrzeug bleibt nicht geschenkt
+    setOfTwo()
+    table.remove(loadQueue, 1)()
+    roundtrip()
+    loadQueue, deferLoad = {}, false
+    check(F.cashOut(1) == true and #g_currentMission.vehicleSystem.vehicles == 0, "Abloese: kein Fahrzeug dazu")
+
+    -- ein Fehler beim Laden darf den Fund nicht festhalten und nichts verschenken
+    local load = VehicleLoadingData.load
+    world()
+    local st = F.farm(1)
+    st.fund = F.pick(1, 1, "useful", 1e5)
+    VehicleLoadingData.load = function() error("kaputt") end
+    local ok = pcall(F.claim, 1)
+    check(ok and st.fund ~= nil and not st.fund.loading, "Fehler beim Laden: Fund bleibt abholbar")
+    VehicleLoadingData.load = function(data, cb, target) cb(target, {}, VehicleLoadingState.OK) end
+    F.claim(1)
+    check(st.fund ~= nil and not st.fund.loading, "ohne Fahrzeug ist nichts geliefert")
+    VehicleLoadingData.load = load
+    check(F.claim(1) == true and st.fund == nil, "danach geht es")
+end
+
+do
+    local refreshed = 0
+    local menu = AKBookMenu.onDataChanged
+    AKBookMenu.onDataChanged = function() refreshed = refreshed + 1 end
+    local st = give()
+    local anna = T.join("Anna2", {farmId = 1, rights = true})
+    F.claim(1)
+    local v = g_currentMission.vehicleSystem.vehicles[1]
+    second()
+    anna.objects[T.objectIds[v]] = setmetatable({configFileName = v.configFileName, sell = 6000}, VehicleMeta)
+    local server = F.farms
+    F.farms, refreshed = {}, 0
+    deliver(anna)
+    check(refreshed > 0, "Seite beim Mitspieler neu zeichnen")
+    local copy = anna.objects[T.objectIds[v]]
+    check(copy:getSellPrice() < 6000, "gedeckelt")
+    F.farms = server
+    -- Grenze abgelaufen: der Server schickt sie nicht mehr, der Mitspieler muss sie loesen
+    anna.inbox = {}
+    st.marks[1].till = AK.cal.monthNo()
+    second()
+    F.farms = {[1] = {marks = {{objectId = T.objectIds[v], cap = 1, till = 999}}}}
+    F.farms[1].marks[1].cap = math.floor(6000 * 0.1)
+    T.at(anna, function() F.updateMarks() end)
+    deliver(anna)
+    check(copy:getSellPrice() == 6000, "Mitspieler: abgelaufene Grenze ist weg")
+    F.farms = server
+    T.leave(anna)
+    AKBookMenu.onDataChanged = menu
+
+    -- Werkstatt baut das Fahrzeug neu (neue Netz-Nummer): der Mitspieler bekommt die Grenze wieder
+    st = give()
+    local ben = T.join("Ben2", {farmId = 1})
+    F.claim(1)
+    second()
+    local old = g_currentMission.vehicleSystem.vehicles[1]
+    local rebuilt = setmetatable({configFileName = old.configFileName, ownerFarmId = 1, uniqueId = old.uniqueId, sell = 6000}, VehicleMeta)
+    old:delete()
+    T.registerObject(rebuilt)
+    table.insert(g_currentMission.vehicleSystem.vehicles, rebuilt)
+    ben.inbox = {}
+    second()
+    local sent = 0
+    for _, packet in ipairs(ben.inbox) do sent = sent + (packet.cls == ABFundEvent and 1 or 0) end
+    check(sent == 1, "neue Netz-Nummer wird nachgeschickt")
+    T.leave(ben)
 end
 
 return finish()

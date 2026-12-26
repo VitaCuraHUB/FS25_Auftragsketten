@@ -369,9 +369,10 @@ function AK.rulesAllowVehicle(farmId, item)
 end
 
 ---server: several shop vehicles for one farm, all or nothing (gifts, ABFund.lua). Every place is checked first; if one
----vehicle fails to load, the loaded ones are removed again. done(true, vehicles) or done(false) comes after the loading.
+---vehicle fails to load, the loaded ones are removed again. done(true, vehicles) or done(false) comes after the loading,
+---part(vehicles) after each vehicle that arrived.
 ---Returns false, "missing" | "role" | "blocked" if nothing was started.
-function AK.loadVehicleSet(farmId, files, done)
+function AK.loadVehicleSet(farmId, files, done, part)
     local used = {}
     for k, v in pairs(g_currentMission.usedStorePlaces or {}) do
         used[k] = v
@@ -403,9 +404,12 @@ function AK.loadVehicleSet(farmId, files, done)
     local open, failed, loaded = #datas, false, {}
     local function onLoaded(_, vehicles, state)
         open = open - 1
-        failed = failed or state ~= VehicleLoadingState.OK
+        failed = failed or state ~= VehicleLoadingState.OK or #(vehicles or {}) == 0
         for _, v in ipairs(vehicles or {}) do
             table.insert(loaded, v)
+        end
+        if part ~= nil and state == VehicleLoadingState.OK then
+            part(vehicles or {})
         end
         if open > 0 then
             return
@@ -422,7 +426,11 @@ function AK.loadVehicleSet(farmId, files, done)
         done(true, loaded)
     end
     for _, data in ipairs(datas) do
-        data:load(onLoaded, AK)
+        local ok, err = pcall(data.load, data, onLoaded, AK)
+        if not ok then
+            AK.log("Fahrzeug laesst sich nicht laden: %s", tostring(err))
+            onLoaded(AK, {}, VehicleLoadingState.ERROR)
+        end
     end
     return true
 end

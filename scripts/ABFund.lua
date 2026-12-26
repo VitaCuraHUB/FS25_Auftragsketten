@@ -60,6 +60,10 @@ for _, f in ipairs(FACH) do
     FACH_BY_NAME[f.name] = f
 end
 
+-- Werkzeug und Auflieger nuetzen nur, wenn der Hof das Fahrzeug dazu hat
+local CARRIERS = {FRONTLOADERTOOLS = "FRONTLOADERS FRONTLOADERVEHICLES", TELELOADERTOOLS = "TELELOADERVEHICLES",
+    WHEELLOADERTOOLS = "WHEELLOADERVEHICLES", SKIDSTEERTOOLS = "SKIDSTEERVEHICLES", FORESTRYEXCAVATORTOOLS = "FORESTRYEXCAVATORS",
+    TRAILERSSEMI = "TRUCKS"}
 local SELF = {HARVESTERS = true, FORAGEHARVESTERS = true}       -- ohne Vorsatz nutzlos
 local HEADER = {CUTTERS = true, CORNHEADERS = true, SPECIALHEADERS = true, FORAGEHARVESTERCUTTERS = true, BEETHARVESTERCUTTERS = true}
 
@@ -133,9 +137,9 @@ local function brandCategory(item)
     return tostring(item.brandIndex) .. "|" .. mainCategory(item)
 end
 
----eigene Fahrzeuge (nicht gemietet): XML, Marke je Kategorie, staerkster Antrieb, Shop-Eintraege
+---eigene Fahrzeuge (nicht gemietet): XML, Marke je Kategorie, Kategorien, staerkster Antrieb, Shop-Eintraege
 local function owned(farmId)
-    local own = {xml = {}, brandCat = {}, power = 0, items = {}}
+    local own = {xml = {}, brandCat = {}, cats = {}, power = 0, items = {}}
     for _, v in pairs(g_currentMission.vehicleSystem.vehicles) do
         local leased = v.propertyState ~= nil and v.propertyState ~= VehiclePropertyState.OWNED
         if v.ownerFarmId == farmId and not leased and v.configFileName ~= nil then
@@ -143,6 +147,9 @@ local function owned(farmId)
             local item = g_storeManager:getItemByXMLFilename(v.configFileName)
             if item ~= nil then
                 own.brandCat[brandCategory(item)] = true
+                for _, c in ipairs(item.categoryNames or {}) do
+                    own.cats[string.upper(c)] = true
+                end
                 own.power = math.max(own.power, number(loadSpecs(item).power) or 0)
                 table.insert(own.items, item)
             end
@@ -237,11 +244,22 @@ end
 -- Auswahl der Maschine
 ---------------------------------------------------------------------------------------------------
 
+---hat der Hof ein Fahrzeug, an das dieses Werkzeug passt? Ohne Werkzeug-Kategorie immer ja
+local function hasCarrier(item, own)
+    local needed, found = false, false
+    for _, c in ipairs(item.categoryNames or {}) do
+        for _, carrier in ipairs(AK.splitWords(CARRIERS[string.upper(c)])) do
+            needed, found = true, found or own.cats[carrier] == true
+        end
+    end
+    return found or not needed
+end
+
 ---passt diese Maschine zum Hof? Gibt den Vorsatz (oder false ohne Vorsatz) zurueck, nil = nein
 local function fits(farmId, v, own, st, recent, pool)
     local item, xml = v.item, v.item.xmlFilename
     if st.used[xml] or own.xml[xml] or own.brandCat[brandCategory(item)] or recent[item.brandIndex or false]
-        or not AK.rulesAllowVehicle(farmId, item) then
+        or not AK.rulesAllowVehicle(farmId, item) or not hasCarrier(item, own) then
         return nil
     end
     local category = mainCategory(item)
@@ -522,6 +540,13 @@ function F.updateMarks()
                 dirty = true
             elseif v ~= nil then
                 capVehicle(v, mark.cap)
+                if g_server ~= nil then
+                    -- neu gebaut (Werkstatt, Laden): neue Netz-Nummer, die Mitspieler brauchen sie
+                    local id = NetworkUtil.getObjectId(v)
+                    if id ~= mark.sent then
+                        mark.sent, dirty = id, true
+                    end
+                end
             end
         end
     end
@@ -541,6 +566,26 @@ local function applyCondition(v, fund)
     pcall(function() v:addWearAmount(fund.wear, true) end)
 end
 
+---Von einer Lieferung, die beim Speichern erst halb da war, stehen nach dem Neustart Teile herum: sie gehen wieder,
+---der Fund ist ja noch offen
+local function removeStale(st)
+    local fund = st.fund
+    if fund == nil or fund.loading or fund.parts == nil then
+        return
+    end
+    local stale = {}
+    for _, uid in ipairs(fund.parts) do
+        stale[uid] = true
+    end
+    for _, v in ipairs({unpack(g_currentMission.vehicleSystem.vehicles)}) do
+        if stale[uniqueIdOf(v)] then
+            AK.log("Halbe Lieferung von vor dem Neustart entfernt: %s", tostring(v.configFileName))
+            pcall(v.delete, v)
+        end
+    end
+    fund.parts, dirty = nil, true
+end
+
 local function onDelivered(farmId, fund, success, vehicles)
     local st = F.farms[farmId]
     if st == nil or st.fund ~= fund then
@@ -549,7 +594,7 @@ local function onDelivered(farmId, fund, success, vehicles)
         end
         return
     end
-    fund.loading, dirty = false, true
+    fund.loading, fund.parts, dirty = false, nil, true
     if not success then
         AK.notify(farmId, "ak_hm_fund_err_load")
         return
@@ -587,12 +632,21 @@ function F.claim(farmId)
     elseif fund.loading then
         return false, "akb_err_already"
     end
-    fund.loading, dirty = true, true
-    local ok, why = AK.loadVehicleSet(farmId, fund.files, function(success, vehicles)
+    removeStale(st)
+    fund.loading, fund.parts, dirty = true, {}, true
+    local called, ok, why = pcall(AK.loadVehicleSet, farmId, fund.files, function(success, vehicles)
         onDelivered(farmId, fund, success, vehicles)
+    end, function(vehicles)
+        for _, v in ipairs(vehicles) do
+            table.insert(fund.parts or {}, uniqueIdOf(v))
+        end
     end)
-    if not ok then
-        fund.loading = false
+    if not called or not ok then
+        fund.loading, fund.parts = false, nil
+        if not called then
+            AK.log("Fehler beim Holen des Funds fuer Hof %d: %s", farmId, tostring(ok))
+            return false, "ak_hm_fund_err_load"
+        end
         return false, ERRORS[why]
     end
     return true
@@ -607,6 +661,7 @@ function F.cashOut(farmId)
     elseif fund.loading then
         return false, "akb_err_already"
     end
+    removeStale(st)
     local ok, err = pcall(g_currentMission.addMoney, g_currentMission, fund.cash, farmId, MoneyType.OTHER, true, true)
     if not ok then
         AK.log("Fehler beim Buchen von %d EUR fuer Hof %d: %s", fund.cash, farmId, tostring(err))
@@ -707,6 +762,9 @@ local function saveFund(xml, k, fund)
     end
     setXMLFloat(xml, k .. "#damage", fund.damage)
     setXMLFloat(xml, k .. "#wear", fund.wear)
+    if fund.parts ~= nil and #fund.parts > 0 then
+        setXMLString(xml, k .. "#parts", join(fund.parts))
+    end
 end
 
 local function loadFund(xml, k)
@@ -725,6 +783,8 @@ local function loadFund(xml, k)
         fund[name] = getXMLInt(xml, k .. "#" .. name) or 0
     end
     fund.damage, fund.wear = getXMLFloat(xml, k .. "#damage") or 0, getXMLFloat(xml, k .. "#wear") or 0
+    local parts = split(getXMLString(xml, k .. "#parts"))
+    fund.parts = #parts > 0 and parts or nil
     return fund
 end
 
@@ -801,11 +861,19 @@ end
 
 if AK.registerSaveNode ~= nil then
     AK.registerSaveNode("fund", {save = F.save, load = F.load, clear = F.clear})
+else
+    AK.log("Warnung: der Fund wird nicht gespeichert (ABFund.lua muss nach ABSave.lua geladen werden)")
 end
 
 ---------------------------------------------------------------------------------------------------
 -- Netz: Server -> Mitspieler, liegende Funde und Verkaufsgrenzen
 ---------------------------------------------------------------------------------------------------
+
+local function refreshPage()
+    if AKBookMenu ~= nil and AKBookMenu.onDataChanged ~= nil and g_dedicatedServer == nil then
+        AKBookMenu.onDataChanged()
+    end
+end
 
 ABFundEvent = {}
 local ABFundEvent_mt = Class(ABFundEvent, Event)
@@ -907,10 +975,17 @@ function ABFundEvent:readStream(streamId, connection)
         end
         farms[farmId] = st
     end
-    F.farms = farms
-    if g_server == nil then
-        F.updateMarks()
+    if g_server ~= nil then
+        return
     end
+    for _, st in pairs(F.farms) do
+        for _, mark in ipairs(st.marks) do
+            uncapVehicle(findVehicle(mark))     -- abgelaufene Grenzen stehen nicht mehr im neuen Stand
+        end
+    end
+    F.farms = farms
+    F.updateMarks()
+    refreshPage()
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -938,6 +1013,9 @@ local function onSecond()
         F.updateMarks()
         return
     end
+    for _, st in pairs(F.farms) do
+        removeStale(st)
+    end
     collectTime()
     for farmId, p in pairs(pending) do
         pending[farmId] = nil
@@ -947,6 +1025,7 @@ local function onSecond()
     if dirty then
         dirty = false
         AK.broadcast(ABFundEvent.new())
+        refreshPage()       -- Gastgeber
     end
 end
 
