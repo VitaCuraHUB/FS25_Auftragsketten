@@ -210,7 +210,7 @@ profile folder. Values are read at server start; the players get them from the s
 
 ### 0.12.0
 
-- Winter: a wood delivery from November to April for every farm, and one more delivery offer from December to February. Every log sold at a buyer of wood counts.
+- Winter: a wood delivery from November to April for every farm, and one more delivery offer from December to February. Every log sold at the customer named in the contract counts.
 - Goods lying in your own silos count as deliverable, even if nothing is ripe on your fields.
 - Contracts with several steps show the deadline of the running step and of the whole job separately.
 
