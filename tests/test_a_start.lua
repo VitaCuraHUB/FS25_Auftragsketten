@@ -311,4 +311,30 @@ g_missionManager:registerMission(m, g_missionManager:getMissionType("harvestMiss
 check(g_missionManager:startMission(m, 2, false) == MissionStartState.OK, "Einzelauftrag angenommen")
 check(AK.getContract(a.id) == nil and AK.getContract(b.id) == b, "nur das Angebot auf diesem Feld ist weg")
 
+---------------------------------------------------------------------------------------------------
+-- Monatswechsel: aufraeumen und auffuellen gleich nach dem Wachstum, ohne auf die naechste volle Stunde zu warten
+---------------------------------------------------------------------------------------------------
+T.npcWork = false
+sim.begin(6, {offerMulti = 1, multiTypes = "harvestMission", multiMinFields = 2, multiMaxFields = 2}, function()
+    for i = 1, 4 do sim.field({id = i, ha = 5, ripe = true, fruit = 1}) end
+end)
+local old = sim.contracts("multi", "offer")[1]
+sim.month()
+local env = g_currentMission.environment
+local hour = env.currentHour
+check(AK.isFieldStateOld() and AK.getContract(old.id) == old, "kurz nach dem Wechsel: die Felder sind noch nicht gemessen")
+-- wie nach dem Wachstum: auf den Feldern des Angebots geht die Ernte nicht mehr, auf den anderen schon
+local used = {}
+for _, st in ipairs(old.steps) do used[st.fieldId] = true end
+for i, f in pairs(g_fieldManager.fields) do
+    f.state.ripe, f.state.withered, f.state.growth = not used[i], false, nil
+    f:updateState()
+end
+sim.settle()
+local offers = sim.contracts("multi", "offer")
+check(env.currentHour == hour and AK.getContract(old.id) == nil, "altes Angebot weg, ohne volle Stunde")
+check(#offers == 1 and offers[1].id ~= old.id, "genau eines nachgezogen: " .. #offers)
+sim.hour()
+check(#sim.contracts("multi", "offer") == 1 and sim.contracts("multi", "offer")[1].id == offers[1].id, "zur vollen Stunde nichts doppelt")
+
 return finish()
