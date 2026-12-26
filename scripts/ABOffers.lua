@@ -154,6 +154,8 @@ local function newContract(kind, parts, tier, fruitName, offerUntil)
         local st = {type = typeName, types = part.types, fieldId = part.field:getId(), group = part.group, optional = part.optional == true,
             state = "pending", pay = AK.round10(AK.estimateTypeReward(typeName, ha) * factor)}
         AK.pickLease(st, typeName, ha, part.fruit)
+        local desc = part.fruit ~= nil and g_fruitTypeManager:getFruitTypeByIndex(part.fruit) or nil
+        st.fruit = desc ~= nil and AK.FRUIT_WORK[typeName] and desc.name or ""
         c.steps[i] = st
         sum = sum + (st.optional and 0 or st.pay)
     end

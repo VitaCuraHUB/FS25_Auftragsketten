@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.13.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
+> Status: 0.13.1 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
 > are checked by automated tests only, not yet in the running game. Back up your savegame.
 
 ## The contract book
@@ -226,6 +226,13 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.13.1
+
+- Every step names its crop: "Harvest wheat", "Sow canola". The crop to sow is already fixed in the offer.
+- The step you are working on says in one sentence what to do, for sowing also which seed to set.
+- The deadline for sowing ends with the last month in which this crop can be sown. If you start later, the contract goes on with
+  another crop and the farm is told.
 
 ### 0.13.0
 

@@ -150,6 +150,23 @@
         <text name="akb_type_weeds" text="Remove weeds"/>
         <text name="akb_step_line" text="%s. %s"/>
         <text name="akb_step_field" text="%s. %s, field %s"/>
+        <text name="akb_work_harvestMission" text="Harvest %s"/>
+        <text name="akb_work_sowMission" text="Sow %s"/>
+        <text name="akb_farm_newFruit" text="Field %s: %s cannot be sown any more this month. Sow %s now."/>
+        <text name="akb_do_harvestMission" text="Harvest the whole field and take the crop to the drop-off point."/>
+        <text name="akb_do_plowMission" text="Plow the whole field."/>
+        <text name="akb_do_cultivateMission" text="Cultivate the whole field."/>
+        <text name="akb_do_sowMission" text="Sow the whole field. The crop is fixed when you start."/>
+        <text name="akb_do_sowFruit" text="Set the seeder to %s and sow the whole field. Other seeds do not count."/>
+        <text name="akb_do_fertilizeMission" text="Fertilize the whole field."/>
+        <text name="akb_do_herbicideMission" text="Spray the whole field against weeds."/>
+        <text name="akb_do_weedMission" text="Weed the whole field."/>
+        <text name="akb_do_hoeMission" text="Hoe the whole field."/>
+        <text name="akb_do_stonePickMission" text="Pick all stones from the field."/>
+        <text name="akb_do_mowMission" text="Mow the whole field."/>
+        <text name="akb_do_tedderMission" text="Ted the grass on the whole field."/>
+        <text name="akb_do_baleMission" text="Bale the straw and take the bales to the drop-off point."/>
+        <text name="akb_do_baleWrapMission" text="Bale the grass and wrap the bales."/>
         <text name="akb_state_pending" text="later"/>
         <text name="akb_state_pendingMonth" text="from %s"/>
         <text name="akb_state_now" text="now"/>

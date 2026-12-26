@@ -150,6 +150,23 @@
         <text name="akb_type_weeds" text="Unkraut bekämpfen"/>
         <text name="akb_step_line" text="%s. %s"/>
         <text name="akb_step_field" text="%s. %s, Feld %s"/>
+        <text name="akb_work_harvestMission" text="%s ernten"/>
+        <text name="akb_work_sowMission" text="%s säen"/>
+        <text name="akb_farm_newFruit" text="Feld %s: %s lässt sich diesen Monat nicht mehr säen. Jetzt wird %s gesät."/>
+        <text name="akb_do_harvestMission" text="Erntet das ganze Feld ab und bringt die Ernte zur Abladestelle."/>
+        <text name="akb_do_plowMission" text="Pflügt das ganze Feld."/>
+        <text name="akb_do_cultivateMission" text="Grubbert das ganze Feld."/>
+        <text name="akb_do_sowMission" text="Sät das ganze Feld. Die Frucht steht beim Start fest."/>
+        <text name="akb_do_sowFruit" text="Stellt in der Sämaschine %s ein und sät das ganze Feld. Anderes Saatgut zählt nicht."/>
+        <text name="akb_do_fertilizeMission" text="Düngt das ganze Feld."/>
+        <text name="akb_do_herbicideMission" text="Spritzt das ganze Feld gegen Unkraut."/>
+        <text name="akb_do_weedMission" text="Striegelt das ganze Feld gegen Unkraut."/>
+        <text name="akb_do_hoeMission" text="Hackt das ganze Feld gegen Unkraut."/>
+        <text name="akb_do_stonePickMission" text="Sammelt alle Steine vom Feld."/>
+        <text name="akb_do_mowMission" text="Mäht das ganze Feld."/>
+        <text name="akb_do_tedderMission" text="Wendet das Gras auf dem ganzen Feld."/>
+        <text name="akb_do_baleMission" text="Presst das Stroh zu Ballen und bringt sie zur Abladestelle."/>
+        <text name="akb_do_baleWrapMission" text="Presst das Gras zu Ballen und wickelt sie ein."/>
         <text name="akb_state_pending" text="später"/>
         <text name="akb_state_pendingMonth" text="ab %s"/>
         <text name="akb_state_now" text="jetzt"/>

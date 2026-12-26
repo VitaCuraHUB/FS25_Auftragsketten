@@ -81,6 +81,9 @@ end
 
 ---Name der Arbeit fuer Meldungen, siehe AK.argText
 function AK.getWorkArg(st)
+    if AK.FRUIT_WORK[st.type] and (st.fruit or "") ~= "" then
+        return "@akb_work_" .. st.type .. "|&" .. st.fruit      -- "Raps saeen"
+    end
     return "@ak_type_" .. st.type
 end
 
@@ -210,6 +213,9 @@ local function prepareStep(c, index)
     if st.type == "sowMission" and fruit == nil then
         return "akb_err_field"
     end
+    if fruit ~= nil then
+        st.fruit = fruit.name
+    end
     local mission, missionType = generate(st, field, fruit ~= nil and fruit.index or nil)
     if mission == nil then
         return "akb_err_field"
@@ -224,7 +230,7 @@ local function prepareStep(c, index)
             AK.notifyFarm(st.farmId, "akb_gear_changed", AK.getGearArg(st), "$" .. st.leaseCost)
         end
     end
-    AK.setMissionDeadline(mission, dueMonth)
+    AK.setMissionDeadline(mission, AK.getFinishMonth(st))
     AK.forcing = true
     g_missionManager:registerMission(mission, missionType)
     AK.forcing = false
@@ -589,6 +595,7 @@ function AK.bindLoaded()
             end
             AK.touch(c)
         end
+        AK.fillStepFruits(c)
     end
 end
 

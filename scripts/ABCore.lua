@@ -230,7 +230,8 @@ AK.SCHEMA = {
         F("extra", "i32", S, N),                -- was das Spiel beim Abrechnen noch abzog (fehlende Ware, minus) oder erstattete (Saatgut, plus)
         F("uniqueId", "str", S, NO),            -- uniqueId des Spiel-Auftrags
         F("mission", "node", NO, N),            -- beim Mitspieler evtl. erst spaeter da
-        F("note", "str", S, N)                  -- Textschluessel "geht gerade nicht, weil"
+        F("note", "str", S, N),                 -- Textschluessel "geht gerade nicht, weil"
+        F("fruit", "str", S, N)                 -- was dieser Schritt erntet oder saet, "" = keine Frucht oder noch offen
     },
     delivery = {
         F("stationId", "str", S, N),            -- uniqueId des Gebaeudes; der Mitspieler kennt sie nur bei Gebaeuden der Karte
@@ -453,6 +454,12 @@ function AK.argText(v)
         local kind, number = string.match(rest, "^([%w_]+):(%d+)$")
         if kind ~= nil then
             return AK.text(kind, AK.text("ak_hm_herd_name_" .. number))
+        end
+    elseif string.sub(v, 1, 1) == "&" and g_fruitTypeManager ~= nil then
+        -- Name einer Frucht: "&CANOLA"
+        local desc = g_fruitTypeManager:getFruitTypeByName(rest)
+        if desc ~= nil then
+            return desc.fillType ~= nil and desc.fillType.title or rest
         end
     end
     return v

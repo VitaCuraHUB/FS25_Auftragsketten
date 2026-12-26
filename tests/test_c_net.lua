@@ -13,7 +13,7 @@ local FIELDS = {
         .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN lot/SN toll/SN group/SN chapter/SN revier/SN "
         .. "groupBonus/SN occasion/SN bonusFix/SN bonusCapShare/SN notBefore/SN once/SN months/SN ownShop/SN finalShare/SN quality/SN",
     step = "type/SN types/SN fieldId/SN group/SN optional/SN state/SN pay/SN farmId/SN by/SN readyMonth/SN dueMonth/SN useLease/SN "
-        .. "leaseSize/SN leaseVariant/SN leaseGroup/SN leaseCount/SN leaseCost/SN leaseFiles/S extra/SN uniqueId/S mission/N note/SN",
+        .. "leaseSize/SN leaseVariant/SN leaseGroup/SN leaseCount/SN leaseCost/SN leaseFiles/S extra/SN uniqueId/S mission/N note/SN fruit/SN",
     delivery = "stationId/SN x/SN z/SN fillType/SN liters/SN delivered/SN price/SN premiumPercent/SN premium/SN dueMonth/SN harvest/N wareGroup/SN special/SN",
     lot = "fillType/SN price/SN percent/SN liters/SN delivered/SN topUp/SN draw/SN sowFrom/SN sowTo/SN harvest/SN dueMonth/SN",
     toll = "stationId/SN name/SN x/SN z/SN products/SN liters/SN delivered/SN done/SN paid/SN dueMonth/SN closing/SN",

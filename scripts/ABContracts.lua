@@ -86,6 +86,29 @@ end
 -- Wann ein Schritt dran ist
 ---------------------------------------------------------------------------------------------------
 
+---Arbeiten, bei denen die Frucht zum Auftrag gehoert: sie steht im Schritt (st.fruit), im Fenster und in den Meldungen
+AK.FRUIT_WORK = {harvestMission = true, sowMission = true}
+
+---Frucht, die fuer diesen Saatschritt versprochen ist, oder nil
+local function getPromised(st)
+    return st.type == "sowMission" and (st.fruit or "") ~= "" and g_fruitTypeManager:getFruitTypeByName(st.fruit) or nil
+end
+
+---letzter Monat von from bis last, in dem die versprochene Frucht noch gesaet werden kann; andere Arbeiten: last
+local function limitSow(st, from, last)
+    local desc = getPromised(st)
+    while desc ~= nil and last > from and not AK.cal.canSow(desc, AK.cal.periodOf(last)) do
+        last = last - 1
+    end
+    return last
+end
+
+---Frist eines Schritts, wie sie der Spieler braucht: Raps im September heisst "bis Ende September", auch wenn andere Fruechte noch
+---im Oktober gehen (dann wechselt die Frucht, siehe renewSowFruit)
+function AK.getStepDue(st)
+    return limitSow(st, st.readyMonth, math.max(st.dueMonth, st.readyMonth))
+end
+
 ---Frucht fuer die Saat dieses Schritts im laufenden Monat; nil = kein Saatschritt oder es geht keine
 function AK.getSowFruit(c, st, field)
     if st.type ~= "sowMission" then
@@ -96,7 +119,50 @@ function AK.getSowFruit(c, st, field)
         local desc = g_fruitTypeManager:getFruitTypeByName(c.fruit)
         return desc ~= nil and AK.cal.canSow(desc, period) and desc or nil
     end
+    local promised = getPromised(st)
+    if promised ~= nil and AK.cal.canSow(promised, period) then
+        return promised
+    end
     return AK.pickSowFruit(field, period, c.kind == "prep" and c.fruit or "", st.leaseVariant)
+end
+
+---Die versprochene Frucht geht in diesem Monat nicht mehr (oder stand noch nie fest): eine andere eintragen und es dem Hof sagen
+local function renewSowFruit(c, st)
+    if st.type ~= "sowMission" or c.kind == "season" or c.kind == "multi" then
+        return
+    end
+    local old = getPromised(st)
+    if old ~= nil and AK.cal.canSow(old, AK.cal.period()) then
+        return
+    end
+    local fruit = AK.getSowFruit(c, st, AK.getFieldById(st.fieldId))
+    if fruit ~= nil then
+        st.fruit = fruit.name
+        AK.touch(c)
+        if old ~= nil and c.state == "active" then
+            AK.notifyFarm(st.farmId, "akb_farm_newFruit", st.fieldId, "&" .. old.name, "&" .. fruit.name)
+        end
+    end
+end
+
+---Vertraege von vor 0.13.1: die Fruechte der Schritte nachtragen
+function AK.fillStepFruits(c)
+    for _, st in ipairs(c.steps) do
+        if (st.fruit or "") == "" and AK.FRUIT_WORK[st.type] then
+            local index = st.mission ~= nil and st.state == "running" and st.mission.fruitTypeIndex or nil
+            local desc = index ~= nil and g_fruitTypeManager:getFruitTypeByIndex(index) or nil
+            if desc ~= nil then
+                st.fruit = desc.name
+            elseif st.type == "harvestMission" or c.kind ~= "evening" then
+                st.fruit = c.fruit
+            elseif c.state == "offer" or st.state == "ready" then
+                renewSowFruit(c, st)
+            end
+            if st.type == "sowMission" and st.state == "running" then
+                st.dueMonth = AK.getFinishMonth(st)
+            end
+        end
+    end
 end
 
 ---erster und letzter Monat ab from, in dem gesaet werden kann; nil = in einem ganzen Jahr nicht
@@ -220,6 +286,7 @@ end
 
 ---bis wann ein Schritt fertig sein muss, der jetzt startet. Ein begonnenes Erntefeld verdirbt nicht mehr, es hat Zeit. Auch jede andere
 ---begonnene Arbeit darf noch in den naechsten Monat gehen: sonst verfaellt sie beim Schlafen. Nur Saeen erlaubt das Spiel danach nicht mehr.
+---Bei der Saat zaehlt die Frucht: der letzte Monat, in dem sie noch gesaet werden kann (Raps im September: nur noch dieser)
 function AK.getFinishMonth(st)
     if st.type == "harvestMission" then
         return AK.cal.monthNo() + AK.cfg("stepMonths")
@@ -228,7 +295,7 @@ function AK.getFinishMonth(st)
     elseif st.type ~= "sowMission" then
         return math.max(st.dueMonth, AK.cal.monthNo() + 1)
     end
-    return st.dueMonth
+    return limitSow(st, AK.cal.monthNo(), st.dueMonth)
 end
 
 ---Steine sammeln bricht das Spiel am 1. Dezember als gescheitert ab: im November keine Frist bis in den Winter zusagen
@@ -316,12 +383,13 @@ local function setReady(c, index, typeName, lastMonth)
         AK.pickLease(st, typeName, AK.getFieldAreaHa(st.fieldId), fruit ~= nil and fruit.index or nil)
     end
     st.state, st.note, st.farmId = "ready", "", c.farmId
+    renewSowFruit(c, st)
     st.readyMonth, st.dueMonth = AK.cal.monthNo(), getDueMonth(c, index, AK.cal.monthNo(), lastMonth)
     AK.touch(c)
     if st.type == "harvestMission" then
         AK.notifyFarm(st.farmId, "akb_farm_ripe", st.fieldId, getMonthArg(st.dueMonth))
     else
-        AK.notifyFarm(st.farmId, "akb_farm_ready", AK.getNameArg(c), AK.getWorkArg(st), st.fieldId, getMonthArg(st.dueMonth))
+        AK.notifyFarm(st.farmId, "akb_farm_ready", AK.getNameArg(c), AK.getWorkArg(st), st.fieldId, getMonthArg(AK.getStepDue(st)))
     end
 end
 
@@ -408,6 +476,7 @@ local function checkReady(c, index)
         end
         return AK.farmWasOnline(st.farmId, st.readyMonth, st.dueMonth) and "missed" or "akb_reason_away"
     end
+    renewSowFruit(c, st)
     local isPossible = findWork(c, st, st.type) ~= nil
     if not isPossible and st.type == "harvestMission" then
         return "akb_reason_field"           -- abgeerntet, ohne dass der Hof es war
@@ -1130,7 +1199,7 @@ local function remindLastDay()
     end
     for _, c in pairs(AK.book.contracts) do
         for _, st in ipairs(c.state == "active" and c.steps or {}) do
-            if not st.optional and st.dueMonth == AK.cal.monthNo() and (st.state == "ready" or RUNNING[st.state]) then
+            if not st.optional and AK.getStepDue(st) == AK.cal.monthNo() and (st.state == "ready" or RUNNING[st.state]) then
                 AK.notifyFarm(st.farmId, "akb_farm_lastDay", AK.getWorkArg(st), st.fieldId)
             end
         end

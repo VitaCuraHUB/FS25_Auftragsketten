@@ -41,7 +41,7 @@ local function countOpen(farmId)
             for _, st in ipairs(c.steps) do
                 if OPEN_STEP[st.state] and (st.farmId == farmId or not c.shared) then
                     ready = ready + (st.state == "ready" and 1 or 0)
-                    addDue(st.dueMonth)
+                    addDue(AK.getStepDue(st))
                 end
             end
             if c.delivery ~= nil then

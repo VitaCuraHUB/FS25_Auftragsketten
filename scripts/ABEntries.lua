@@ -53,6 +53,9 @@ local function farmName(farmId)
 end
 
 local function stepTitle(st)
+    if AK.FRUIT_WORK[st.type] and (st.fruit or "") ~= "" then
+        return T("akb_work_" .. st.type, fruitTitle(st.fruit))      -- "Weizen ernten", "Raps saeen"
+    end
     if st.type ~= "" then
         return T("ak_type_" .. st.type)
     end
@@ -188,7 +191,17 @@ end
 
 -- Frist eines Schritts; solange er wartet, steht sie noch nicht fest und der geschaetzte Monat gilt
 local function dueOf(st)
-    return math.max(st.dueMonth, st.readyMonth)
+    return AK.getStepDue(st)
+end
+
+local TO_DO = {ready = true, queued = true, running = true}
+
+---Ein Satz, was bei diesem Schritt zu tun ist
+local function hintOf(st)
+    if st.type == "sowMission" and (st.fruit or "") ~= "" then
+        return T("akb_do_sowFruit", fruitTitle(st.fruit))
+    end
+    return T("akb_do_" .. st.type)
 end
 
 local function isOwn(c, st, farmId)
@@ -301,7 +314,9 @@ local function addFieldRows(rows, c)
     elseif #fields > 1 then
         add(rows, "row", T("akb_row_fields"), T("akb_row_fieldValue", table.concat(fields, ", "), area(c.areaHa)))
     end
-    if c.fruit ~= "" then
+    -- Abendkette: geerntet wird die eine Frucht, gesaet eine andere. "Frucht: Weizen" klang nach der Saat (26.12.2026), dort steht
+    -- die Frucht nur beim Schritt
+    if c.fruit ~= "" and c.kind ~= "evening" then
         add(rows, "row", T("akb_row_fruit"), fruitTitle(c.fruit))
     end
 end
@@ -330,13 +345,17 @@ end
 ---Pflichtschritte mit Lohn und Abladestelle, freiwillige stehen getrennt darunter (addOptionalRows)
 local function addStepRows(rows, c, farmId)
     add(rows, "head", T("akb_head_work"), nil, T("akb_head_pay"))
-    local n = 0
+    local n, isExplained = 0, {}
     for _, st in ipairs(c.steps) do
         if not st.optional then
             n = n + 1
             local state, color = stepState(c, st, farmId)
             local isUnpaid = CLOSED_COLOR[c.state] ~= nil and st.state ~= "paid"     -- dafuer gab es nichts
             add(rows, "step", stepLabel(c, st, n), state, not isUnpaid and AK.formatMoney(st.pay) or nil, color)
+            if c.state == "active" and TO_DO[st.state] and st.type ~= "" and isOwn(c, st, farmId) and not isExplained[st.type] then
+                isExplained[st.type] = true
+                add(rows, "text", hintOf(st), nil, nil, "white")
+            end
             local dropOff = isOwn(c, st, farmId) and dropOffOf(st) or nil
             if dropOff ~= nil then
                 add(rows, "row", T("akb_row_dropoff"), dropOff.name, nil, "warn")
