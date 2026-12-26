@@ -329,6 +329,7 @@ function AK.broadcastState()
     progress = {}
     AK.broadcast(AKStateEvent.new())
     AK.broadcast(ABStateEvent.new())
+    AK.special.sync()
     local answers = results
     results = {}
     for _, r in ipairs(answers) do
@@ -336,6 +337,281 @@ function AK.broadcastState()
     end
     if g_dedicatedServer == nil then
         AKBookMenu.onDataChanged()
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+-- "Besonderes": Eintraege, die kein Vertrag sind (Bauplan S8), und ihre Knoepfe
+---------------------------------------------------------------------------------------------------
+--
+-- Jeder Anbieter meldet sich mit AK.special.register(name, {entries = function(farmId) -> {{key, revier, title, lines = {...},
+-- buttons = {{id, text, confirm, options = {{id, text}}}}, image}}, action = function(farmId, key, id, userId) -> ok, textKey}).
+-- entries laeuft nur am Server (die Mitspieler bekommen das Ergebnis), Texte sind sprachneutral: "@schluessel|Wert",
+-- "~WARE" = Name der Ware, "#1000" = Zahl, "$1000" = Geld, sonst wie es ist.
+
+AK.special = {providers = {}, order = {}, cache = {}}
+local S = AK.special
+
+function S.register(name, provider)
+    if S.providers[name] == nil then
+        table.insert(S.order, name)
+    end
+    S.providers[name] = provider
+end
+
+---uebersetzt einen sprachneutralen Wert beim Spieler
+function S.text(v)
+    v = tostring(v)
+    local first, rest = string.sub(v, 1, 1), string.sub(v, 2)
+    if first == "~" then
+        local index = g_fillTypeManager:getFillTypeIndexByName(rest)
+        return index ~= nil and g_fillTypeManager:getFillTypeTitleByIndex(index) or rest
+    elseif first == "#" and tonumber(rest) ~= nil then
+        return g_i18n:formatNumber(tonumber(rest), 0)
+    elseif first == "@" then
+        local key, values = nil, {}
+        for part in string.gmatch(rest, "[^|]+") do
+            if key == nil then
+                key = part
+            else
+                table.insert(values, S.text(part))
+            end
+        end
+        return AK.text(key or "", unpack(values))
+    end
+    return AK.argText(v)
+end
+
+local broken = {}
+
+---Eintraege der Anbieter fuer einen Hof; only = nur diese (nil = alle)
+function S.collect(farmId, only, without)
+    local list = {}
+    for _, name in ipairs(S.order) do
+        local skip = only ~= nil and not only[name] or without ~= nil and without[name]
+        local ok, entries = true, nil
+        if not skip then
+            ok, entries = pcall(S.providers[name].entries, farmId)
+        end
+        if not ok then
+            if not broken[name] then
+                broken[name] = true
+                AK.log("Fehler in den Eintraegen %s: %s", name, tostring(entries))
+            end
+            entries = nil
+        end
+        for _, e in ipairs(entries or {}) do
+            table.insert(list, {provider = name, raw = tostring(e.key), key = "s:" .. name .. ":" .. tostring(e.key),
+                revier = e.revier or "", title = e.title or "", image = e.image or "", lines = e.lines or {},
+                buttons = e.buttons or {}, herds = e.herds or {}})
+        end
+    end
+    return list
+end
+
+-- Anbieter, deren Stand jeder PC selbst kennt (der Fund hat sein eigenes Netz-Ereignis)
+local LOCAL = {fund = true}
+
+---Eintraege fuer die Seite: am Server frisch, beim Mitspieler der letzte Stand, dazu die, die er selbst rechnet
+function S.getEntries(farmId)
+    if g_server ~= nil then
+        return S.collect(farmId)
+    end
+    local list = S.collect(farmId, LOCAL)
+    for _, e in ipairs(S.cache[farmId] or {}) do
+        table.insert(list, e)
+    end
+    return list
+end
+
+---alle Knopf-Kennungen eines Eintrags in der Reihenfolge der Auswahl
+function S.buttonIds(entry)
+    local ids = {}
+    for _, b in ipairs(entry.buttons or {}) do
+        if b.options ~= nil and #b.options > 0 then
+            for _, o in ipairs(b.options) do
+                table.insert(ids, o.id)
+            end
+        else
+            table.insert(ids, b.id)
+        end
+    end
+    return ids
+end
+
+---Server: Knopf eines Eintrags. key "b:<Gruppe>" (Angebote) oder "s:<Anbieter>:<Schluessel>". Die Kennung muss zum Eintrag
+---passen, wie er jetzt am Server steht.
+function S.run(farmId, key, id, userId, playerName)
+    local group = string.match(key, "^b:(.+)$")
+    if group ~= nil then
+        if id ~= "accept" or AK.hm == nil then
+            return false, "akb_err_unknown"
+        end
+        return AK.hm.accept(farmId, group, playerName)
+    end
+    local name, raw = string.match(key, "^s:([^:]+):(.+)$")
+    local provider = name ~= nil and S.providers[name] or nil
+    if provider == nil then
+        return false, "akb_err_gone"
+    end
+    for _, e in ipairs(S.collect(farmId)) do
+        if e.provider == name and e.raw == raw then
+            for _, allowed in ipairs(S.buttonIds(e)) do
+                if id == allowed or (string.sub(allowed, 1, 5) == "name:" and string.sub(id, 1, #allowed + 1) == allowed .. ":") then
+                    local ok, textKey = provider.action(farmId, raw, id, userId)
+                    return ok == true, textKey or (ok == true and "ak_hm_ok" or "akb_err_unknown")
+                end
+            end
+        end
+    end
+    return false, "akb_err_gone"
+end
+
+local function writeList(streamId, list, write)
+    streamWriteUInt8(streamId, math.min(255, #list))
+    for i = 1, math.min(255, #list) do
+        write(list[i])
+    end
+end
+
+local function readList(streamId, read)
+    local list = {}
+    for i = 1, streamReadUInt8(streamId) do
+        list[i] = read()
+    end
+    return list
+end
+
+local function str(streamId, v)
+    streamWriteString(streamId, tostring(v or ""))
+end
+
+local function writeEntry(streamId, e)
+    str(streamId, e.provider)
+    str(streamId, e.raw)
+    str(streamId, e.revier)
+    str(streamId, e.title)
+    str(streamId, e.image)
+    writeList(streamId, e.lines, function(line) str(streamId, line) end)
+    writeList(streamId, e.buttons, function(b)
+        str(streamId, b.id)
+        str(streamId, b.text)
+        str(streamId, b.confirm)
+        writeList(streamId, b.options or {}, function(o)
+            str(streamId, o.id)
+            str(streamId, o.text)
+        end)
+    end)
+    writeList(streamId, e.herds, function(h)
+        str(streamId, h.name)
+        str(streamId, h.kind)
+    end)
+end
+
+local function readEntry(streamId)
+    local function s() return streamReadString(streamId) end
+    local e = {provider = s(), raw = s(), revier = s(), title = s(), image = s()}
+    e.key = "s:" .. e.provider .. ":" .. e.raw
+    e.lines = readList(streamId, s)
+    e.buttons = readList(streamId, function()
+        local b = {id = s(), text = s(), confirm = s()}
+        b.confirm = b.confirm ~= "" and b.confirm or nil
+        b.options = readList(streamId, function() return {id = s(), text = s()} end)
+        return b
+    end)
+    e.herds = readList(streamId, function() return {name = s(), kind = s()} end)
+    return e
+end
+
+ABSpecialStateEvent = {}
+local ABSpecialStateEvent_mt = Class(ABSpecialStateEvent, Event)
+InitEventClass(ABSpecialStateEvent, "ABSpecialStateEvent")
+
+function ABSpecialStateEvent.emptyNew()
+    return Event.new(ABSpecialStateEvent_mt)
+end
+
+---farms[farmId] = Eintraege
+function ABSpecialStateEvent.new(farms)
+    local self = ABSpecialStateEvent.emptyNew()
+    self.farms = farms
+    return self
+end
+
+function ABSpecialStateEvent:writeStream(streamId, connection)
+    local ids = {}
+    for farmId in pairs(self.farms) do
+        table.insert(ids, farmId)
+    end
+    table.sort(ids)
+    writeList(streamId, ids, function(farmId)
+        streamWriteUInt8(streamId, farmId)
+        writeList(streamId, self.farms[farmId], function(e) writeEntry(streamId, e) end)
+    end)
+end
+
+function ABSpecialStateEvent:readStream(streamId, connection)
+    if connection:getIsServer() then
+        self.farms = {}
+        for _ = 1, streamReadUInt8(streamId) do
+            local farmId = streamReadUInt8(streamId)
+            self.farms[farmId] = readList(streamId, function() return readEntry(streamId) end)
+        end
+        self:run(connection)
+    end
+end
+
+function ABSpecialStateEvent:run(connection)
+    if connection:getIsServer() and g_server == nil then
+        S.cache = self.farms
+        AKBookMenu.onDataChanged()
+    end
+end
+
+local lastSignature = ""
+
+local function signatureOf(farms)
+    local parts = {}
+    local ids = {}
+    for farmId in pairs(farms) do
+        table.insert(ids, farmId)
+    end
+    table.sort(ids)
+    for _, farmId in ipairs(ids) do
+        table.insert(parts, farmId)
+        for _, e in ipairs(farms[farmId]) do
+            table.insert(parts, e.key .. "\1" .. e.title .. "\1" .. e.image .. "\1" .. table.concat(e.lines, "\1") .. "\1"
+                .. table.concat(S.buttonIds(e), "\1"))
+            for _, b in ipairs(e.buttons) do
+                for _, o in ipairs(b.options or {}) do
+                    table.insert(parts, o.text)
+                end
+            end
+        end
+    end
+    return table.concat(parts, "\2")
+end
+
+---Server: hat sich etwas geaendert, geht der neue Stand an alle
+function S.sync()
+    if g_server == nil or AK.hm == nil then
+        return
+    end
+    local farms = {}
+    for _, farmId in ipairs(AK.hm.farms()) do
+        local list = S.collect(farmId, nil, LOCAL)
+        if #list > 0 then
+            farms[farmId] = list
+        end
+    end
+    local signature = signatureOf(farms)
+    if signature ~= lastSignature then
+        lastSignature = signature
+        S.cache = farms
+        AK.broadcast(ABSpecialStateEvent.new(farms))
+        if g_dedicatedServer == nil then
+            AKBookMenu.onDataChanged()
+        end
     end
 end
 
@@ -359,9 +635,26 @@ local function handleRequest(connection, farmId, playerName, action, key, arg)
     return AK.runBookAction(farmId, action, key, playerName, arg)
 end
 
+---wie handleRequest, fuer einen Knopf unter "Besonderes"
+local function handleSpecial(connection, farmId, playerName, key, id)
+    if not AK.savegameReady then
+        return false, "akb_err_unknown"
+    elseif farmId == nil or farmId == FarmManager.SPECTATOR_FARM_ID then
+        return false, "akb_off_noFarm"
+    elseif not g_currentMission:getHasPlayerPermission("manageContracts", connection, farmId) then
+        return false, "akb_off_permission"
+    end
+    local userId = g_currentMission.playerUserId
+    if connection ~= nil then
+        local ok, user = pcall(function() return g_currentMission.userManager:getUserByConnection(connection):getId() end)
+        userId = ok and user or nil
+    end
+    return S.run(farmId, key, id, userId, playerName)
+end
+
 ---wie handleRequest, ein Fehler im Ablauf wird zur Absage. Danach und nach jeder Zusage geht der Stand an alle.
-local function answerRequest(...)
-    local called, ok, textKey, args = pcall(handleRequest, ...)
+local function answerRequest(handler, ...)
+    local called, ok, textKey, args = pcall(handler, ...)
     if not called then
         AK.log("Fehler beim Wunsch eines Spielers: %s", tostring(ok))
         ok, textKey, args = false, "akb_err_unknown", nil
@@ -468,8 +761,8 @@ function ABActionEvent:run(connection)
     if g_server == nil or connection:getIsServer() then
         return
     end
-    local ok, textKey, args = answerRequest(connection, AK.getConnectionFarmId(connection), AK.getPlayerName(connection) or "",
-        self.action, self.key, self.arg)
+    local ok, textKey, args = answerRequest(handleRequest, connection, AK.getConnectionFarmId(connection),
+        AK.getPlayerName(connection) or "", self.action, self.key, self.arg)
     local event = ABResultEvent.new(ok, textKey, args, contractIdOf(self.key))
     if AK.dirty then
         table.insert(results, {connection = connection, event = event})     -- der Stand geht ohnehin gleich an alle
@@ -478,11 +771,105 @@ function ABActionEvent:run(connection)
     end
 end
 
+ABSpecialActionEvent = {}
+local ABSpecialActionEvent_mt = Class(ABSpecialActionEvent, Event)
+InitEventClass(ABSpecialActionEvent, "ABSpecialActionEvent")
+
+function ABSpecialActionEvent.emptyNew()
+    return Event.new(ABSpecialActionEvent_mt)
+end
+
+function ABSpecialActionEvent.new(key, id)
+    local self = ABSpecialActionEvent.emptyNew()
+    self.key, self.id = key, id
+    return self
+end
+
+function ABSpecialActionEvent:writeStream(streamId, connection)
+    streamWriteString(streamId, self.key)
+    streamWriteString(streamId, self.id)
+end
+
+function ABSpecialActionEvent:readStream(streamId, connection)
+    self.key = streamReadString(streamId)
+    self.id = streamReadString(streamId)
+    self:run(connection)
+end
+
+function ABSpecialActionEvent:run(connection)
+    if g_server == nil or connection:getIsServer() then
+        return
+    end
+    local ok, textKey, args = answerRequest(handleSpecial, connection, AK.getConnectionFarmId(connection),
+        AK.getPlayerName(connection) or "", self.key, self.id)
+    local event = ABResultEvent.new(ok, textKey, args, 0)
+    if AK.dirty then
+        table.insert(results, {connection = connection, event = event})
+    else
+        sendRefusal(connection, event)
+    end
+end
+
+---Kennung des arg-ten Knopfs eines Eintrags, wie ihn dieser PC kennt
+local function buttonId(key, arg)
+    if string.sub(key, 1, 2) == "b:" then
+        return "accept"
+    end
+    for _, e in ipairs(S.getEntries(g_currentMission:getFarmId())) do
+        if e.key == key then
+            return S.buttonIds(e)[arg]
+        end
+    end
+    return nil
+end
+
+local function sendSpecial(key, id)
+    if g_server ~= nil then
+        local ok, textKey, args = answerRequest(handleSpecial, nil, g_currentMission:getFarmId(),
+            g_currentMission.playerNickname or "", key, id)
+        S.sync()
+        AKBookMenu.onDataChanged()
+        showResult(ok, textKey, args, 0)
+    else
+        g_client:getServerConnection():sendEvent(ABSpecialActionEvent.new(key, id))
+    end
+end
+
+---Knopf unter "Besonderes": "name:..." fragt erst nach dem neuen Namen, leer = der naechste aus der Liste
+function S.send(key, arg)
+    if key == "s:ui:fold" then      -- nur die Anzeige an diesem PC
+        AK.specialShowAll = not AK.specialShowAll
+        AKBookMenu.onResult(true, "", 0)
+        return
+    end
+    local id = buttonId(key, arg)
+    if id == nil then
+        return
+    end
+    if string.sub(id, 1, 5) == "name:" and TextInputDialog ~= nil and TextInputDialog.show ~= nil then
+        local ok = pcall(TextInputDialog.show, function(text, confirmed)
+            if confirmed then
+                sendSpecial(key, id .. ":" .. tostring(text or ""))
+            end
+        end, nil, "", AK.text("ak_hm_name_prompt"), AK.text("ak_hm_name_prompt"), 24, AK.text("ak_hm_name_ok"))
+        if ok then
+            AKBookMenu.onResult(true, "", 0)    -- die Frage steht noch offen, nichts ist unterwegs
+            return
+        end
+    end
+    sendSpecial(key, id)
+end
+
 ---Wunsch des Spielers an diesem PC. key = "c<id>", arg = Nummer des Schritts oder nil. Die Antwort kommt immer ueber AKBookMenu.onResult.
 function AK.sendBookAction(action, key, arg)
     arg = AK.toRange("u16", arg)
+    if string.match(key, "^[bs]:") then
+        S.send(key, arg)
+        return
+    end
     if g_server ~= nil then
-        local ok, textKey, args = answerRequest(nil, g_currentMission:getFarmId(), g_currentMission.playerNickname or "", action, key, arg)
+        local ok, textKey, args = answerRequest(handleRequest, nil, g_currentMission:getFarmId(),
+            g_currentMission.playerNickname or "", action, key, arg)
         AKBookMenu.onDataChanged()
         showResult(ok, textKey, args, contractIdOf(key))
     else
@@ -541,19 +928,30 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+local syncWait = 0
+
 AK.registerModule("Netz", {
     onPlayerJoined = function(connection)
         connection:sendEvent(ABStateEvent.new())
+        if next(S.cache) ~= nil then
+            connection:sendEvent(ABSpecialStateEvent.new(S.cache))
+        end
     end,
     onSecond = function()
         if g_server ~= nil then
             sendProgress()
+            syncWait = syncWait - 1
+            if syncWait <= 0 then
+                syncWait = 2
+                S.sync()
+            end
         else
             resolveMissions()
         end
     end,
     onDeleteMap = function()
         progress, results = {}, {}
+        lastSignature, S.cache = "", {}
         AK.bookReceived = false
     end
 })

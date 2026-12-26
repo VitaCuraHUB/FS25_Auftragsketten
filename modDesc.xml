@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="114">
     <author>FS25_Auftragsketten contributors</author>
-    <version>0.12.0.0</version>
+    <version>0.13.0.0</version>
     <title>
         <en>Contract Chains</en>
         <de>Auftragsketten</de>
@@ -11,6 +11,7 @@
 
 - You see everything before you accept: each step with its pay, the bonus, the grand total, the deadline and the leased equipment with its rent
 - Evening contracts (harvest, bale straw, cultivate, sow), prepare a field, a whole season, grass, big contracts over 2-4 fields
+- Under "Special": customer stories, big farm orders, small opportunities, the village fair and your herds - nothing is mandatory
 - Deliveries: sell your goods at a certain place by a certain month and get a premium on top of the normal price
 - Customers get to know you: more bonus, bigger contracts and more time for farms they trust
 - With two or more farms online: harvest or deliver together, everybody is paid for their share
@@ -23,6 +24,7 @@ All values come from the server (modSettings/FS25_Auftragsketten/auftragsketten.
 
 - Ihr seht vor dem Annehmen alles: jeden Schritt mit Lohn, den Bonus, die Gesamtsumme, die Frist und die Leihgeräte mit Miete
 - Abendketten (Ernten, Stroh pressen, Grubbern, Säen), Feld herrichten, eine ganze Saison, Gras, Großaufträge über 2-4 Felder
+- Unter "Besonderes": Kundengeschichten, große Hofbestellungen, Gelegenheiten, das Dorffest und eure Herden - nichts ist Pflicht
 - Lieferverträge: eure Ware bis zu einem Monat an einer bestimmten Stelle verkaufen und eine Prämie zum normalen Preis bekommen
 - Kunden lernen euch kennen: mehr Bonus, größere Verträge und mehr Zeit für Höfe, denen sie vertrauen
 - Sind mehrere Höfe online: gemeinsam ernten oder liefern, jeder bekommt seinen Teil
@@ -46,6 +48,7 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
         <sourceFile filename="scripts/ABContracts.lua"/>
         <sourceFile filename="scripts/ABOffers.lua"/>
         <sourceFile filename="scripts/ABCustomers.lua"/>
+        <sourceFile filename="scripts/ABSupply.lua"/>
         <sourceFile filename="scripts/ABDelivery.lua"/>
         <sourceFile filename="scripts/ABLots.lua"/>
         <sourceFile filename="scripts/ABToll.lua"/>
@@ -53,6 +56,11 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
         <sourceFile filename="scripts/AKEvents.lua"/>
         <sourceFile filename="scripts/ABNet.lua"/>
         <sourceFile filename="scripts/ABSave.lua"/>
+        <sourceFile filename="scripts/ABStory.lua"/>
+        <sourceFile filename="scripts/ABStall.lua"/>
+        <sourceFile filename="scripts/ABEvents.lua"/>
+        <sourceFile filename="scripts/ABProject.lua"/>
+        <sourceFile filename="scripts/ABFund.lua"/>
         <sourceFile filename="scripts/ABNotify.lua"/>
         <sourceFile filename="scripts/AKUI.lua"/>
         <sourceFile filename="scripts/ABEntries.lua"/>

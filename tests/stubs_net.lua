@@ -114,7 +114,7 @@ function T.at(c, func)
 end
 
 local CLASSES = {"ABStateEvent", "ABProgressEvent", "ABActionEvent", "ABResultEvent", "ABDeadlineEvent", "AKStateEvent", "AKNotifyEvent",
-    "AKRequestStateEvent"}
+    "AKRequestStateEvent", "ABSpecialStateEvent", "ABSpecialActionEvent"}
 local function nameOf(cls)
     for _, name in ipairs(CLASSES) do if _G[name] == cls then return name end end
 end
