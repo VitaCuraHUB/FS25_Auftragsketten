@@ -326,16 +326,6 @@ local function durationText(months)
     return T("akb_duration_months", months)
 end
 
-local function longDurationText(months)
-    local hours = math.floor(AK.cal.hoursPerMonth() * months + 0.5)
-    if hours <= 0 then
-        return durationText(months)
-    elseif months == 1 then
-        return T("akb_duration_long1", hours)
-    end
-    return T("akb_duration_long", months, hours)
-end
-
 ---Pflichtschritte mit Lohn und Abladestelle, freiwillige stehen getrennt darunter (addOptionalRows)
 local function addStepRows(rows, c, farmId)
     add(rows, "head", T("akb_head_work"), nil, T("akb_head_pay"))
@@ -717,7 +707,9 @@ local function fieldRows(c, farmId, sums)
     addFieldRows(rows, c)
     add(rows, "row", T(#(c.steps or {}) > 1 and "akb_row_untilAll" or "akb_row_until"), T("akb_monthEnd", monthName(last)))
     if c.state == "offer" then
-        add(rows, "row", T("akb_row_duration"), longDurationText(months))
+        if months > 0 then      -- "diesen Monat" widerspraeche der Frist darueber
+            add(rows, "row", T("akb_row_duration"), durationText(months))
+        end
         local class = AK.getFactorClass(c.payFactor)
         if class == "good" or class == "top" then
             add(rows, "row", T("akb_row_rating"), T("akb_rating_" .. class), nil, "good")

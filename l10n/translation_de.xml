@@ -80,8 +80,6 @@
         <text name="akb_duration_now" text="diesen Monat"/>
         <text name="akb_duration_month1" text="etwa 1 Monat"/>
         <text name="akb_duration_months" text="etwa %s Monate"/>
-        <text name="akb_duration_long1" text="etwa 1 Monat, ca. %s Stunden Spielzeit"/>
-        <text name="akb_duration_long" text="etwa %s Monate, ca. %s Stunden Spielzeit"/>
         <text name="akb_until" text="bis Ende %s"/>
         <text name="akb_monthEnd" text="Ende %s"/>
         <text name="akb_month_1" text="März"/>

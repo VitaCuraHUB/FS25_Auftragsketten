@@ -12,7 +12,7 @@ local PLAN = [[
     all_shared bonus bonus_rep btn_accept btn_acceptLease btn_cancel btn_join btn_map btn_settle btn_start btn_startLease btn_take
     button_off confirm_cancel confirm_cancelDelivery confirm_cancelLease confirm_cancelShared confirm_cancelVehicle confirm_lease
     customer_farmer customer_station customer_unknown delivery_hint delivery_noDirect delivery_premium delivery_progress
-    delivery_progressValue delivery_what duration_long duration_months duration_now empty_active empty_customers empty_done
+    delivery_progressValue delivery_what duration_months duration_now empty_active empty_customers empty_done
     empty_offers empty_title err_already err_busy err_field err_gear err_gone err_taken err_unknown farm_accepted farm_autoSettled
     farm_cancelled farm_delivered farm_deliveryHalf farm_done farm_doneVehicle farm_ended farm_lastDay farm_login farm_missed
     farm_ready farm_rep farm_ripe farm_settled farm_sharedDone farm_started farm_stepDone gear_changed gear_none

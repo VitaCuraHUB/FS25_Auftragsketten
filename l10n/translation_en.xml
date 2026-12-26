@@ -80,8 +80,6 @@
         <text name="akb_duration_now" text="this month"/>
         <text name="akb_duration_month1" text="about 1 month"/>
         <text name="akb_duration_months" text="about %s months"/>
-        <text name="akb_duration_long1" text="about 1 month, about %s hours of playing"/>
-        <text name="akb_duration_long" text="about %s months, about %s hours of playing"/>
         <text name="akb_until" text="by end %s"/>
         <text name="akb_monthEnd" text="end of %s"/>
         <text name="akb_month_1" text="March"/>

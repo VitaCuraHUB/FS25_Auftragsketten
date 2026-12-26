@@ -89,7 +89,7 @@ check(groups.c1 == "Heute machbar" and groups.c3 == "Heute machbar" and groups.c
     and groups.c7 == "Mehrere Felder" and groups.c8 == "Lieferungen" and groups.c9 == "Zusammen mit anderen H\195\182fen" and groups.c18 == groups.c9,
     "Gruppen der Angebote")
 local e = find("offers", 4)
-check(e.duration == "etwa 10 Monate" and has(e, "ca. 80 Stunden"), "Dauer mit Spielzeit")
+check(e.duration == "etwa 10 Monate" and not has(e, "Stunden"), "Dauer in Monaten, ohne Stunden")
 check(has(e, "Raps") and has(e, "4, 5.0 ha") and has(e, "Ende Juli") and has(e, "Gut bezahlt"), "Frucht, Feld, Frist, Bezahlung")
 check(has(e, "Unkraut bek\195\164mpfen") and has(e, AK.text("akb_season_hint")), "offene Unkrautarbeit und Hinweis zum Wachsen")
 check(#rowsOf(e, "gear") == 3 and rowsOf(e, "gear")[1].c3 == "1300 EUR", "Miete je Schritt")
