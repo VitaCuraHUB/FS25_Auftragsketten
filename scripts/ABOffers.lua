@@ -58,9 +58,14 @@ function AK.getGameHours()
     return (env.currentDay or 0) * 24 + math.floor((env.dayTime or 0) / 3600000)
 end
 
+---Dicker Auftrag, Gesellenstueck und Geschichten tragen eine Marke (revier). Sie zaehlen nicht gegen die normalen Angebote.
+local function isSpecial(c)
+    return (c.revier or "") ~= ""
+end
+
 ---ein grosser Feldvertrag wurde angenommen: Pause bis zum naechsten grossen Angebot
 function AK.onLargeAccepted(c)
-    if c.tier == "large" and AK.kindHandlers[c.kind] == nil then
+    if c.tier == "large" and AK.kindHandlers[c.kind] == nil and not isSpecial(c) then
         AK.largeCooldownUntil = AK.getGameHours() + AK.cfg("largeCooldownHours")
     end
 end
@@ -68,7 +73,7 @@ end
 local function isLargeAllowed()
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.state == "offer" and c.tier == "large" and AK.kindHandlers[c.kind] == nil then
+        if c.state == "offer" and c.tier == "large" and AK.kindHandlers[c.kind] == nil and not isSpecial(c) then
             n = n + 1
         end
     end
@@ -422,7 +427,8 @@ end
 -- Der dicke Auftrag, das Gesellenstueck und makeMulti
 ---------------------------------------------------------------------------------------------------
 
-local BIG_MONTH, BIG_ID, GESELL = "akfeld.bigMonth", "akfeld.bigId", "akfeld.gesell."
+-- GESELL_ID merkt, welcher Vertrag das Gesellenstueck des Hofs ist: andere einmalige Vertraege (Geschichten) zaehlen nicht dafuer
+local BIG_MONTH, BIG_ID, GESELL, GESELL_ID = "akfeld.bigMonth", "akfeld.bigId", "akfeld.gesell.", "akfeld.gesellId."
 local CHAIN_KINDS = {"season", "evening", "prep"}
 local BIG_PROBES = 24           -- so viele fertige Vertraege vergleicht die Suche hoechstens
 
@@ -655,29 +661,24 @@ local function gesellKey(farmId)
     return GESELL .. farmId
 end
 
+local function isGesell(c, farmId)
+    return AK.book.lotDrawn[GESELL_ID .. farmId] == c.id
+end
+
 ---angenommen: der dicke ist fuer diesen Monat vergeben, das Gesellenstueck des Hofs verbraucht
 function feld.onAccepted(c, farmId)
     if feld.isBig(c) then
         AK.book.lotDrawn[BIG_MONTH] = AK.cal.monthNo() + 1
     end
-    if AK.isOnce(c) then
+    if isGesell(c, farmId) then
         AK.book.lotDrawn[gesellKey(farmId)] = AK.cal.monthNo() + 1
     end
 end
 
----steht fuer diesen Hof schon ein Gesellenstueck im Buch (Angebot oder laufend)?
-local function hasOnceContract(farmId)
-    for _, c in pairs(AK.book.contracts) do
-        if AK.isOnce(c) and AK.kindHandlers[c.kind] == nil and (c.forFarmId == farmId or c.farmId == farmId) then
-            return true
-        end
-    end
-    return false
-end
-
 local function makeBig()
     local drawn = AK.book.lotDrawn
-    if not AK.cfg("bookBig") or feld.isBig(AK.getContract(drawn[BIG_ID] or 0)) or drawn[BIG_MONTH] == AK.cal.monthNo() + 1 then
+    local last = AK.getContract(drawn[BIG_ID] or 0)     -- ein angenommenes laeuft weiter und sperrt die naechsten Monate nicht
+    if not AK.cfg("bookBig") or last ~= nil and last.state == "offer" or drawn[BIG_MONTH] == AK.cal.monthNo() + 1 then
         return
     end
     local lo, hi = feld.getWindow()
@@ -697,9 +698,13 @@ local function makeGesell()
     end
     for _, farm in pairs(g_farmManager:getFarms()) do
         local farmId = farm.farmId
-        if farmId ~= FarmManager.SPECTATOR_FARM_ID and AK.book.lotDrawn[gesellKey(farmId)] == nil and not hasOnceContract(farmId) then
-            feld.makeMulti({farmId = farmId, steps = 3, once = true, finalShare = AK.cfg("finalShare"), revier = "acker",
+        if farmId ~= FarmManager.SPECTATOR_FARM_ID and AK.book.lotDrawn[gesellKey(farmId)] == nil
+            and AK.getContract(AK.book.lotDrawn[GESELL_ID .. farmId] or 0) == nil then
+            local c = feld.makeMulti({farmId = farmId, steps = 3, once = true, finalShare = AK.cfg("finalShare"), revier = "acker",
                 min = AK.cfg("bigEarlyMin"), max = AK.cfg("bigEarlyMax")})
+            if c ~= nil then
+                AK.book.lotDrawn[GESELL_ID .. farmId] = c.id
+            end
         end
     end
 end
@@ -717,7 +722,7 @@ end
 
 AK.registerModule("feld", {
     onContractClosed = function(c, state)
-        if not AK.isOnce(c) or state == "done" or AK.kindHandlers[c.kind] ~= nil then
+        if not isGesell(c, c.farmId) or state == "done" then
             return
         end
         -- ohne eine bezahlte Arbeit zu Ende: der Hof bekommt das Gesellenstueck noch einmal
@@ -729,10 +734,11 @@ AK.registerModule("feld", {
         AK.book.lotDrawn[gesellKey(c.farmId)] = nil
     end,
     onFarmDeleted = function(farmId)
-        AK.book.lotDrawn[gesellKey(farmId)] = nil
+        AK.book.lotDrawn[gesellKey(farmId)], AK.book.lotDrawn[GESELL_ID .. farmId] = nil, nil
+        -- der naechste neue Hof bekommt diese Nummer: nichts darf fuer ihn liegen bleiben
         for _, id in ipairs({unpack(AK.book.order)}) do
             local c = AK.getContract(id)
-            if c.state == "offer" and c.forFarmId == farmId and AK.isOnce(c) then
+            if c.state == "offer" and c.forFarmId == farmId and AK.kindHandlers[c.kind] == nil then
                 AK.dropOffer(c)
             end
         end
@@ -790,7 +796,7 @@ end
 local function countOffers(kind)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.kind == kind and c.state == "offer" then
+        if c.kind == kind and c.state == "offer" and not isSpecial(c) then
             n = n + 1
         end
     end

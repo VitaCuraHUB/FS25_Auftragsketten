@@ -27,6 +27,9 @@ EconomyManager = {getPriceMultiplier = function() return 1 end}
 local PRICES = {}
 for name, g in pairs(GOODS) do PRICES[name] = g[2] end
 
+-- schon beim Aufsetzen der Welt da (stubs_b setzt es erst in T.tradeWares)
+g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return g_fillTypeManager:getFillTypeByName(T.fruits[i].name) end
+
 local mill
 local function world(period, offers, fields, online)
     sim.begin(period, offers or {}, function()
@@ -38,7 +41,6 @@ local function world(period, offers, fields, online)
     end, online or {1})
     T.tradeWares()
     mill = T.addStation("ps1", "Muehle", PRICES)
-    g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return g_fillTypeManager.getFillTypeByName ~= nil and g_fillTypeManager:getFillTypeByName(T.fruits[i].name) or nil end
 end
 local function none() end
 
@@ -311,16 +313,16 @@ check(AK.lots.makeGrowing(1, 41, "WHEAT") == nil, "je Ernte eine Zusage")
 check(AK.lots.makeGrowing(2, 40) == nil and AK.lots.makeGrowing(1, 999) == nil, "nur auf eigenem Feld")
 check(sim.button(g, 2, "accept") == nil and sim.button(g, 1, "accept") ~= nil, "nur der Hof selbst")
 check(AK.lots.getLiters(g, 1) == g.lot.liters, "feste Menge")
--- ein Los derselben Frucht ist dann gesperrt
+check(sim.act(1, "accept", g, 0), "Zusage angenommen")
+check(g.state == "active" and g.farmId == 1 and #sim.contracts("lot") == 1, "die Zusage wird selbst zum Vertrag")
+
+-- ein Los derselben Frucht ist nach dem Annehmen gesperrt
 AK.addContract({kind = "lot", state = "offer", customer = "", customerName = "", payFactor = 1, tier = "small", fruit = "WHEAT",
     offerUntil = AK.cal.monthNo() + 3, lot = {fillType = "WHEAT", price = 0.5, percent = 10, draw = AK.cal.monthNo(), sowFrom = 0,
         sowTo = 0, harvest = 0, dueMonth = AK.cal.monthNo() + 9, liters = 0, delivered = 0, topUp = 0}})
-local los = sim.contracts("lot", "offer")[2]
+local los = sim.contracts("lot", "offer")[1]
 check(sim.button(los, 1, "accept").off == "akb_off_lotHave", "Los gesperrt: " .. tostring(sim.button(los, 1, "accept").off))
 AK.dropOffer(los)
-
-check(sim.act(1, "accept", g, 0), "Zusage angenommen")
-check(g.state == "active" and g.farmId == 1 and #sim.contracts("lot") == 1, "die Zusage wird selbst zum Vertrag")
 
 -- noch nicht reif: nicht gemessen
 sim.hour()
@@ -366,6 +368,131 @@ check(#sim.contracts("lot", "offer") == 0, "abgeschaltet")
 quality = {}
 
 ---------------------------------------------------------------------------------------------------
+-- Nachpruefung: besondere Angebote verdraengen die normalen nicht
+---------------------------------------------------------------------------------------------------
+world(6, {offerMulti = 1, multiTypes = "harvestMission", multiMinFields = 2, multiMaxFields = 2}, none)
+AK.settings.bookBig, AK.settings.bookGesell, AK.settings.bookGrowing, AK.settings.bookWinter = false, false, false, false
+for _, o in ipairs(offers()) do AK.dropOffer(o) end
+local ripe = {}
+for i = 2, 24, 2 do ripe[#ripe + 1] = i end
+check(AK.field.makeMulti({farmId = 1, fields = {ripe[1], ripe[2]}, type = "harvestMission"}) ~= nil, "besonderes Angebot steht")
+sim.hour()
+local normal = 0
+for _, o in ipairs(sim.contracts("multi", "offer")) do if (o.revier or "") == "" then normal = normal + 1 end end
+check(normal == 1, "das normale Grossangebot kommt trotzdem: " .. normal)
+
+-- und sie zaehlen nicht gegen die grossen: weder als offenes Angebot noch fuer die Pause
+for _, o in ipairs(offers()) do AK.dropOffer(o) end
+local big = AK.field.makeMulti({farmId = 1, fields = {ripe[1], ripe[2]}, type = "harvestMission"})
+big.tier = "large"
+AK.settings.tierProbSmall, AK.settings.tierProbMedium, AK.settings.tierProbLarge, AK.settings.largeMaxOffers = 1, 0, 1000000, 1
+AK.largeCooldownUntil = 0
+check(AK.pickTargetTier() == "large", "grosse normale Angebote bleiben moeglich")
+AK.onLargeAccepted(big)
+check(AK.largeCooldownUntil == 0, "das besondere startet keine Pause")
+
+---------------------------------------------------------------------------------------------------
+-- Nachpruefung: angenommenes dickes Angebot sperrt den naechsten Monat nicht
+---------------------------------------------------------------------------------------------------
+world(6, {}, none)
+AK.settings.bookGesell, AK.settings.bookGrowing, AK.settings.bookWinter = false, false, false
+for _, o in ipairs(offers()) do AK.dropOffer(o) end
+AK.book.lotDrawn = {}
+sim.hour()
+c = bigs()[1]
+check(c ~= nil and sim.act(1, "accept", c, 0), "angenommen")
+sim.month()
+sim.settle()
+sim.hour()
+check(c.state == "active" and #bigs() == 1, "Vertrag laeuft noch, trotzdem ein neues: " .. c.state .. " " .. #bigs())
+
+---------------------------------------------------------------------------------------------------
+-- Nachpruefung: ein anderer einmaliger Vertrag ist nicht das Gesellenstueck; geloeschter Hof
+---------------------------------------------------------------------------------------------------
+world(6, {}, none)
+AK.settings.bookBig, AK.settings.bookGesell, AK.settings.bookGrowing, AK.settings.bookWinter = false, false, false, false
+for _, o in ipairs(offers()) do AK.dropOffer(o) end
+AK.book.lotDrawn = {}
+local story = AK.field.makeMulti({farmId = 1, steps = 1, once = true, customerName = "Opa"})
+check(story ~= nil and sim.act(1, "accept", story, 0), "einmaliger Geschichtenschritt angenommen")
+AK.settings.bookGesell = true
+sim.hour()
+check(#gesells(1) == 1, "das Gesellenstueck kommt trotzdem")
+local other = AK.field.makeMulti({farmId = 3, steps = 1, customerName = "Opa"})
+check(other ~= nil, "Angebot fuer Hof 3")
+AK.callModules("onFarmDeleted", 3)
+check(AK.getContract(other.id) == nil, "Angebote des geloeschten Hofs sind weg")
+
+---------------------------------------------------------------------------------------------------
+-- Nachpruefung: Anbauzusage
+---------------------------------------------------------------------------------------------------
+local function ripen(id)
+    local st = g_fieldManager.fields[id].state
+    st.plowed, st.sown, st.ripe, st.cut, st.fruit = false, true, true, false, 1
+end
+local function normalLot(fruit)
+    local l = {kind = "lot", state = "offer", customer = "", customerName = "", payFactor = 1, tier = "small", fruit = fruit,
+        offerUntil = AK.cal.monthNo() + 3, lot = {fillType = fruit, price = 0.5, percent = 10, draw = AK.cal.monthNo(), sowFrom = 0,
+            sowTo = 0, harvest = 0, dueMonth = AK.cal.monthNo() + 9, liters = 0, delivered = 0, topUp = 0}}
+    AK.addContract(l)
+    return l
+end
+local wheat = function() return g_fillTypeManager:getFillTypeIndexByName("WHEAT") end
+
+-- ein nur angebotener Vertrag sperrt nichts
+growWorld()
+g = AK.lots.makeGrowing(1, 40, "WHEAT", {"limed"})
+local l = normalLot("WHEAT")
+check(sim.button(l, 1, "accept").off == nil, "das Los bleibt annehmbar: " .. tostring(sim.button(l, 1, "accept").off))
+check(sim.act(1, "accept", l, 0), "Los angenommen")
+check(AK.getContract(g.id) == nil, "die offene Zusage dazu faellt weg")
+-- mit laufendem Los bleibt eine Zusage gesperrt
+check(AK.lots.makeGrowing(1, 40, "WHEAT") == nil, "nie stapeln")
+
+-- Feldnummer und Ziehungsmonat koennen gleich sein: die Zusage ist trotzdem kein Los dieser Ziehung
+growWorld()
+g = AK.lots.makeGrowing(1, 40, "WHEAT", {"limed"})
+sim.act(1, "accept", g, 0)
+check(AK.lots.has(1, {lot = {draw = 40, fillType = "WHEAT"}}) == false, "Zusage gilt nicht als Los")
+
+-- Lagerware vor der Ernte zaehlt nicht
+growWorld()
+quality[40] = {limeLevel = 1, weedState = 0, sprayLevel = 2}
+g = AK.lots.makeGrowing(1, 40, "WHEAT", {"limed"})
+sim.act(1, "accept", g, 0)
+before = sim.money(1)
+mill:sellFillType(1, 1000, wheat(), 0)
+sim.run(3000)
+check(g.lot.delivered == 0 and g.lot.topUp == 0, "vor der Ernte zaehlt nichts: " .. g.lot.delivered)
+ripen(40)
+mill:sellFillType(1, 1000, wheat(), 0)
+sim.run(3000)
+check(g.lot.delivered == 1000 and AK.lots.getQuality(g).checked, "nach der Ernte zaehlt es")
+
+-- frueh geerntet: auf dem Feld waechst die Frucht, dann ist sie abgeerntet, ohne dass eine volle Stunde sie reif gesehen hat
+growWorld()
+quality[40] = {limeLevel = 1, weedState = 0, sprayLevel = 2}
+g = AK.lots.makeGrowing(1, 40, "WHEAT", {"limed"})
+sim.act(1, "accept", g, 0)
+local s40 = g_fieldManager.fields[40].state
+s40.plowed, s40.sown, s40.ripe, s40.fruit = false, true, false, 1
+sim.hour()
+s40.cut = true
+check(AK.cal.monthNo() < g.lot.harvest, "noch vor der geschaetzten Erntezeit")
+mill:sellFillType(1, 1000, wheat(), 0)
+sim.run(3000)
+q = AK.lots.getQuality(g)
+check(g.lot.delivered == 1000 and q.checked and q.ok.limed, "frueh geerntet zaehlt mit Guete: " .. g.lot.delivered)
+
+-- Feld weg: das Angebot faellt weg
+growWorld()
+g = AK.lots.makeGrowing(1, 40, "WHEAT", {"limed"})
+T.landOwner[40] = 0
+sim.hour()
+check(AK.getContract(g.id) == nil, "Feld verkauft: Angebot weg")
+quality = {}
+
+---------------------------------------------------------------------------------------------------
 -- Winterkunde
 ---------------------------------------------------------------------------------------------------
 local made, added = {}, {}
@@ -374,7 +501,7 @@ AK.delivery.makeOffer = function(spec)
     made[#made + 1] = spec
     return {kind = "delivery", state = "offer", forFarmId = spec.farmId, delivery = {fillType = spec.fillType}, notBefore = spec.notBefore}
 end
-AK.delivery.addOffer = function(farmId, offer) added[#added + 1] = {farmId = farmId, offer = offer} end
+AK.delivery.addOffer = function(farmId, offer) added[#added + 1] = {farmId = farmId, offer = offer}; return offer end
 local wares = AK.trade.getWares
 AK.trade.getWares = function() return {{name = "WHEAT", index = g_fillTypeManager:getFillTypeIndexByName("WHEAT"), liters = 250000}} end
 
@@ -408,6 +535,14 @@ for farmId = 1, 3 do
 end
 AK.lots.updateWinter()
 check(#made == 0, "nie stapeln")
+
+-- lehnt der Lieferkern ab, ist der Winterkunde des Jahres nicht verbraucht
+world(6, {}, none)
+AK.settings.bookBig, AK.settings.bookGesell, AK.settings.bookGrowing = false, false, false
+AK.book.lotDrawn = {}
+AK.delivery.addOffer = function() return nil end
+AK.lots.updateWinter()
+check(AK.book.lotDrawn["akfeld.w.1"] == nil, "abgelehnt: nicht verbraucht")
 
 AK.delivery.makeOffer = nil
 AK.book.contracts, AK.book.order, AK.book.lotDrawn = {}, {}, {}
