@@ -407,7 +407,8 @@ end
 
 AK.registerModule("gruppen", {
     onContractClosed = function(c, state)
-        if c.group == "" or c.shared then
+        -- ein geloeschter Hof: sein Gruppenstand ist schon weg und bleibt es
+        if c.group == "" or c.shared or c.closeReason == "akb_reason_farm" then
             return
         end
         local value = -2

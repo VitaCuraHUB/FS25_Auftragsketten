@@ -228,16 +228,31 @@ local function countShared(isDelivery)
     return n
 end
 
----Waren, die mindestens zwei dieser Hoefe liefern koennen, mit der gemeinsamen Menge
+---Waren, die ein Hof in seinen Fabriken herstellt: {Name = true}
+local function factoryWares(farmId)
+    local result = {}
+    local ok, producers = pcall(function() return AK.supply.getProducers(farmId) end)
+    for _, p in ipairs(ok and producers or {}) do
+        if p.group == "factory" then
+            result[p.name] = true
+        end
+    end
+    return result
+end
+
+---Waren, die mindestens zwei dieser Hoefe liefern koennen, mit der gemeinsamen Menge.
+---factory: ein Hof stellt sie in seiner Fabrik her, dann gilt der Deckel der Praemie auch hier
 local function getCommonWares(farmIds)
     local byName = {}
     for _, farmId in ipairs(farmIds) do
+        local made = factoryWares(farmId)
         for _, ware in ipairs(trade.getWares(farmId, true)) do
             local common = byName[ware.name] or {name = ware.name, index = ware.index, liters = 0, farms = 0}
             byName[ware.name] = common
             -- was ein Hof nur im Lager hat, traegt er hoechstens mit seinem Vorrat bei
             common.liters = common.liters + math.min(ware.liters * AK.cfg("sharedDeliveryScale"), ware.stock or math.huge)
             common.farms = common.farms + 1
+            common.factory = common.factory or made[ware.name]
         end
     end
     local list = {}

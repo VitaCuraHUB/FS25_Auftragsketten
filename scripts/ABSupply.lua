@@ -183,6 +183,9 @@ local function addProduction(data, p, pp)
                 local name = wareName(output.type)
                 if name ~= nil then
                     data.makes[name] = true
+                    if group == "factory" then
+                        data.factoryMakes[name] = true
+                    end
                     if active[line] then
                         addProducer(data, name, group, cyclesPerMonth(line) * (output.amount or 0) / share)
                     end
@@ -297,6 +300,12 @@ local function addLeftovers(data, farmId)
     if sold ~= nil and sold.WOOD ~= nil then
         addProducer(data, "WOOD", "wood", 0)
     end
+    -- Fabrik steht, aber die Ware wurde verkauft: sie bleibt Fabrikware (sonst gaelte der Deckel der Praemie nicht)
+    for name in pairs(data.factoryMakes) do
+        if data.producers[name] == nil and sold ~= nil and sold[name] ~= nil and not CROP_WARES[name] then
+            addProducer(data, name, "factory", 0)
+        end
+    end
     for name in pairs(data.carried) do
         if data.producers[name] == nil then
             -- zugekaufte Verarbeitungsware ist kein Erzeugnis: die zaehlt nur, wenn der Hof sie selbst herstellen kann
@@ -318,7 +327,7 @@ local function addLeftovers(data, farmId)
 end
 
 local function collect(farmId)
-    local data = {amounts = {}, producers = {}, makes = {}, fields = {}, carried = {}, seen = {}}
+    local data = {amounts = {}, producers = {}, makes = {}, factoryMakes = {}, fields = {}, carried = {}, seen = {}}
     if g_server == nil or farmId == nil or farmId == FarmManager.SPECTATOR_FARM_ID then
         return data
     end

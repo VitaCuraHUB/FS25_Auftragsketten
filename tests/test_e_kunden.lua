@@ -220,7 +220,7 @@ check(c ~= nil and c.delivery.wareGroup == "stone" and c.delivery.liters >= 2000
 check(c.delivery.premiumPercent == 10, "Rufpraemie wie Feldware")
 check(byWare(1, "ROADSALT").delivery.wareGroup == "field", "Salz im Sommer: nur wie jede Ware aus dem Lager, nicht an die Gemeinde")
 clear(11)
-T.addSilo(1, {ROADSALT = 8000})
+T.addSilo(1, {ROADSALT = 20000})     -- billig: unter 100 EUR Zuschlag gaebe es kein Angebot
 T.hour()
 check(byWare(1, "ROADSALT").delivery.wareGroup == "stone", "Winter: Salz an die Gemeinde")
 
