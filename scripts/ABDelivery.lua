@@ -424,7 +424,8 @@ local function fillOffers()
             wanted = wanted + AK.cfg("winterExtraOffers")
         end
         local free = wanted - countContracts(farmId, "offer")
-        if free > 0 and addWoodOffer(farmId) then
+        -- auch wenn noch alle Plaetze mit Angeboten vom Vormonat belegt sind: sonst kaeme das Holz erst einen Monat spaeter
+        if wanted > 0 and addWoodOffer(farmId) then
             free = free - 1
         end
         for _ = 1, free do

@@ -190,4 +190,17 @@ for _, key in ipairs({"akb_delivery_wood", "akb_delivery_valueWood"}) do
     check(g_i18n.texts[key] ~= nil, "Text " .. key)
 end
 
+-- November: beide Plaetze sind noch mit Angeboten aus dem Oktober belegt, das Holz kommt trotzdem (Pruefer-Fund 26.12.)
+clear(8)
+sold(1, "WHEAT", 9000)
+sold(1, "BARLEY", 9000)
+T.hour()
+local vorher = #deliveries(1, nil, "offer")
+env.currentPeriod = 9
+T.hour()
+T.hour()
+check(vorher >= 2 and #deliveries(1, "WOOD", "offer") == 1, "November: Holz auch bei belegten Plaetzen (" .. vorher .. " Angebote vorher)")
+T.hour()
+check(#deliveries(1, "WOOD", "offer") == 1 and #deliveries(1, nil, "offer") <= 3, "bleibt bei einem Holzangebot")
+
 return finish()

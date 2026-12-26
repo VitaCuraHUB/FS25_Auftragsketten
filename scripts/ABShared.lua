@@ -235,7 +235,8 @@ local function getCommonWares(farmIds)
         for _, ware in ipairs(trade.getWares(farmId, true)) do
             local common = byName[ware.name] or {name = ware.name, index = ware.index, liters = 0, farms = 0}
             byName[ware.name] = common
-            common.liters = common.liters + ware.liters * AK.cfg("sharedDeliveryScale")
+            -- was ein Hof nur im Lager hat, traegt er hoechstens mit seinem Vorrat bei
+            common.liters = common.liters + math.min(ware.liters * AK.cfg("sharedDeliveryScale"), ware.stock or math.huge)
             common.farms = common.farms + 1
         end
     end
