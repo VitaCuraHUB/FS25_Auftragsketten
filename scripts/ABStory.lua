@@ -833,6 +833,11 @@ local function clamp(v, lo, hi)
     return math.max(lo, math.min(hi, AK.round100(v)))
 end
 
+---Zuschlag der grossen Hofbestellung: waechst mit dem Warenwert, damit ein paar Liter nicht so viel bringen wie eine volle Fuhre
+local function orderBonus(wares)
+    return clamp(worth(wares) * 0.6 + 3000, 3000, 24000)
+end
+
 ---Grosse Hofbestellung: 2 bis 4 verschiedene Waren, manchmal stehen zwei zur Wahl (beide wollen dieselbe Ware).
 ---Eigener Platz neben den drei Angeboten: jeden Monat eine, wenn der Hof Ware dafuer hat
 local function offerBigOrder(farmId)
@@ -851,7 +856,7 @@ local function offerBigOrder(farmId)
         return
     end
     local occasion = 1 + H.hash(farmId, now, "occasion") % H.OCCASIONS
-    local bonus = clamp(worth(wares) * 0.6 + 6000, 8000, 24000)
+    local bonus = orderBonus(wares)
     H.splitBonus(wares, bonus)
     local choose = H.hash(farmId, now, "two") % 4 == 0
     local revier = "stall"
@@ -872,7 +877,7 @@ local function offerBigOrder(farmId)
         if rest[1] ~= nil and rest[1].name ~= first.name then
             -- dieselbe erste Ware: angenommen wird nur eine der beiden
             local second = {{name = first.name, liters = first.liters, station = first.station, price = first.price}, rest[1]}
-            H.splitBonus(second, clamp(worth(second) * 0.6 + 6000, 8000, 24000))
+            H.splitBonus(second, orderBonus(second))
             local other = occasion % H.OCCASIONS + 1
             H.offer(farmId, H.makeGroup("order", "B" .. now, other, farmId), second, {revier = revier, chapter = other,
                 customerName = AK.text("ak_hm_who_order_" .. other)})

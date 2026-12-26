@@ -177,9 +177,10 @@ for _ = 1, 24 do
     for _ in pairs(set) do n = n + 1 end
     check(n >= 1 and n <= 2, "eine oder zwei Bestellungen: " .. n)
     for group in pairs(set) do
-        local total, count = 0, 0
-        for _, o in ipairs(H.groupContracts(group)) do total, count = total + o.delivery.premium, count + 1 end
-        check(total >= 8000 and total <= 24000 and count >= 2 and count <= 4, "Bonus und Anzahl: " .. total .. "/" .. count)
+        local total, count, goods = 0, 0, 0
+        for _, o in ipairs(H.groupContracts(group)) do total, count, goods = total + o.delivery.premium, count + 1, goods + o.delivery.liters * o.delivery.price end
+        check(total <= math.max(3000, goods * 0.6 + 3000) + 400, "ein paar Liter bringen keinen grossen Zuschlag: " .. total .. " bei Warenwert " .. math.floor(goods))
+        check(total >= 3000 and total <= 24000 and count >= 2 and count <= 4, "Bonus und Anzahl: " .. total .. "/" .. count)
     end
     if n == 2 then
         rival = true
