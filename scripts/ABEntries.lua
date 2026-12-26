@@ -1503,3 +1503,67 @@ end
 function AK.getBookEntries(tab, farmId)
     return tabs[tab](farmId)
 end
+
+---------------------------------------------------------------------------------------------------
+-- "Vor dem Schlafen noch offen": was in diesem Monat noch zu tun ist (nur Anzeige, Schnittstelle g_currentMission.hofOffen)
+---------------------------------------------------------------------------------------------------
+
+local DUE_STEP = {ready = true, queued = true, running = true, finished = true}
+local KIND_NAME = {evening = true, prep = true, season = true, grass = true, multi = true}
+
+local function stepLine(c, st, farmId)
+    local name = c.customerName
+    if KIND_NAME[c.kind] then
+        local kind = T(c.shared and "akb_offen_kind_shared" or "akb_offen_kind_" .. c.kind)
+        name = name ~= "" and kind .. ", " .. name or kind
+    end
+    local folge
+    if st.state == "finished" then
+        folge = T("akb_offen_settle")
+    elseif st.note == "akb_err_field" then
+        folge = T("akb_offen_field")
+    elseif st.optional then
+        folge = T("akb_offen_optional", AK.formatMoney(st.pay))
+    elseif c.vehicle ~= nil then
+        folge = T("akb_offen_vehicle", c.vehicle.name)
+    else
+        folge = T(c.shared and "akb_offen_lostField" or "akb_offen_lost", AK.formatMoney(sumsOf(c, farmId).open))
+    end
+    return {text = T("akb_offen_step", stepTitle(st), st.fieldId, name), folge = folge, ort = T("akb_offen_ort_active")}
+end
+
+---Zeilen {text, folge, ort} eines Hofs: Schritte, Lieferungen und Festpreise mit Frist in diesem Monat
+function AK.getMonthOpen(farmId)
+    local list = {}
+    if AK.book == nil or AK.book.broken or not (g_server ~= nil or AK.bookReceived) then
+        return list
+    end
+    local now = AK.cal.monthNo()
+    for _, id in ipairs(AK.book.order) do
+        local c = AK.getContract(id)
+        if c ~= nil and AK.isTakingPart(c, farmId) then
+            if c.lot ~= nil then
+                local open = c.lot.liters - c.lot.delivered
+                if c.lot.dueMonth == now and open >= 1 then
+                    local market = AKMarket ~= nil and AKMarket.hasHofPage()
+                    table.insert(list, {text = T("akb_offen_lot", fillTitle(c.lot.fillType), number(open)),
+                        folge = T("akb_offen_lotLost"), ort = T(market and "akb_offen_ort_hofMarket" or "akb_offen_ort_market")})
+                end
+            elseif c.delivery ~= nil then
+                local d = c.delivery
+                local open = d.liters - d.delivered
+                if d.dueMonth == now and open >= 1 then
+                    table.insert(list, {text = T("akb_offen_delivery", fillTitle(d.fillType), c.customerName, number(open)),
+                        folge = T("akb_offen_premium", AK.formatMoney(d.premium)), ort = T("akb_offen_ort_active")})
+                end
+            elseif c.toll == nil then
+                for _, st in ipairs(c.steps) do
+                    if DUE_STEP[st.state] and st.dueMonth == now and isOwn(c, st, farmId) then
+                        table.insert(list, stepLine(c, st, farmId))
+                    end
+                end
+            end
+        end
+    end
+    return list
+end

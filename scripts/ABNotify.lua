@@ -24,14 +24,19 @@ local secondsLeft = nil     -- nil: Ladebildschirm noch da oder schon erinnert
 
 local OPEN_STEP = {ready = true, queued = true, running = true}
 
----laufende Vertraege, startbereite Arbeiten und die naechste Frist (monthNo oder nil) eines Hofs
+---laufende Vertraege, startbereite Arbeiten, die naechste Frist (monthNo oder nil) eines Hofs und der Vertrag dazu
 local function countOpen(farmId)
-    local contracts, ready, due = 0, 0, nil
+    local contracts, ready, due, first = 0, 0, nil, nil
+    local current = nil
     local function addDue(monthNo)
-        due = math.min(due or monthNo, monthNo)
+        if due == nil or monthNo < due then
+            due, first = monthNo, current
+        end
     end
-    for _, c in pairs(AK.book.contracts) do
-        if c.lot == nil and AK.isTakingPart(c, farmId) then     -- Festpreise stehen im Markt, nicht im Auftragsbuch
+    for _, id in ipairs(AK.book.order) do
+        local c = AK.getContract(id)
+        if c ~= nil and c.lot == nil and AK.isTakingPart(c, farmId) then     -- Festpreise stehen im Markt, nicht im Auftragsbuch
+            current = c
             contracts = contracts + 1
             for _, st in ipairs(c.steps) do
                 if OPEN_STEP[st.state] and (st.farmId == farmId or not c.shared) then
@@ -47,7 +52,16 @@ local function countOpen(farmId)
             end
         end
     end
-    return contracts, ready, due
+    return contracts, ready, due, first
+end
+
+---"Abendkette Feld 19 (Walter)"
+local function nameOf(c)
+    local title = AK.getContractTitle(c, 60)
+    if c.customerName ~= nil and c.customerName ~= "" then
+        return title .. " (" .. c.customerName .. ")"
+    end
+    return title
 end
 
 local function remind(farmId)
@@ -55,9 +69,9 @@ local function remind(farmId)
         AK.showNotification(farmId, "akb_err_broken", {})
         return
     end
-    local contracts, ready, due = countOpen(farmId)
+    local contracts, ready, due, first = countOpen(farmId)
     if due ~= nil then
-        AK.showNotification(farmId, "akb_farm_login", {contracts, ready, "@akb_month_" .. AK.cal.periodOf(due)})
+        AK.showNotification(farmId, "akb_farm_login", {contracts, ready, "@akb_month_" .. AK.cal.periodOf(due), nameOf(first)})
     elseif contracts > 0 then
         AK.showNotification(farmId, "akb_farm_loginNoDue", {contracts})
     end
@@ -65,8 +79,16 @@ end
 
 AK.registerModule("Meldungen", {
     onStartMission = function()
+        if g_server ~= nil then
+            -- ServerRules fragt: gehoert dieser Auftrag zu einem Vertrag des Buchs?
+            g_currentMission.akIsContractMission = function(mission)
+                return AK.getEntry(mission) ~= nil
+            end
+        end
         if g_dedicatedServer == nil then
             secondsLeft = REMIND_AFTER
+            g_currentMission.hofOffen = g_currentMission.hofOffen or {}
+            g_currentMission.hofOffen.auftragsketten = AK.getMonthOpen
         end
     end,
     onSecond = function()

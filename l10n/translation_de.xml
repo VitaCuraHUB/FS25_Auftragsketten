@@ -322,7 +322,7 @@
         <text name="akb_farm_rep" text="%s zählt euch jetzt als %s."/>
         <text name="akb_farm_delivered" text="Lieferung erfüllt: %s Liter %s an %s. Prämie %s."/>
         <text name="akb_farm_deliveryHalf" text="Lieferung an %s: Die Hälfte ist geschafft."/>
-        <text name="akb_farm_login" text="Auftragsbuch: %s laufende Verträge, %s Arbeiten bereit. Nächste Frist: Ende %s."/>
+        <text name="akb_farm_login" text="Auftragsbuch: %s laufende Verträge, %s Arbeiten bereit. Nächste Frist: Ende %s, %s."/>
         <text name="akb_farm_loginNoDue" text="Auftragsbuch: %s laufende Verträge. Im Moment ist nichts zu tun."/>
         <text name="akb_all_shared" text="Neuer Auftrag für mehrere Höfe im Auftragsbuch: %s."/>
         <text name="akb_farm_sharedDone" text="Gemeinsam geschafft: %s. Euer Anteil: %s."/>
@@ -426,5 +426,25 @@
         <text name="akb_reason_tollSold" text="das Gebäude wurde gekauft"/>
         <text name="akb_reason_tollGone" text="das Gebäude ist nicht mehr da"/>
         <text name="akb_reason_tollOff" text="die Fabriken der Karte sind abgeschaltet"/>
+        <text name="akb_offen_step" text="%s, Feld %s (%s)"/>
+        <text name="akb_offen_kind_evening" text="Abendkette"/>
+        <text name="akb_offen_kind_prep" text="Herrichten"/>
+        <text name="akb_offen_kind_season" text="Saison"/>
+        <text name="akb_offen_kind_grass" text="Gras"/>
+        <text name="akb_offen_kind_multi" text="Großauftrag"/>
+        <text name="akb_offen_kind_shared" text="Gemeinschaftsauftrag"/>
+        <text name="akb_offen_lost" text="sonst verfällt der Vertrag, noch %s offen"/>
+        <text name="akb_offen_lostField" text="sonst verfällt dein Feld, noch %s offen"/>
+        <text name="akb_offen_vehicle" text="sonst verfällt der Vertrag, %s gibt es dann nicht"/>
+        <text name="akb_offen_optional" text="freiwillig, sonst entfällt der Lohn dafür (%s)"/>
+        <text name="akb_offen_settle" text="nur noch abrechnen"/>
+        <text name="akb_offen_field" text="gerade nicht möglich, der Vertrag endet dann ohne deine Schuld"/>
+        <text name="akb_offen_delivery" text="%s an %s liefern, noch %s l"/>
+        <text name="akb_offen_premium" text="sonst verfällt die Prämie von %s"/>
+        <text name="akb_offen_lot" text="Festpreis %s, noch %s l"/>
+        <text name="akb_offen_lotLost" text="sonst gilt der Festpreis für den Rest nicht mehr"/>
+        <text name="akb_offen_ort_active" text="Auftragsbuch, Laufende"/>
+        <text name="akb_offen_ort_market" text="Auftragsbuch, Markt"/>
+        <text name="akb_offen_ort_hofMarket" text="Unser Hof, Markt"/>
     </texts>
 </l10n>

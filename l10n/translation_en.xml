@@ -322,7 +322,7 @@
         <text name="akb_farm_rep" text="%s now sees you as %s."/>
         <text name="akb_farm_delivered" text="Delivery completed: %s litres of %s to %s. Premium %s."/>
         <text name="akb_farm_deliveryHalf" text="Delivery to %s: half of it is done."/>
-        <text name="akb_farm_login" text="Contract book: %s running contracts, %s jobs ready. Next deadline: end of %s."/>
+        <text name="akb_farm_login" text="Contract book: %s running contracts, %s jobs ready. Next deadline: end of %s, %s."/>
         <text name="akb_farm_loginNoDue" text="Contract book: %s running contracts. There is nothing to do right now."/>
         <text name="akb_all_shared" text="New contract for several farms in the contract book: %s."/>
         <text name="akb_farm_sharedDone" text="Done together: %s. Your share: %s."/>
@@ -426,5 +426,25 @@
         <text name="akb_reason_tollSold" text="the building was bought"/>
         <text name="akb_reason_tollGone" text="the building is gone"/>
         <text name="akb_reason_tollOff" text="the factories of the map are switched off"/>
+        <text name="akb_offen_step" text="%s, field %s (%s)"/>
+        <text name="akb_offen_kind_evening" text="Evening chain"/>
+        <text name="akb_offen_kind_prep" text="Preparation"/>
+        <text name="akb_offen_kind_season" text="Season"/>
+        <text name="akb_offen_kind_grass" text="Grass"/>
+        <text name="akb_offen_kind_multi" text="Large contract"/>
+        <text name="akb_offen_kind_shared" text="Shared contract"/>
+        <text name="akb_offen_lost" text="otherwise the contract lapses, %s still open"/>
+        <text name="akb_offen_lostField" text="otherwise your field lapses, %s still open"/>
+        <text name="akb_offen_vehicle" text="otherwise the contract lapses and you do not get %s"/>
+        <text name="akb_offen_optional" text="optional, otherwise there is no pay for it (%s)"/>
+        <text name="akb_offen_settle" text="just collect the pay"/>
+        <text name="akb_offen_field" text="not possible right now, the contract then ends through no fault of yours"/>
+        <text name="akb_offen_delivery" text="Deliver %s to %s, %s l to go"/>
+        <text name="akb_offen_premium" text="otherwise the bonus of %s is lost"/>
+        <text name="akb_offen_lot" text="Fixed price %s, %s l left"/>
+        <text name="akb_offen_lotLost" text="otherwise the fixed price for the rest ends"/>
+        <text name="akb_offen_ort_active" text="Contract book, Running"/>
+        <text name="akb_offen_ort_market" text="Contract book, Market"/>
+        <text name="akb_offen_ort_hofMarket" text="Our farm, Market"/>
     </texts>
 </l10n>
