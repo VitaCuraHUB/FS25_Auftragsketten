@@ -204,6 +204,7 @@
         <text name="akb_delivery_value" text="Normaler Verkaufserlös, etwa"/>
         <text name="akb_delivery_premium" text="Prämie, wenn die Menge erreicht ist (%s %%)"/>
         <text name="akb_delivery_got" text="Prämie"/>
+        <text name="akb_sum_extra" text="+ %s"/>
         <text name="akb_delivery_hint" text="Es zählt jeder Verkauf dieser Ware an dieser Stelle. Den normalen Preis bekommt ihr wie immer, die Prämie kommt dazu."/>
         <text name="akb_delivery_harvest" text="Achtung: Hier läuft gerade auch ein Ernteauftrag mit dieser Ware. Wer ihn macht, dessen Ladungen zählen zuerst für den Ernteauftrag, nicht für diesen Vertrag, und bringen kein Geld."/>
         <text name="akb_delivery_noDirect" text="Direktverkauf aus einer Fabrik zählt nicht."/>
@@ -472,8 +473,8 @@
         <text name="ak_hm_total" text="Zusammen für euch"/>
         <text name="ak_hm_where_shop" text="Euer Hofladen"/>
         <text name="ak_hm_or" text="Ihr habt die Wahl: Nehmt nur eine der beiden Bestellungen an."/>
-        <text name="ak_hm_needBoth" text="Für diese Bestellung braucht ihr beides."/>
-        <text name="ak_hm_needAll" text="Für diese Bestellung braucht ihr alles davon."/>
+        <text name="ak_hm_needBoth" text="Das Geld gibt es je Lieferung. Komplett ist die Bestellung mit beidem."/>
+        <text name="ak_hm_needAll" text="Das Geld gibt es je Lieferung. Komplett ist die Bestellung mit allem davon."/>
         <text name="ak_hm_noCost" text="Klappt es nicht, kostet das nichts."/>
         <text name="ak_hm_fund_pickup" text="Sie steht nach dem Abholen beim Händler."/>
         <text name="ak_hm_after_rent" text="Nach Miete bleiben etwa %s"/>

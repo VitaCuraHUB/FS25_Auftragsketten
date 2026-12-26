@@ -153,4 +153,123 @@ for _, k in ipairs({"ok", "ok_accepted", "ok_dealer", "ok_gift", "ok_named", "ok
     check(AKBookView.fits(AK.text("ak_hm_" .. k), "status"), "Antwort passt in die Statuszeile: " .. k)
 end
 
+-- Die drei Plaetze: Fund oben, dann je einer aus Acker, Stall und Zusammen/Wald, Einmaliges zuerst
+local realSpecial = AK.special.getEntries
+local provided = {}
+AK.special.getEntries = function() return provided end
+local function provider(name, key, revier)
+    return {provider = name, key = key, revier = revier, title = "@ak_hm_title_herds", image = "", lines = {}, buttons = {}, herds = {}}
+end
+local function fresh()
+    W.reset()
+    for _, name in ipairs({"bookStory", "bookEvents", "bookStall", "bookProject"}) do AK.settings[name] = false end
+    provided = {}
+end
+local function bundle2(kind, id, revier)
+    local group = H.makeGroup(kind, id, 1, 1)
+    check(H.offer(1, group, {{name = "WHEAT", liters = 1000, station = "ps1", bonus = 2000},
+        {name = "MILK", liters = 1000, station = "ps1", bonus = 3000}}, {revier = revier, chapter = 1, customerName = "Otto"}),
+        "Angebot " .. group)
+    return "b:" .. group
+end
+local function field(revier, once)
+    local id = AK.addContract({kind = "prep", state = "offer", forFarmId = 1, farmId = 0, shared = false, customer = "",
+        customerName = "Otto", fruit = "", areaHa = 1, tier = "small", payFactor = 1, bonus = 0, bonusPercent = 0, bonusPaid = false,
+        parties = {}, revier = revier, once = once, offerUntil = AK.cal.monthNo() + 1, createdMonth = 0, acceptedMonth = 0,
+        closedMonth = 0, closeReason = "", acceptedBy = "", steps = {{type = "plowMission", fieldId = 1, pay = 5000, leaseCost = 0,
+        state = "pending", group = 1, optional = false, readyMonth = 0, dueMonth = 0, leaseGroup = 0, leaseCount = 0, note = ""}}})
+    return "c" .. id
+end
+local function keys()
+    local list = {}
+    for _, e in ipairs(entries()) do list[#list + 1] = e.key end
+    return list
+end
+local function expect(want, what)
+    local got = table.concat(keys(), " ")
+    check(got == table.concat(want, " "), what .. ": " .. got)
+end
+
+fresh()
+local lkw = bundle2("ev", "lkw", "acker")
+local acker2 = bundle2("story", "baker", "acker")
+local gesell = field("acker", true)
+local wool = bundle2("ev", "wool", "stall")
+local first = bundle2("first", "hof", "stall")
+local big = bundle2("order", "A1", "stall")
+local shop = bundle2("shop", "wunsch", "zusammen")
+local wood = bundle2("wood", "fuhre", "wald")
+provided = {provider("stall", "s:stall:herds", "stall")}
+local top = {gesell, first, wood, big}
+expect({gesell, first, wood, big, "s:ui:fold"}, "je Revier eines, Einmaliges zuerst")
+AK.specialShowAll = true
+local open = keys()
+for i, key in ipairs(top) do check(open[i] == key, "aufgeklappt bleibt oben gleich: " .. i .. " " .. tostring(open[i])) end
+check(#open == 10, "alle zu sehen: " .. #open)
+local fold = entries()
+fold = fold[#fold]
+check(fold.title == "Weniger zeigen" and fold.listTitle == "Weniger zeigen" and fold.actions[1].text == "Weniger zeigen",
+    "aufgeklappt heisst die Zeile Weniger zeigen: " .. fold.title)
+AK.specialShowAll = false
+fold = entries()
+check(fold[#fold].title == AK.text("ak_hm_more", 5), "zu: Noch n weitere: " .. fold[#fold].title)
+
+provided = {provider("stall", "s:stall:herds", "stall"), provider("fund", "s:fund:fund", "acker")}
+expect({"s:fund:fund", gesell, first, big, "s:ui:fold"}, "Fund immer ganz oben")
+
+fresh()
+local a1, a2, z = bundle2("ev", "lkw", "acker"), bundle2("story", "baker", "acker"), bundle2("shop", "wunsch", "zusammen")
+provided = {provider("stall", "s:stall:herds", "stall")}
+expect({a1, "s:stall:herds", z, "s:ui:fold"}, "Eure Herden zaehlt als Stall")
+local s1 = bundle2("pack", "korb", "stall")
+expect({a1, s1, z, "s:ui:fold"}, "Auftraege vor Eure Herden")
+
+fresh()
+a1, a2 = bundle2("ev", "lkw", "acker"), bundle2("story", "baker", "acker")
+local a3 = bundle2("story", "inn", "acker")
+local w = bundle2("ev", "storm", "wald")
+expect({a1, w, a2, "s:ui:fold"}, "fehlt ein Revier, rueckt der naechste nach")
+
+-- Geld in der Liste: Lieferungen als Zusatz mit Plus, Einzelheiten wie bisher
+fresh()
+local key = bundle2("ev", "lkw", "acker")
+local offered = entries()[1]
+check(offered.sum == "+ " .. AK.formatMoney(5000), "Buendel: Zusatz mit Plus: " .. offered.sum)
+local total, needs
+for _, row in ipairs(offered.rows) do
+    if row.kind == "total" then total = row.c3 end
+    needs = needs or (row.c1 == "Das Geld gibt es je Lieferung. Komplett ist die Bestellung mit beidem." and row.c1) or nil
+end
+check(total == AK.formatMoney(6000), "Einzelheiten: zusammen wie bisher: " .. tostring(total))
+check(needs ~= nil, "Geld je Lieferung")
+check(string.find(AK.text("ak_hm_needAll"), "je Lieferung", 1, true) ~= nil, "Geld je Lieferung, mehrere Waren")
+
+local single = AK.delivery.makeOffer({fillType = "WHEAT", liters = 1000, stationId = "ps1", bonusFix = 400, months = 2,
+    customerName = "Otto"})
+AK.delivery.addOffer(1, single)
+local function row(tab, id)
+    for _, e in ipairs(AK.getBookEntries(tab, 1)) do
+        if e.key == id then return e end
+    end
+end
+local e = row("offers", "c" .. single.id)
+check(e ~= nil and e.sum == "+ " .. AK.formatMoney(400), "gewoehnliche Lieferung: " .. tostring(e and e.sum))
+local hint, value
+for _, r in ipairs(e.rows) do
+    hint = hint or r.c1 == AK.text("akb_delivery_hint")
+    value = value or r.c1 == AK.text("akb_delivery_value") and r.c3 == AK.formatMoney(500)
+end
+check(hint and value, "Einzelheiten: normaler Preis kommt dazu")
+single.state, single.farmId = "active", 1
+e = row("active", "c" .. single.id)
+check(e ~= nil and e.sum == "+ " .. AK.formatMoney(400), "laufende Lieferung: " .. tostring(e and e.sum))
+single.state, single.bonus, single.closedMonth = "done", 400, AK.cal.monthNo()
+AK.book.history[1] = {single}
+e = row("done", "c" .. single.id)
+check(e ~= nil and e.sum == "+ " .. AK.formatMoney(400), "erledigte Lieferung: " .. tostring(e and e.sum))
+local plow = field("", nil)
+e = row("offers", plow)
+check(e ~= nil and e.sum == AK.formatMoney(5000), "Feldauftrag zeigt den Lohn: " .. tostring(e and e.sum))
+AK.special.getEntries = realSpecial
+
 return finish()

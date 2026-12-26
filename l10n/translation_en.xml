@@ -204,6 +204,7 @@
         <text name="akb_delivery_value" text="Normal sales income, about"/>
         <text name="akb_delivery_premium" text="Premium when the amount is reached (%s %%)"/>
         <text name="akb_delivery_got" text="Premium"/>
+        <text name="akb_sum_extra" text="+ %s"/>
         <text name="akb_delivery_hint" text="Every sale of these goods at this place counts. You get the normal price as always, the premium comes on top."/>
         <text name="akb_delivery_harvest" text="Careful: a harvest job with these goods is running here too. The loads of the farm doing it count for the harvest job first, not for this contract, and bring no money."/>
         <text name="akb_delivery_noDirect" text="Direct sales from a factory do not count."/>
@@ -472,8 +473,8 @@
         <text name="ak_hm_total" text="Your total"/>
         <text name="ak_hm_where_shop" text="Your farm shop"/>
         <text name="ak_hm_or" text="Your choice: accept only one of the two orders."/>
-        <text name="ak_hm_needBoth" text="This order needs both."/>
-        <text name="ak_hm_needAll" text="This order needs all of these."/>
+        <text name="ak_hm_needBoth" text="Money is paid per delivery. The order is complete with both."/>
+        <text name="ak_hm_needAll" text="Money is paid per delivery. The order is complete with all of them."/>
         <text name="ak_hm_noCost" text="If it does not work out, it costs nothing."/>
         <text name="ak_hm_fund_pickup" text="After collecting, it is waiting at the dealer."/>
         <text name="ak_hm_after_rent" text="About %s is left after rent"/>

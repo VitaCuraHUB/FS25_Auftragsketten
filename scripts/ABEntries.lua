@@ -976,11 +976,16 @@ local function valueOf(c, sums)
     return c.vehicle ~= nil and c.vehicle.price or sums.total
 end
 
+---Geld zusaetzlich zum normalen Verkaufspreis: in der Liste mit Pluszeichen, damit man es vom Gesamtbetrag unterscheidet
+local function extraMoney(amount)
+    return amount > 0 and T("akb_sum_extra", AK.formatMoney(amount)) or AK.formatMoney(amount)
+end
+
 ---Eintrag eines Angebots oder laufenden Vertrags, ohne Dauer und Stand
 local function openEntry(c, farmId)
     local e, sums = baseEntry(c), sumsOf(c, farmId)
     e.actions = contractActions(c, farmId, sums)
-    e.sum = AK.formatMoney(valueOf(c, sums))
+    e.sum = c.delivery ~= nil and extraMoney(valueOf(c, sums)) or AK.formatMoney(valueOf(c, sums))
     if c.delivery ~= nil then
         e.rows = deliveryRows(c)
         e.marks = {fields = {}, places = {deliveryPlace(c)}}
@@ -1189,7 +1194,8 @@ local function doneEntry(c, farmId)
         return e
     end
     local sums = earnings(c, farmId)
-    e.sum = AK.formatMoney(sums.asVehicle and c.vehicle.price or sums.got)
+    local shown = sums.asVehicle and c.vehicle.price or sums.got
+    e.sum = c.delivery ~= nil and extraMoney(shown) or AK.formatMoney(shown)
     e.sumColor = not sums.asVehicle and sums.got < 0 and "bad" or nil
     e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
     e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
@@ -1428,7 +1434,7 @@ end
 ---ein Eintrag fuer alle Lieferungen einer Gruppe
 local function groupEntry(g, group, contracts, farmId, choice)
     local first = contracts[1]
-    local rows, sum = {}, 0
+    local rows, sum, extra, onlyDeliveries = {}, 0, 0, true
     local name = AK.customerName(first)
     local text = customerText(first, g)
     if text ~= nil then
@@ -1445,7 +1451,9 @@ local function groupEntry(g, group, contracts, farmId, choice)
         if i > 1 then
             add(rows, "gap")
         end
-        sum = sum + partRows(rows, c)
+        local all, premium = partRows(rows, c)
+        sum, extra = sum + all, extra + premium
+        onlyDeliveries = onlyDeliveries and c.delivery ~= nil
     end
     add(rows, "total", T("ak_hm_total"), nil, AK.formatMoney(sum), "good")
     local due = first.delivery ~= nil and first.delivery.dueMonth or first.lot.dueMonth
@@ -1470,7 +1478,8 @@ local function groupEntry(g, group, contracts, farmId, choice)
     end
     return {
         key = "b:" .. group, title = title, listTitle = AKBookView.firstFit("title", title, name),
-        customer = AKBookView.firstFit("customer", name), image = contractImage(first), sum = AK.formatMoney(sum),
+        customer = AKBookView.firstFit("customer", name), image = contractImage(first),
+        sum = onlyDeliveries and extra > 0 and extraMoney(extra) or AK.formatMoney(sum),      -- Anbauzusage: Gesamtbetrag
         duration = T("akb_until", monthName(due)), status = T("akb_status_offer", monthName(first.offerUntil)),
         statusColor = first.offerUntil <= AK.cal.monthNo() and "warn" or nil, rows = rows, actions = {button}, reasonsOnTop = true,
         marks = {fields = {}, places = places}
@@ -1521,6 +1530,72 @@ local function providerEntry(p)
         actions = actions, marks = {fields = {}, places = {}}}
 end
 
+-- die sofort sichtbaren Plaetze: je einer aus diesen Revieren, in dieser Reihenfolge
+local SLOT_REVIERS = {{acker = true}, {stall = true}, {zusammen = true, wald = true}}
+---Gesellenstueck, Erste Hofbestellung und Erste Fuhre gibt es nur einmal
+local ONCE_KINDS = {first = true, wood = true}
+
+---Platz in der eigenen Revierwahl, kleiner zuerst: "Eure Herden" nach den Auftraegen, Einmaliges vor dem Rest
+local function slotRank(item)
+    return (item.herds and 2 or 0) + (item.once and 0 or 1)
+end
+
+---Eintraege in der Reihenfolge der Liste und wie viele davon sofort zu sehen sind: Fund, je Revier einer, dann der Reihe
+---nach. Die grosse Hofbestellung hat ihren eigenen Platz. list ist schon nach Rang sortiert.
+local function arrange(list)
+    local result, taken, order, used = {}, {}, nil, 0
+    for i, item in ipairs(list) do
+        if item.isOrder then
+            order = order or i
+        end
+    end
+    local function add(i)
+        taken[i] = true
+        table.insert(result, list[i])
+    end
+    local function free(i)
+        return used < SPECIAL_MAX and not taken[i] and i ~= order
+    end
+    local function take(i)
+        if list[i].isOrder and not taken[order] then       -- eine zweite Bestellung steht nie vor der ersten
+            add(order)
+        end
+        add(i)
+        used = used + 1
+    end
+    for i, item in ipairs(list) do
+        if item.rank == RANK.fund and free(i) then
+            take(i)
+        end
+    end
+    for _, reviers in ipairs(SLOT_REVIERS) do
+        local best = nil
+        for i, item in ipairs(list) do
+            if free(i) and reviers[item.revier] and (best == nil or slotRank(item) < slotRank(list[best])) then
+                best = i
+            end
+        end
+        if best ~= nil then
+            take(best)
+        end
+    end
+    for i in ipairs(list) do
+        if free(i) then
+            take(i)
+        end
+    end
+    if order ~= nil and not taken[order] then
+        add(order)
+    end
+    local visible = #result
+    for i in ipairs(list) do
+        if not taken[i] then
+            add(i)
+        end
+    end
+    return result, visible
+end
+
 ---alle Eintraege unter "Besonderes" in ihrer Reihenfolge
 local function specialEntries(farmId, contracts)
     local list, bundles, order = {}, {}, {}
@@ -1533,7 +1608,8 @@ local function specialEntries(farmId, contracts)
             end
             table.insert(bundles[c.group].contracts, c)
         else
-            table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, entry = singleEntry(c, farmId)})
+            table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, revier = c.revier,
+                once = c.once == true or g ~= nil and ONCE_KINDS[g.kind], entry = singleEntry(c, farmId)})
         end
     end
     local orders = 0
@@ -1543,10 +1619,12 @@ local function specialEntries(farmId, contracts)
     for _, group in ipairs(order) do
         local b = bundles[group]
         table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id, isOrder = b.g.kind == "order",
+            revier = b.contracts[1].revier, once = ONCE_KINDS[b.g.kind],
             entry = groupEntry(b.g, group, b.contracts, farmId, orders > 1 and b.g.kind == "order")})
     end
     for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
-        table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, entry = providerEntry(p)})
+        table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, revier = p.revier, herds = p.provider == "stall",
+            entry = providerEntry(p)})
     end
     table.sort(list, function(a, b)
         if a.rank ~= b.rank then
@@ -1554,24 +1632,15 @@ local function specialEntries(farmId, contracts)
         end
         return a.n < b.n
     end)
-    local entries, others, hasOrder, rest = {}, 0, false, 0
-    for _, item in ipairs(list) do
-        local shown
-        if item.isOrder and not hasOrder then       -- die grosse Hofbestellung hat ihren eigenen Platz
-            hasOrder, shown = true, true
-        else
-            others = others + 1
-            shown = others <= SPECIAL_MAX
-        end
-        if not shown then
-            rest = rest + 1
-        end
-        if shown or AK.specialShowAll then
+    local arranged, visible = arrange(list)
+    local entries, rest = {}, #arranged - visible
+    for i, item in ipairs(arranged) do
+        if i <= visible or AK.specialShowAll then
             table.insert(entries, item.entry)
         end
     end
     if rest > 0 then
-        local title = T("ak_hm_more", rest)
+        local title = AK.specialShowAll and T("ak_hm_btn_less") or T("ak_hm_more", rest)
         local label = T(AK.specialShowAll and "ak_hm_btn_less" or "ak_hm_btn_more")
         table.insert(entries, {key = "s:ui:fold", title = title, listTitle = title, sum = "", customer = "", duration = "",
             status = "", rows = {{kind = "text", c1 = T("ak_hm_moreHint")}},
