@@ -313,24 +313,29 @@ function AK.onVehicleLoaded(_, vehicles, state, p)
     AK.markDirty()
 end
 
----Hofwirtschaft (if installed): the pay came as a vehicle. The bank counts its money value like income from a mission.
----Nothing is booked here; in the money fallback (payInstead) the money itself is what the bank sees.
-function AK.tellBankVehiclePay(farmId, money)
-    if (money or 0) <= 0 then
-        return
-    end
+---The bank of Hofwirtschaft, nil if that mod is not loaded. Errors are only logged.
+function AK.callBank(fnName, ...)
+    local args = {...}
     local ok, err = pcall(function()
         local env = _G["FS25_Hofwirtschaft"]
         if type(env) ~= "table" and getfenv ~= nil then
             env = getfenv(0)["FS25_Hofwirtschaft"]
         end
         local bank = type(env) == "table" and env.HWBank or nil
-        if type(bank) == "table" and type(bank.sachEinnahme) == "function" then
-            bank.sachEinnahme(farmId, money)
+        if type(bank) == "table" and type(bank[fnName]) == "function" then
+            bank[fnName](unpack(args))
         end
     end)
     if not ok then
         AK.log("Bank (Hofwirtschaft) nicht erreichbar: %s", tostring(err))
+    end
+end
+
+---Hofwirtschaft (if installed): the pay came as a vehicle. The bank counts its money value like income from a mission.
+---Nothing is booked here; in the money fallback (payInstead) the money itself is what the bank sees.
+function AK.tellBankVehiclePay(farmId, money)
+    if (money or 0) > 0 then
+        AK.callBank("sachEinnahme", farmId, money)
     end
 end
 
@@ -361,6 +366,73 @@ function AK.rulesAllowVehicle(farmId, item)
         return true
     end
     return allowed == true
+end
+
+---server: several shop vehicles for one farm, all or nothing (gifts, ABFund.lua). Every place is checked first; if one
+---vehicle fails to load, the loaded ones are removed again. done(true, vehicles) or done(false) comes after the loading,
+---part(vehicles) after each vehicle that arrived.
+---Returns false, "missing" | "role" | "blocked" if nothing was started.
+function AK.loadVehicleSet(farmId, files, done, part)
+    local used = {}
+    for k, v in pairs(g_currentMission.usedStorePlaces or {}) do
+        used[k] = v
+    end
+    local datas = {}
+    for i, file in ipairs(files) do
+        local item = g_storeManager ~= nil and g_storeManager:getItemByXMLFilename(file) or nil
+        if item == nil then
+            return false, "missing"
+        elseif not AK.rulesAllowVehicle(farmId, item) then
+            return false, "role"
+        end
+        local data = VehicleLoadingData.new()
+        data:setStoreItem(item)
+        if not data.isValid then
+            return false, "missing"
+        elseif not data:setLoadingPlace(g_currentMission.storeSpawnPlaces, used) then
+            return false, "blocked"
+        end
+        data:setPropertyState(VehiclePropertyState.OWNED)
+        data:setOwnerFarmId(farmId)
+        datas[i] = data
+    end
+    for k, v in pairs(used) do
+        if g_currentMission.usedStorePlaces ~= nil then
+            g_currentMission.usedStorePlaces[k] = v
+        end
+    end
+    local open, failed, loaded = #datas, false, {}
+    local function onLoaded(_, vehicles, state)
+        open = open - 1
+        failed = failed or state ~= VehicleLoadingState.OK or #(vehicles or {}) == 0
+        for _, v in ipairs(vehicles or {}) do
+            table.insert(loaded, v)
+        end
+        if part ~= nil and state == VehicleLoadingState.OK then
+            part(vehicles or {})
+        end
+        if open > 0 then
+            return
+        elseif failed then
+            deleteVehicles(loaded)
+            done(false)
+            return
+        end
+        for _, v in ipairs(loaded) do
+            if v.setOwnerFarmId ~= nil then
+                pcall(v.setOwnerFarmId, v, farmId)
+            end
+        end
+        done(true, loaded)
+    end
+    for _, data in ipairs(datas) do
+        local ok, err = pcall(data.load, data, onLoaded, AK)
+        if not ok then
+            AK.log("Fahrzeug laesst sich nicht laden: %s", tostring(err))
+            onLoaded(AK, {}, VehicleLoadingState.ERROR)
+        end
+    end
+    return true
 end
 
 function AK.processVehicles()
