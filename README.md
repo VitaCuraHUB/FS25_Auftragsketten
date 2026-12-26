@@ -179,7 +179,9 @@ profile folder. Values are read at server start; the players get them from the s
 | `repDone`, `repDoneBig`, `repLost` | 1, 2, 1 | points for a finished, a large or shared, and a lost contract |
 | `deliveryPremium1` to `deliveryPremium4` | 10, 15, 20, 25 | premium in % per level |
 | `deliveryMonthsSmall`, `deliveryMonths` | 1, 2 | months for small / for all other deliveries |
-| `deliveryMinLiters`, `deliveryMaxLiters` | 5000, 150000 | amount of a delivery |
+| `deliveryMinLiters`, `deliveryMaxLiters` | 5000, 150000 | amount of a delivery; goods in your own silo from the minimum on count |
+| `winterWoodLiters`, `woodPricePer1000` | 8000, 250 | wood delivery from November to April (0 = none); income per 1,000 l used for its premium |
+| `winterExtraOffers` | 1 | more delivery offers per farm from December to February |
 | `sharedMinFields`, `sharedMaxFields` | 3, 4 | fields of a harvest for several farms |
 | `sharedBonusPercent`, `sharedDeliveryPremium` | 10, 15 | together: extra in % when all fields are done; delivery premium in % |
 

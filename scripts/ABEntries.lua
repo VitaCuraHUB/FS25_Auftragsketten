@@ -640,10 +640,11 @@ local function deliveryRows(c)
         add(rows, "text", T("akb_delivery_harvest"), nil, nil, "warn")
     end
     add(rows, "head", T("akb_delivery_got"))
-    add(rows, "amount", T("akb_delivery_value"), nil, AK.formatMoney(d.liters * d.price))
+    local wood = d.fillType == "WOOD"    -- der Erloes haengt an den Staemmen, die Praemie steht trotzdem fest
+    add(rows, "amount", T(wood and "akb_delivery_valueWood" or "akb_delivery_value"), nil, AK.formatMoney(d.liters * d.price))
     add(rows, "total", T("akb_delivery_premium", d.premiumPercent), nil, AK.formatMoney(d.premium), "good")
     add(rows, "text", T("akb_delivery_hint"))
-    add(rows, "text", T("akb_delivery_noDirect"))
+    add(rows, "text", T(wood and "akb_delivery_wood" or "akb_delivery_noDirect"))
     if c.shared then
         add(rows, "text", T("akb_shared_split"))
         addPartyRows(rows, c)

@@ -208,6 +208,8 @@
         <text name="akb_delivery_hint" text="Every sale of these goods at this place counts. You get the normal price as always, the premium comes on top."/>
         <text name="akb_delivery_harvest" text="Careful: a harvest job with these goods is running here too. The loads of the farm doing it count for the harvest job first, not for this contract, and bring no money."/>
         <text name="akb_delivery_noDirect" text="Direct sales from a factory do not count."/>
+        <text name="akb_delivery_valueWood" text="Sales income with simple trunks, about"/>
+        <text name="akb_delivery_wood" text="How it works: fell trees, cut off the branches, saw them into pieces and take them to the unloading point. Clean, straight pieces bring more."/>
         <text name="akb_head_parties" text="Farms taking part"/>
         <text name="akb_shared_hint" text="Every farm takes single fields. The pay of a field goes to the farm that does it."/>
         <text name="akb_shared_split" text="The premium is split between the farms by delivered litres."/>
