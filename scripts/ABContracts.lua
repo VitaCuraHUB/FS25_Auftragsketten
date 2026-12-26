@@ -58,6 +58,31 @@ function AK.farmWasOnline(farmId, fromMonth, toMonth)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Schlusszahlung und einmalige Vertraege (Felder finalShare und once, fehlen bei allen alten Vertraegen)
+---------------------------------------------------------------------------------------------------
+
+---Anteil des Lohns, der erst beim Abschluss kommt; 0 = keiner. Ein Fahrzeug-Vertrag behaelt ohnehin alles ein.
+function AK.getFinalShare(c)
+    local share = (tonumber(c.finalShare) or 0) / 100
+    return (c.vehicle == nil and share > 0 and share < 1) and share or 0
+end
+
+---Zurueckbehaltener Teil eines Schritts: was ueber seinen Lohn hinaus am Ende kommt
+function AK.getFinalPart(c, st)
+    local share = AK.getFinalShare(c)
+    if share == 0 or st.optional then
+        return 0
+    end
+    return math.max(0, AK.round10(st.pay / (1 - share)) - st.pay)
+end
+
+---Vertrag, den ein Hof nur einmal bekommt (Gesellenstueck): ohne Ruf-Sperre
+function AK.isOnce(c)
+    local v = c.once
+    return v == true or (type(v) == "number" and v > 0) or (type(v) == "string" and v ~= "" and v ~= "false")
+end
+
+---------------------------------------------------------------------------------------------------
 -- Wann ein Schritt dran ist
 ---------------------------------------------------------------------------------------------------
 
@@ -522,9 +547,11 @@ end
 function AK.calcSums(c, farmId)
     local handler = AK.kindHandlers[c.kind]
     if handler ~= nil then
-        return handler.sums(c, farmId)
+        local sums = handler.sums(c, farmId)
+        sums.net = sums.total - (sums.lease or 0)
+        return sums
     end
-    local sums = {fixed = 0, optional = 0, lease = 0, paid = 0, bonusPercent = c.bonusPercent}
+    local sums = {fixed = 0, optional = 0, lease = 0, paid = 0, bonusPercent = c.bonusPercent, final = 0}
     local paidDuty = 0
     for _, st in ipairs(c.steps) do
         local isOwn = not c.shared or st.farmId == farmId
@@ -532,6 +559,7 @@ function AK.calcSums(c, farmId)
             sums.optional = sums.optional + st.pay
         else
             sums.fixed = sums.fixed + st.pay
+            sums.final = sums.final + AK.getFinalPart(c, st)
             sums.lease = sums.lease + (isOwn and st.leaseCost or 0)
         end
         if st.state == "paid" and isOwn then
@@ -545,10 +573,15 @@ function AK.calcSums(c, farmId)
         if c.state == "offer" and farmId ~= FarmManager.SPECTATOR_FARM_ID then
             sums.bonusPercent = sums.bonusPercent + AK.getRepBonus(farmId, c.customer)
         end
-        sums.bonus = AK.calcBonus(sums.fixed, sums.bonusPercent)
+        sums.bonus = AK.calcBonus(sums.fixed + sums.final, sums.bonusPercent) + sums.final
+        -- mit Schlusszahlung zeigt die Seite den Prozentsatz, der zur gezeigten Summe passt
+        if sums.final > 0 and sums.fixed > 0 then
+            sums.bonusPercent = math.floor(sums.bonus * 100 / sums.fixed + 0.5)
+        end
     end
     sums.total = sums.fixed + sums.bonus
     sums.open = sums.total - paidDuty
+    sums.net = sums.total - sums.lease      -- "Nach Miete bleiben etwa ..."
     return sums
 end
 
@@ -574,7 +607,8 @@ local function getFinalBonus(c, state)
     elseif c.shared then
         return getPaidDuty(c) > 0 and AK.getSharedBonus(c) or 0     -- verpasst ein Hof sein Feld, behalten die anderen ihren
     elseif state == "done" or state == "ended" then
-        return AK.calcBonus(getPaidDuty(c), c.bonusPercent)
+        -- mit Schlusszahlung zaehlt der volle Lohn (heldMoney ist der zurueckbehaltene Teil)
+        return AK.calcBonus(getPaidDuty(c) + (AK.getFinalShare(c) > 0 and c.heldMoney or 0), c.bonusPercent)
     end
     return 0
 end
@@ -586,6 +620,10 @@ local function payOut(c, state)
     end
     c.bonusPaid, c.heldPaid = true, true
     c.bonus = getFinalBonus(c, state)
+    -- die Schlusszahlung kommt bei jedem Ausgang: kein Lohn geht verloren. Sie zaehlt zum Bonus, damit die Geschichte stimmt.
+    if AK.getFinalShare(c) > 0 then
+        c.bonus, c.heldMoney = c.bonus + c.heldMoney, 0
+    end
     if c.shared then
         for _, share in ipairs(AK.splitBonus(c, c.bonus)) do
             AK.pay(share.farmId, share.amount)
@@ -603,6 +641,12 @@ local function notifyClosed(c, state)
     end
     if state == "done" and c.vehicle ~= nil then
         AK.notifyFarm(c.farmId, "akb_farm_doneVehicle", AK.getNameArg(c), c.vehicle.name)
+    elseif state == "done" and (AK.getFinalShare(c) > 0 or AK.isOnce(c)) and AK.kindHandlers[c.kind] == nil and g_i18n:hasText("ak_hm_done_total") then
+        local total = c.bonus
+        for _, st in ipairs(c.steps) do
+            total = total + (st.farmId == c.farmId and AK.getBooked(c, st) or 0)
+        end
+        AK.notifyFarm(c.farmId, "ak_hm_done_total", AK.getNameArg(c), "$" .. total)
     elseif state == "done" and c.kind ~= "delivery" then
         AK.notifyFarm(c.farmId, "akb_farm_done", AK.getNameArg(c), "$" .. c.bonus)
     elseif state == "missed" then
@@ -743,9 +787,15 @@ local function getContractOff(c, farmId)
             return "akb_off_role"
         end
     end
+    if c.forFarmId ~= 0 and c.forFarmId ~= nil and c.forFarmId ~= farmId then
+        return "akb_off_otherFarm"
+    end
     local running = countContracts(farmId)
     if running >= AK.cfg("maxActiveChainsPerFarm") then
         return "akb_off_limit", {running}
+    end
+    if AK.isOnce(c) then
+        return nil      -- das Gesellenstueck braucht keinen Ruf
     end
     local ok, missing = AK.canTakeTier(farmId, c.customer, c.tier)
     if not ok then
@@ -870,6 +920,9 @@ local function activate(c, farmId, playerName)
     end
     AK.guardFields()
     AK.onLargeAccepted(c)
+    if AK.field ~= nil then
+        AK.field.onAccepted(c, farmId)
+    end
     AK.touch(c)
 end
 
