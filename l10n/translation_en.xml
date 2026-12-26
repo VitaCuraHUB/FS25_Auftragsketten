@@ -475,7 +475,7 @@
         <text name="ak_hm_after_rent" text="About %s is left after rent"/>
         <text name="ak_hm_herd_line" text="Also for %s"/>
         <text name="ak_hm_more" text="%s more"/>
-        <text name="ak_hm_moreHint" text="Newer things wait here. Nothing you leave costs anything."/>
+        <text name="ak_hm_moreHint" text="Only three entries are shown at the top. Nothing here expires with a penalty."/>
         <text name="ak_hm_btn_more" text="Show more"/>
         <text name="ak_hm_btn_less" text="Show less"/>
         <text name="ak_hm_btn_choose" text="Choose"/>
@@ -663,6 +663,7 @@
         <text name="ak_hm_proj_done" text="%s: done"/>
         <text name="ak_hm_proj_running" text="%s: on the way, worth %s"/>
         <text name="ak_hm_proj_want_1" text="%s: %s for %s"/>
+        <text name="ak_hm_proj_want_pair" text="%s: %s or two things from the kitchen for %s"/>
         <text name="ak_hm_proj_want_3" text="%s: %s, %s or %s for %s"/>
         <text name="ak_hm_proj_joint" text="Both halves full: %s on top."/>
         <text name="ak_hm_proj_bring" text="%s, %s liters"/>

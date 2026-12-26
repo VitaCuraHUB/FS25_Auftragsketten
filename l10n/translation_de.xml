@@ -475,7 +475,7 @@
         <text name="ak_hm_after_rent" text="Nach Miete bleiben etwa %s"/>
         <text name="ak_hm_herd_line" text="Auch für %s"/>
         <text name="ak_hm_more" text="Noch %s weitere"/>
-        <text name="ak_hm_moreHint" text="Hier steht Neues erst, wenn ihr oben Platz habt. Nichts verfällt mit Strafe."/>
+        <text name="ak_hm_moreHint" text="Oben stehen höchstens drei Einträge. Nichts hier verfällt mit Strafe."/>
         <text name="ak_hm_btn_more" text="Mehr zeigen"/>
         <text name="ak_hm_btn_less" text="Weniger zeigen"/>
         <text name="ak_hm_btn_choose" text="Auswählen"/>
@@ -663,6 +663,7 @@
         <text name="ak_hm_proj_done" text="%s: geschafft"/>
         <text name="ak_hm_proj_running" text="%s: unterwegs, bringt %s"/>
         <text name="ak_hm_proj_want_1" text="%s: %s für %s"/>
+        <text name="ak_hm_proj_want_pair" text="%s: %s oder zwei Dinge aus der Küche für %s"/>
         <text name="ak_hm_proj_want_3" text="%s: %s, %s oder %s für %s"/>
         <text name="ak_hm_proj_joint" text="Beide Hälften voll: noch %s dazu."/>
         <text name="ak_hm_proj_bring" text="%s, %s Liter"/>

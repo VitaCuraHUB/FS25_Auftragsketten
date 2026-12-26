@@ -119,11 +119,17 @@ local function makeField(farmId, t, group)
         return false
     end
     c.occasion = t.id
+    local leased = false
     for _, st in ipairs(c.steps) do
+        leased = leased or (st.leaseCount or 0) > 0
         st.pay = st.pay * (t.field.pay or 1)
         if t.field.freeLease then
             st.leaseCost = 0
         end
+    end
+    if t.field.freeLease and not leased then
+        AK.dropOffer(c)     -- ohne Leihgeraet gaebe es nichts auszuprobieren
+        return false
     end
     AK.touch(c)
     return true

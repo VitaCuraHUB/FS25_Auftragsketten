@@ -76,6 +76,11 @@ local function choices(farmId, side, spec, stage)
     return list
 end
 
+---was diese Haelfte noch zahlt (nach einer halb erfuellten weniger)
+local function halfMoney(farmId, stage, side, spec, parts)
+    return H.restBonus(store, farmId, stage .. "." .. side .. ".paid", spec.money, parts or 1)
+end
+
 local function isRunning(farmId, side)
     for _, c in pairs(AK.book.contracts) do
         local g = H.parseGroup(c.group)
@@ -120,7 +125,7 @@ local function stageEntry(farmId)
             table.insert(lines, "@ak_hm_proj_done|" .. label)
             open = true
         elseif isRunning(farmId, side) then
-            table.insert(lines, "@ak_hm_proj_running|" .. label .. "|$" .. half.money)
+            table.insert(lines, "@ak_hm_proj_running|" .. label .. "|$" .. halfMoney(farmId, stage, side, half))
             open = true
         else
             local list = choices(farmId, side, half, stage)
@@ -128,7 +133,9 @@ local function stageEntry(farmId)
             for i, name in ipairs(half.wares) do
                 wares[i] = "~" .. name
             end
-            table.insert(lines, "@ak_hm_proj_want_" .. #wares .. "|" .. label .. "|" .. table.concat(wares, "|") .. "|$" .. half.money)
+            local want = half.pair ~= nil and "pair" or #wares
+            table.insert(lines, "@ak_hm_proj_want_" .. want .. "|" .. label .. "|" .. table.concat(wares, "|") .. "|$"
+                .. halfMoney(farmId, stage, side, half))
             for _, choice in ipairs(list) do
                 table.insert(options, {id = choice.id, text = choiceText(choice)})
             end
@@ -186,13 +193,17 @@ local function chooseHalf(farmId, id)
     end
     for _, choice in ipairs(choices(farmId, side, spec[side], stage)) do
         if choice.id == id then
-            H.splitBonus(choice.wares, spec[side].money)
+            H.splitBonus(choice.wares, halfMoney(farmId, stage, side, spec[side], #choice.wares))
             local group = H.makeGroup("proj", side, stage, farmId)
             if not H.offer(farmId, group, choice.wares, {revier = "zusammen", chapter = stage, months = MONTHS,
                 customerName = AK.text("ak_hm_who_proj")}) then
                 return false, "akb_err_unknown"
             end
-            return H.accept(farmId, group, "")
+            local ok, textKey, args = H.accept(farmId, group, "")
+            if not ok then
+                H.dropGroup(group)      -- die Haelfte bleibt zur Wahl
+            end
+            return ok, textKey, args
         end
     end
     return false, "akb_err_gone"
@@ -235,6 +246,8 @@ local function finishStage(farmId, stage)
     store.set(farmId, "stage", stage + 1)
     store.set(farmId, stage .. ".a", nil)
     store.set(farmId, stage .. ".b", nil)
+    store.set(farmId, stage .. ".a.paid", nil)
+    store.set(farmId, stage .. ".b.paid", nil)
     AK.pay(farmId, spec.joint)
     AK.notifyFarm(farmId, "ak_hm_farm_stage", tostring(stage), "$" .. spec.joint)
     if spec.gift then
@@ -249,9 +262,15 @@ local function finishStage(farmId, stage)
     end
 end
 
-H.groupHooks.proj = function(c, group, g, ok, sum)
+H.groupHooks.proj = function(c, group, g, ok, sum, paid)
     local farmId, side, stage = g.farmId, g.id, g.chapter
-    if not ok or stage ~= stageOf(farmId) or H.STAGES[stage] == nil then
+    if stage ~= stageOf(farmId) or H.STAGES[stage] == nil then
+        return
+    elseif not ok then
+        if paid > 0 then
+            local key = stage .. "." .. side .. ".paid"
+            store.set(farmId, key, store.get(farmId, key, 0) + paid)
+        end
         return
     end
     store.set(farmId, stage .. "." .. side, true)

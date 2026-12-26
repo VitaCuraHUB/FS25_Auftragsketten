@@ -1251,8 +1251,18 @@ end
 
 ---Vertrag steht fuer diesen Hof unter Angebote
 local function isOfferFor(c, farmId)
-    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") or c.lot ~= nil and not AK.cfg("bookLots") then
+    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") then
         return false
+    end
+    -- eine Anbauzusage (mit Guete) hat ihren eigenen Schalter, ein Los den der Lose
+    if c.lot ~= nil then
+        if (c.quality or 0) > 0 then
+            if AK.cfg("bookGrowing") == false then
+                return false
+            end
+        elseif not AK.cfg("bookLots") then
+            return false
+        end
     end
     if c.state == "offer" then
         return c.forFarmId == 0 or c.forFarmId == farmId
@@ -1370,7 +1380,7 @@ end
 local function partRows(rows, c)
     local d = c.delivery or c.lot
     local value = math.floor(d.liters * d.price + 0.5)
-    local premium = c.delivery ~= nil and d.premium or 0
+    local premium = c.delivery ~= nil and d.premium or c.groupBonus or 0
     local station = c.ownShop and T("ak_hm_where_shop") or c.customerName
     if c.delivery ~= nil and not c.ownShop then
         local s = AK.trade.getStation(d.stationId)

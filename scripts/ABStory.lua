@@ -122,7 +122,11 @@ function H.store(name)
     end
 
     function s.clear(farmId)
-        s.data[farmId] = nil
+        if farmId == nil then
+            s.data = {}     -- vor dem Laden und beim Kartenwechsel
+        else
+            s.data[farmId] = nil
+        end
     end
 
     if AK.registerSaveNode ~= nil then
@@ -136,6 +140,18 @@ function H.resetStores()
     for _, s in ipairs(stores) do
         s.data = {}
     end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Offene Gruppen und was schon bezahlt ist
+---------------------------------------------------------------------------------------------------
+
+local tally = H.store("groups")     -- je Gruppe: Zahl der Teile, Summe, Fehlschlag, schon gezahlte Praemien
+
+---Was von einem einmaligen Bonus noch offen ist: nach einer halb erfuellten Gruppe gibt es den gezahlten Teil nicht noch
+---einmal. Mindestens 100 je Lieferung, bei 0 rechnete der Liefervertrag die Praemie nach Ruf.
+function H.restBonus(store, farmId, key, bonus, parts)
+    return math.max(100 * parts, bonus - store.get(farmId, key, 0))
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -202,10 +218,11 @@ function H.station(farmId, name, ownShop)
     return best
 end
 
----Steht die Ware fuer diesen Hof schon in einem Vertrag? Dann zaehlte jeder Verkauf doppelt.
+---Wartet die Ware schon auf diesen Hof: in einem laufenden Liefervertrag oder einem Angebot unter "Besonderes"?
+---Gewoehnliche Angebote zaehlen nicht (sonst kaemen die Kunden kaum dran); denselben Liter zaehlt ohnehin nur einer.
 function H.isBusy(farmId, name)
     for _, c in pairs(AK.book.contracts) do
-        if c.delivery ~= nil and c.delivery.fillType == name then
+        if c.delivery ~= nil and c.delivery.fillType == name and (c.state ~= "offer" or (c.group or "") ~= "") then
             if c.forFarmId == farmId or c.farmId == farmId or (c.shared and trade.getParty(c, farmId) ~= nil) then
                 return true
             end
@@ -330,8 +347,42 @@ function H.offer(farmId, group, items, meta)
         end
         return false
     end
+    tally.set(farmId, group .. ".n", #items)
     AK.markDirty()
     return true
+end
+
+---alle offenen Angebote einer Gruppe wegnehmen
+function H.dropGroup(group)
+    for _, c in ipairs(H.groupContracts(group)) do
+        if c.state == "offer" then
+            AK.dropOffer(c)
+        end
+    end
+end
+
+---Fehlt einer noch nicht angenommenen Gruppe eine Lieferung (Stelle weg, Ernteauftrag dort)?
+local function isBroken(farmId, group)
+    local list = H.groupContracts(group)
+    for _, c in ipairs(list) do
+        if c.state ~= "offer" then
+            return false
+        end
+    end
+    return #list < tally.get(farmId, group .. ".n", 0)
+end
+
+---Unvollstaendige Angebote fallen ganz weg und werden neu gestellt: sonst gaebe es nur einen Teil des Bonus
+local function dropBroken()
+    local broken = {}
+    for _, c in pairs(AK.book.contracts) do
+        if c.state == "offer" and (c.group or "") ~= "" and isBroken(c.forFarmId, c.group) then
+            broken[c.group] = true
+        end
+    end
+    for group in pairs(broken) do
+        H.dropGroup(group)
+    end
 end
 
 ---Boni gleichmaessig auf die Lieferungen verteilen (volle 100), der Rest geht auf die erste
@@ -346,6 +397,10 @@ end
 ---alle Liefer- und Anbauangebote der Gruppe annehmen; eine Meldung statt je Lieferung eine.
 ---Feldvertraege (Opa) nimmt man wie jeden Vertrag an, mit oder ohne Leihgeraete.
 function H.accept(farmId, group, playerName)
+    if isBroken(farmId, group) then
+        H.dropGroup(group)
+        return false, "akb_err_gone"
+    end
     local offers = {}
     for _, c in ipairs(H.groupContracts(group)) do
         if c.state == "offer" and c.forFarmId == farmId and (c.delivery ~= nil or c.lot ~= nil) then
@@ -359,6 +414,15 @@ function H.accept(farmId, group, playerName)
     if #offers == 0 then
         return false, "akb_err_gone"
     end
+    -- dieselbe Pruefung wie beim Knopf eines einzelnen Vertrags (z. B. schon eine Zusage fuer diese Ware)
+    for _, c in ipairs(offers) do
+        for _, a in ipairs(AK.getActions(c, farmId)) do
+            if a.id == "accept" and a.off ~= nil then
+                return false, a.off, a.offArgs
+            end
+        end
+    end
+    local refused = nil
     local notify = AK.notifyFarm
     AK.notifyFarm = function(f, key, ...)
         if key ~= "akb_farm_accepted" then
@@ -368,7 +432,11 @@ function H.accept(farmId, group, playerName)
     local ok, err = pcall(function()
         for _, c in ipairs(offers) do
             local first = AK.book.nextId
-            AK.bookActions.accept(farmId, c, 0, playerName or "")
+            local done, textKey, args = AK.bookActions.accept(farmId, c, 0, playerName or "")
+            if done == false then
+                refused = {textKey, args}
+                break
+            end
             if c.lot ~= nil and c.state == "offer" then
                 -- das Los legt einen eigenen Vertrag an, das Angebot bliebe sonst stehen
                 for _, id in ipairs(AK.book.order) do
@@ -385,6 +453,9 @@ function H.accept(farmId, group, playerName)
     AK.notifyFarm = notify
     if not ok then
         error(err, 0)
+    end
+    if refused ~= nil then
+        return false, refused[1], refused[2]
     end
     H.onAccepted(farmId, H.parseGroup(group))
     return true, "ak_hm_ok_accepted"
@@ -520,7 +591,7 @@ function H.chapterWares(farmId, s, number)
 end
 
 ---Anbauzusage als Kapitel (A6): ein eigenes Feld, Gueteprimie ueber das Los, der Bonus kommt hier dazu
-local function offerGrowing(farmId, s, number, group)
+local function offerGrowing(farmId, s, number, group, bonus)
     if AK.lots == nil or AK.lots.makeGrowing == nil or g_fieldManager == nil then
         return false
     end
@@ -535,6 +606,7 @@ local function offerGrowing(farmId, s, number, group)
         local ok, c = pcall(AK.lots.makeGrowing, farmId, fieldId, s.chapters[number].grow, {"limed", "weedfree"})
         if ok and c ~= nil then
             c.group, c.revier, c.chapter = group, s.revier, number
+            c.groupBonus = bonus        -- steht im Angebot und wird beim Abschluss gezahlt
             c.offerUntil = AK.cal.monthNo() + 1
             AK.touch(c)
             return true
@@ -614,15 +686,15 @@ local function offerChapter(farmId, s, number)
         return offerField(farmId, s, number, group)
     end
     local ch = s.chapters[number]
-    if ch.grow ~= nil and offerGrowing(farmId, s, number, group) then
-        story.set(farmId, s.id .. ".growBonus", ch.bonus)
+    local paid = s.id .. ".paid"
+    if ch.grow ~= nil and offerGrowing(farmId, s, number, group, math.max(0, ch.bonus - story.get(farmId, paid, 0))) then
         return true
     end
     local wares = H.chapterWares(farmId, s, number)
     if wares == nil then
         return false
     end
-    H.splitBonus(wares, ch.bonus)
+    H.splitBonus(wares, H.restBonus(story, farmId, paid, ch.bonus, #wares))
     return H.offer(farmId, group, wares, {revier = s.revier, chapter = number, customerName = AK.text("ak_hm_who_" .. s.id)})
 end
 
@@ -663,7 +735,7 @@ local function offerFirstOrder(farmId)
     if #wares < 2 then
         return
     end
-    H.splitBonus(wares, 14000)
+    H.splitBonus(wares, H.restBonus(order, farmId, "first.paid", 14000, #wares))
     if H.offer(farmId, H.makeGroup("first", "hof", 1, farmId), wares, {revier = "stall", customerName = AK.text("ak_hm_who_first")}) then
         H.news(farmId)
     end
@@ -679,7 +751,7 @@ local function offerFirstWood(farmId)
     if ware == nil then
         return
     end
-    ware.bonus = WOOD_BONUS[number]
+    ware.bonus = H.restBonus(order, farmId, "wood.paid", WOOD_BONUS[number], 1)
     if H.offer(farmId, H.makeGroup("wood", "fuhre", number, farmId), {ware}, {revier = "wald", chapter = number,
         customerName = AK.text("ak_hm_who_wood")}) then
         H.news(farmId)
@@ -831,6 +903,7 @@ function H.fill()
     if not H.canOffer() then
         return
     end
+    dropBroken()
     for _, farmId in ipairs(H.farms()) do
         local open = function() return H.openOffers(farmId) < H.MAX_OFFERS end
         if AK.cfg("bookStory") then
@@ -859,12 +932,21 @@ function H.onAccepted(farmId, g)
 end
 
 ---Gruppe fertig: Stand weiterfuehren, Gesamtsumme melden, Fund anstossen
-local function finishGroup(c, group, g, ok, sum)
+local PAID = {story = true, wood = true, first = true}    -- einmalige Boni: gezahlte Teile merken
+
+local function finishGroup(c, group, g, ok, sum, paid)
     local farmId = g.farmId
+    tally.set(farmId, group .. ".n", nil)
     local hook = H.groupHooks[g.kind]
     if hook ~= nil then
-        hook(c, group, g, ok, sum)
+        hook(c, group, g, ok, sum, paid)
         return
+    end
+    if PAID[g.kind] then
+        local store = g.kind == "story" and story or order
+        local key = (g.kind == "story" and g.id or g.kind) .. ".paid"
+        local total = not ok and store.get(farmId, key, 0) + paid or 0
+        store.set(farmId, key, total > 0 and total or nil)
     end
     if not ok then
         return      -- Liegenlassen oder Verpassen kostet nichts, das Kapitel kommt spaeter noch einmal
@@ -879,11 +961,9 @@ local function finishGroup(c, group, g, ok, sum)
         if last then
             sum = story.get(farmId, g.id .. ".sum", sum)
         end
-        local growBonus = story.get(farmId, g.id .. ".growBonus")
-        if growBonus ~= nil and c.lot ~= nil then
-            story.set(farmId, g.id .. ".growBonus", nil)
-            AK.pay(farmId, growBonus)
-            sum = sum + growBonus
+        if c.lot ~= nil and (c.groupBonus or 0) > 0 then
+            AK.pay(farmId, c.groupBonus)
+            sum = sum + c.groupBonus
         end
     elseif g.kind == "wood" then
         order.set(farmId, "wood.ch", g.chapter + 1)
@@ -935,8 +1015,6 @@ local function earned(c)
     return c.bonus + math.floor(d.delivered * d.price + 0.5)
 end
 
-local tally = H.store("groups")     -- Summen und Fehlschlaege einer noch offenen Gruppe
-
 function H.onClosed(c, state)
     local g = H.parseGroup(c.group)
     if g == nil or c.shared then
@@ -945,16 +1023,19 @@ function H.onClosed(c, state)
     local key = c.group
     local sum = tally.get(g.farmId, key .. ".sum", 0) + (state == "done" and earned(c) or 0)
     local failed = tally.get(g.farmId, key .. ".failed", false) or state ~= "done"
+    local paid = tally.get(g.farmId, key .. ".paid", 0) + (c.delivery ~= nil and c.bonus or 0)
     for _, other in pairs(AK.book.contracts) do
         if other.group == key and other.id ~= c.id then
             tally.set(g.farmId, key .. ".sum", sum)
             tally.set(g.farmId, key .. ".failed", failed)
+            tally.set(g.farmId, key .. ".paid", paid)
             return
         end
     end
     tally.set(g.farmId, key .. ".sum", nil)
     tally.set(g.farmId, key .. ".failed", nil)
-    finishGroup(c, key, g, not failed, sum)
+    tally.set(g.farmId, key .. ".paid", nil)
+    finishGroup(c, key, g, not failed, sum, paid)
 end
 
 local due = false

@@ -124,7 +124,7 @@ AK.lots.makeGrowing = function(farmId, fieldId, fruit, quality)
     table.insert(W.growing, {farmId = farmId, fieldId = fieldId, fruit = fruit, quality = quality})
     local c = {kind = "lot", state = "offer", shared = false, forFarmId = farmId, farmId = 0, customer = "", customerName = "Hof",
         steps = {}, parties = {}, bonus = 0, bonusPercent = 0, bonusPaid = false, offerUntil = AK.cal.monthNo() + 1,
-        lot = {fillType = fruit, liters = 8000, price = 0.5, delivered = 0, dueMonth = AK.cal.monthNo() + 12, sowFrom = 0, sowTo = 0,
+        quality = 10, lot = {fillType = fruit, liters = 8000, price = 0.5, delivered = 0, dueMonth = AK.cal.monthNo() + 12, sowFrom = 0, sowTo = 0,
             harvest = 0, topUp = 0, draw = 0}}
     AK.addContract(c)
     return c

@@ -33,7 +33,7 @@ def run_test(name, out):
     if name not in ("test_a_lohnkurve", "br163", "test_b_lose", "test_d_angebote"):
         run_file(os.path.join(tests, "lohn_bis_0_9_0.lua"))
     # die neuen Bausteine legen eigene Angebote an: aeltere Tests zaehlen ohne sie (ihre Tests schalten sie selbst an)
-    if name not in ("test_e_story", "test_e_events", "test_e_stall", "test_e_projekt", "test_e_besonderes"):
+    if name not in ("test_e_story", "test_e_events", "test_e_stall", "test_e_projekt", "test_e_besonderes", "test_e_angriff"):
         run_file(os.path.join(tests, "geschichten_aus.lua"))
     fails = run_file(os.path.join(tests, name + ".lua"))
     if not isinstance(fails, (int, float)):
