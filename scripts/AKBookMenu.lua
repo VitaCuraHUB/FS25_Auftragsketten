@@ -445,6 +445,11 @@ local function createFrame()
         if a.off ~= nil or self:akbIsWaiting() then
             return
         end
+        if a.id == "tollFold" then      -- nur die Anzeige an diesem PC, kein Wunsch an den Server
+            AK.tollShowAll = not AK.tollShowAll
+            self:akbReload()
+            return
+        end
         local farmId = g_currentMission:getFarmId()
         if NO_CHOICE[a.id] then
             self:akbConfirm(e, a, a.options[1], farmId)
@@ -748,5 +753,6 @@ AK.registerModule("menueseite", {
     onDeleteMap = function()
         M.removeMark()
         M.frame = nil
+        AK.tollShowAll = false
     end
 })

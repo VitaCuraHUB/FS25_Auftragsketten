@@ -1277,13 +1277,43 @@ local function offerGroup(c)
     return "long"
 end
 
+---Fabriken der Karte ohne laufenden Vertrag dieses Hofs stehen hinter einer Sammelzeile. Ob der Hof die Ware hat, laesst sich am
+---Spieler-PC nicht sicher sagen (Ballen, Haufen, Paletten), darum zaehlt nur der Vertrag.
+---AK.tollShowAll: nur fuer diese Sitzung an diesem PC, wird nicht gespeichert
+AK.tollShowAll = false
+
+local function runningStations(farmId)
+    local set = {}
+    for _, c in pairs(AK.book.contracts) do
+        if c.toll ~= nil and c.state == "active" and c.farmId == farmId then
+            set[c.toll.stationId] = true
+        end
+    end
+    return set
+end
+
+---folded = Liste der eingeklappten Angebote {contract, entry}
+local function tollSummary(folded)
+    local title = T("akb_toll_more", #folded)
+    local rows = {{kind = "text", c1 = T("akb_toll_moreHint")}, {kind = "head", c1 = T("akb_toll_moreHead")}}
+    for _, f in ipairs(folded) do
+        table.insert(rows, {kind = "row", c1 = f[1].toll.name, c2 = tollGoods(f[1].toll)})
+    end
+    return {key = "tollMore", title = title, listTitle = AKBookView.firstFit("title", title, T("akb_toll_moreShort", #folded)),
+        sum = "", customer = T("akb_toll_moreWhat"), duration = "", status = T(AK.tollShowAll and "akb_toll_moreOpen" or "akb_toll_moreClosed"),
+        rows = rows, actions = {{id = "tollFold", arg = 0, text = T(AK.tollShowAll and "akb_btn_tollHide" or "akb_btn_tollShow")}}}
+end
+
 local tabs = {}
 
 function tabs.offers(farmId)
     local groups = {}
-    local blocked = {}
+    local blocked, folded = {}, {}
+    local running = runningStations(farmId)
     for _, c in ipairs(sortedContracts()) do
-        if c.lot == nil and isOfferFor(c, farmId) then
+        if c.toll ~= nil and isOfferFor(c, farmId) and not running[c.toll.stationId] then
+            table.insert(folded, {c, offerEntry(c, farmId)})
+        elseif c.lot == nil and isOfferFor(c, farmId) then
             local e = offerEntry(c, farmId)
             if e.blocked then
                 table.insert(blocked, {offerGroup(c), e})
@@ -1294,6 +1324,20 @@ function tabs.offers(farmId)
     end
     for _, b in ipairs(blocked) do       -- in ihrer Gruppe hinter den annehmbaren
         addTo(groups, b[1], b[2])
+    end
+    if #folded > 0 then     -- unter derselben Ueberschrift: erst die sichtbaren Betriebe, dann die Sammelzeile, dann der Rest
+        addTo(groups, "toll", tollSummary(folded))
+        if AK.tollShowAll then
+            table.sort(folded, function(a, b)      -- annehmbare zuerst, wie in den anderen Gruppen
+                if (a[2].blocked == true) ~= (b[2].blocked == true) then
+                    return b[2].blocked == true
+                end
+                return a[1].id < b[1].id
+            end)
+            for _, f in ipairs(folded) do
+                addTo(groups, "toll", f[2])
+            end
+        end
     end
     return flatten({"evening", "long", "multi", "delivery", "shared", "toll"}, groups)
 end

@@ -394,6 +394,15 @@
         <text name="akb_details_settle" text="Collect"/>
         <text name="akb_details_settleValue" text="in the contract book"/>
         <text name="akb_group_toll" text="Factories of the map"/>
+        <text name="akb_toll_more" text="Factories of the map (%d)"/>
+        <text name="akb_toll_moreShort" text="Factories (%d)"/>
+        <text name="akb_toll_moreWhat" text="for a wage"/>
+        <text name="akb_toll_moreClosed" text="Folded away for now"/>
+        <text name="akb_toll_moreOpen" text="All listed below"/>
+        <text name="akb_toll_moreHint" text="Bring your own goods here and get a wage. Factories with your running job are always listed."/>
+        <text name="akb_toll_moreHead" text="Who takes what"/>
+        <text name="akb_btn_tollShow" text="Show all"/>
+        <text name="akb_btn_tollHide" text="Fold away"/>
         <text name="akb_name_toll" text="Processing: %s"/>
         <text name="akb_btn_process" text="Have it processed"/>
         <text name="akb_toll_product" text="%s into %s"/>

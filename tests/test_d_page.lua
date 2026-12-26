@@ -380,4 +380,16 @@ check(dialog.kind == "option" and dialog.options[2] == "a2" and sent() == sentBe
 dialog.callback(2)
 check(sent() == sentBefore + 1 and F.sent[sent()][1] == "process" and F.sent[sent()][3] == 12, "gesendet mit der Wahl")
 
+---------------------------------------------------------------- Sammelzeile der Fabriken: nur Anzeige, nichts an den Server
+wait(9000)
+sentBefore = sent()
+local dialogs = #W.dialogs
+frame:akbPress({key = "tollMore"}, {id = "tollFold", arg = 0, text = "Alle zeigen"})
+check(AK.tollShowAll == true and sent() == sentBefore and #W.dialogs == dialogs, "Alle zeigen: nur an diesem PC")
+frame:akbPress({key = "tollMore"}, {id = "tollFold", arg = 0, text = "Einklappen"})
+check(AK.tollShowAll == false and sent() == sentBefore, "Einklappen")
+AK.tollShowAll = true
+AK.callModules("onDeleteMap")
+check(AK.tollShowAll == false, "Karte weg: wieder eingeklappt")
+
 return finish()

@@ -203,7 +203,9 @@ T.receive(anna)
 T.at(anna, function()
     local mine = AK.getContract(progress.id)
     check(mine ~= nil and mine.toll.delivered == 10000 and mine.toll.products[1].parts[1].fillType == "FLOUR", "Mitspieler sehen denselben Stand")
+    AK.tollShowAll = true
     check(AK.toll.getFree("mill") == 0 and #AK.getBookEntries("offers", 1) > 4, "und dasselbe Kontingent")
+    AK.tollShowAll = false
 end)
 tip(millStation, 2, 700, "BARLEY")
 sim.run(2000)
@@ -344,6 +346,7 @@ local function entry(tab, id)
     end
     return nil
 end
+AK.tollShowAll = true
 local e, group = entry("offers", offer("mill").id)
 check(group == "Fabriken der Karte" and e.title == "Getreidem\195\188hle" and e.duration == "30000 l frei", "Eintrag: " .. tostring(group) .. ", " .. tostring(e.duration))
 check(string.find(e.customer, "Gerste", 1, true) ~= nil, "was der Betrieb annimmt: " .. e.customer)

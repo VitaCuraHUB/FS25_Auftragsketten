@@ -394,6 +394,15 @@
         <text name="akb_details_settle" text="Abrechnen"/>
         <text name="akb_details_settleValue" text="im Auftragsbuch"/>
         <text name="akb_group_toll" text="Fabriken der Karte"/>
+        <text name="akb_toll_more" text="Fabriken der Karte (%d)"/>
+        <text name="akb_toll_moreShort" text="Fabriken (%d)"/>
+        <text name="akb_toll_moreWhat" text="gegen Lohn"/>
+        <text name="akb_toll_moreClosed" text="Gerade eingeklappt"/>
+        <text name="akb_toll_moreOpen" text="Alle stehen darunter"/>
+        <text name="akb_toll_moreHint" text="Hier gebt ihr eigene Ware ab und bekommt Lohn. Fabriken mit eurem laufenden Auftrag stehen immer in der Liste."/>
+        <text name="akb_toll_moreHead" text="Wer was annimmt"/>
+        <text name="akb_btn_tollShow" text="Alle zeigen"/>
+        <text name="akb_btn_tollHide" text="Einklappen"/>
         <text name="akb_name_toll" text="Verarbeitung: %s"/>
         <text name="akb_btn_process" text="Verarbeiten lassen"/>
         <text name="akb_toll_product" text="%s zu %s"/>

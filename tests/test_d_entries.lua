@@ -297,8 +297,15 @@ EconomyManager = {getPriceMultiplier = function() return 1 end}
 local mill = {stationId = "muehle", name = "Getreidem\195\188hle", x = 10, z = 20, products = {
     {input = "WHEAT", output = "FLOUR", parts = {{fillType = "FLOUR", ratio = 0.8}}}}}
 local offered = AK.addContract({kind = "toll", state = "offer", customerName = mill.name, offerUntil = 65535, toll = mill})
+check(find("offers", offered) == nil, "ohne laufenden Vertrag eingeklappt")
+e = find("offers", "tollMore")
+check(e ~= nil and e.title == "Fabriken der Karte (1)" and e.actions[1].text == "Alle zeigen" and has(e, "Getreidem\195\188hle")
+    and has(e, "Weizen"), "Sammelzeile nennt Betrieb und Waren")
+AKBookView.displayRows(e)
+AK.tollShowAll = true
+check(find("offers", "tollMore").actions[1].text == "Einklappen", "ausgeklappt: Knopf klappt wieder ein")
 e = find("offers", offered)
-check(e ~= nil and groupsOf("offers")["c" .. offered] == "Fabriken der Karte" and e.title == "Getreidem\195\188hle" and e.sum == "", "Betrieb unter Angebote")
+check(e ~= nil and e.title == "Getreidem\195\188hle" and e.sum == "", "Betrieb unter Angebote")
 check(e.duration == "30000 l frei" and #e.actions == 1 and e.actions[1].text == "Verarbeiten lassen" and #e.actions[1].options == 1
     and #e.actions[1].options[1].options == 4, "freies Kontingent, ein Produkt, vier Mengen")
 check(#rowsOf(e, "step") == 1 and has(e, "direkt"), "Vergleich mit dem direkten Verkauf")
@@ -309,6 +316,10 @@ check(e.actions[1].off ~= nil and #e.actions[1].options == 0, "ausgebucht: graue
 AK.settings.tollQuota = nil
 local running = AK.addContract({kind = "toll", state = "active", farmId = 1, customerName = mill.name, acceptedMonth = month, acceptedBy = "Anna",
     toll = {stationId = "muehle", name = mill.name, x = 10, z = 20, products = mill.products, liters = 10000, delivered = 4000, dueMonth = month + 1}})
+AK.tollShowAll = false
+check(find("offers", offered) ~= nil and find("offers", "tollMore") == nil and groupsOf("offers")["c" .. offered] == "Fabriken der Karte",
+    "mit laufendem Vertrag bleibt der Betrieb sichtbar, keine Sammelzeile")
+check(#AK.getBookEntries("offers", 0) > 0, "Zuschauer: Seite geht")
 e = find("active", running)
 check(e ~= nil and has(e, "4000") and has(e, "Anna") and e.actions[1].id == "cancel" and e.marks.places[1].stationId == "muehle", "laufender Auftrag")
 AKBookView.displayRows(e)
