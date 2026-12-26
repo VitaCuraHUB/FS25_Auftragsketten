@@ -107,7 +107,7 @@
         <text name="akb_status_sharedOpen" text="Already running. You can still join."/>
         <text name="akb_status_finished" text="%s is done. Please collect the pay."/>
         <text name="akb_status_ready" text="Possible now: %s, until the end of %s"/>
-        <text name="akb_status_running" text="%s is running, finish it by the end of %s"/>
+        <text name="akb_status_running" text="%s is running, this step by the end of %s"/>
         <text name="akb_status_queued" text="%s is being started."/>
         <text name="akb_status_waiting" text="Waiting for the field: %s from %s"/>
         <text name="akb_status_next" text="Next: %s"/>
@@ -139,6 +139,7 @@
         <text name="akb_row_goods" text="Goods"/>
         <text name="akb_row_dropoff" text="Deliver to"/>
         <text name="akb_row_until" text="Finish by"/>
+        <text name="akb_row_untilAll" text="Whole job finished by"/>
         <text name="akb_row_duration" text="Duration"/>
         <text name="akb_row_rating" text="Pay"/>
         <text name="akb_row_acceptedBy" text="Accepted by"/>
@@ -209,7 +210,7 @@
         <text name="akb_delivery_harvest" text="Careful: a harvest job with these goods is running here too. The loads of the farm doing it count for the harvest job first, not for this contract, and bring no money."/>
         <text name="akb_delivery_noDirect" text="Direct sales from a factory do not count."/>
         <text name="akb_delivery_valueWood" text="Sales income with simple trunks, about"/>
-        <text name="akb_delivery_wood" text="How it works: fell trees, cut off the branches, saw them into pieces and take them to the unloading point. Clean, straight pieces bring more."/>
+        <text name="akb_delivery_wood" text="How it works: fell trees, cut off the branches, saw them into pieces and take them to the unloading point. Clean, straight pieces bring more. Buyers pay best for pieces without branches that are not too short."/>
         <text name="akb_head_parties" text="Farms taking part"/>
         <text name="akb_shared_hint" text="Every farm takes single fields. The pay of a field goes to the farm that does it."/>
         <text name="akb_shared_split" text="The premium is split between the farms by delivered litres."/>

@@ -131,17 +131,17 @@ T.hour()
 local c = deliveries(1, "WOOD")[1]
 local d = c.delivery
 check(d.liters == 8000 and c.tier == "small" and d.stationId == "saw", "8.000 l, klein, Saegewerk")
-check(d.price == 0.25 and d.premiumPercent == 10 and d.premium == 200, "Praemie 200 statt 1.300 nach Nennpreis")
+check(d.price == 0.8 and d.premiumPercent == 10 and d.premium == 600, "Praemie 600 statt 1.300 nach Nennpreis")
 check(d.dueMonth == AK.cal.monthNo() + 1, "Frist wie kleine Lieferung")
 AK.book.rep[1] = {["station:saw"] = 3}
 T.seconds(1)
-check(d.premium == 300, "Bekannt: 15 %")
+check(d.premium == 1000, "Bekannt: 15 %")
 AK.book.rep = {}
 
 -- altes Holz-Angebot mit Nennpreis wird berichtigt, ein laufender Vertrag bleibt
 d.price, d.premium = 1.565, 1300
 T.seconds(1)
-check(d.price == 0.25 and d.premium == 200, "altes Angebot: neuer Wert")
+check(d.price == 0.8 and d.premium == 600, "altes Angebot: neuer Wert")
 AK.runBookAction(1, "accept", "c" .. c.id, "Anna", 0)
 d.price, d.premium = 1.565, 1300
 T.hour()

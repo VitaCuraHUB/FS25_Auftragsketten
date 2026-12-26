@@ -23,7 +23,7 @@ AK.registerDefaults({
     deliveryPremium1 = 10, deliveryPremium2 = 15, deliveryPremium3 = 20, deliveryPremium4 = 25,  -- Praemie in % je Ruf-Stufe
     deliveryScale3 = 1.5, deliveryScale4 = 2,                                                    -- Menge je Ruf-Stufe
     winterWoodLiters = 8000,        -- Holzlieferung November bis April: eine Motorsaege und ein Anhaenger, 0 = keine
-    woodPricePer1000 = 250,         -- Holz: vorsichtiger Erloes je 1.000 Liter fuer die Praemie, siehe updateTerms
+    woodPricePer1000 = 800,         -- Holz: Erloes je 1.000 Liter fuer die Praemie (gemessen: saubere Stuecke 6 bis 10 m rund 1.280, unentastet 130 bis 350)
     winterExtraOffers = 1           -- Dezember bis Februar so viele Lieferangebote mehr je Hof
 })
 AK.FLOAT_KEYS.deliveryScale4 = true
@@ -289,7 +289,7 @@ end
 local function updateTerms(c)
     local d = c.delivery
     local percent, months = getTerms(c)
-    -- Holz: das Spiel nennt einen Nennpreis, zahlt aber je nach Stamm viel weniger. Die Praemie rechnet darum mit einem
+    -- Holz: das Spiel nennt einen Nennpreis, zahlt aber je nach Stamm weniger. Die Praemie rechnet darum mit einem
     -- vorsichtigen festen Wert.
     if d.fillType == WOOD then
         d.price = AK.cfg("woodPricePer1000") / 1000

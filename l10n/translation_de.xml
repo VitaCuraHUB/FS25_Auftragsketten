@@ -107,7 +107,7 @@
         <text name="akb_status_sharedOpen" text="Läuft schon. Ihr könnt noch mitmachen."/>
         <text name="akb_status_finished" text="%s ist fertig. Bitte abrechnen."/>
         <text name="akb_status_ready" text="Jetzt möglich: %s, bis Ende %s"/>
-        <text name="akb_status_running" text="%s läuft, fertig machen bis Ende %s"/>
+        <text name="akb_status_running" text="%s läuft, dieser Schritt bis Ende %s"/>
         <text name="akb_status_queued" text="%s wird gestartet."/>
         <text name="akb_status_waiting" text="Wartet auf das Feld: %s ab %s"/>
         <text name="akb_status_next" text="Als Nächstes: %s"/>
@@ -139,6 +139,7 @@
         <text name="akb_row_goods" text="Ware"/>
         <text name="akb_row_dropoff" text="Abliefern bei"/>
         <text name="akb_row_until" text="Fertig bis"/>
+        <text name="akb_row_untilAll" text="Ganzer Auftrag fertig bis"/>
         <text name="akb_row_duration" text="Dauer"/>
         <text name="akb_row_rating" text="Bezahlung"/>
         <text name="akb_row_acceptedBy" text="Angenommen von"/>
@@ -209,7 +210,7 @@
         <text name="akb_delivery_harvest" text="Achtung: Hier läuft gerade auch ein Ernteauftrag mit dieser Ware. Wer ihn macht, dessen Ladungen zählen zuerst für den Ernteauftrag, nicht für diesen Vertrag, und bringen kein Geld."/>
         <text name="akb_delivery_noDirect" text="Direktverkauf aus einer Fabrik zählt nicht."/>
         <text name="akb_delivery_valueWood" text="Verkaufserlös, bei einfachen Stämmen etwa"/>
-        <text name="akb_delivery_wood" text="So geht es: Bäume fällen, entasten, in Stücke sägen und zum Abladepunkt bringen. Saubere, gerade Stücke bringen mehr."/>
+        <text name="akb_delivery_wood" text="So geht es: Bäume fällen, entasten, in Stücke sägen und zum Abladepunkt bringen. Saubere, gerade Stücke bringen mehr. Ohne Äste und nicht zu kurz zahlt der Käufer am besten."/>
         <text name="akb_head_parties" text="Beteiligte Höfe"/>
         <text name="akb_shared_hint" text="Jeder Hof übernimmt einzelne Felder. Der Lohn eines Felds geht an den Hof, der es macht."/>
         <text name="akb_shared_split" text="Die Prämie wird nach gelieferten Litern auf die Höfe aufgeteilt."/>

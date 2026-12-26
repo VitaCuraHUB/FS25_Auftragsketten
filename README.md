@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.11.2 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
+> Status: 0.12.0 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
 > on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
 > real players is still to come. Back up your savegame.
 
@@ -180,7 +180,7 @@ profile folder. Values are read at server start; the players get them from the s
 | `deliveryPremium1` to `deliveryPremium4` | 10, 15, 20, 25 | premium in % per level |
 | `deliveryMonthsSmall`, `deliveryMonths` | 1, 2 | months for small / for all other deliveries |
 | `deliveryMinLiters`, `deliveryMaxLiters` | 5000, 150000 | amount of a delivery; goods in your own silo from the minimum on count |
-| `winterWoodLiters`, `woodPricePer1000` | 8000, 250 | wood delivery from November to April (0 = none); income per 1,000 l used for its premium |
+| `winterWoodLiters`, `woodPricePer1000` | 8000, 800 | wood delivery from November to April (0 = none); income per 1,000 l used for its premium |
 | `winterExtraOffers` | 1 | more delivery offers per farm from December to February |
 | `sharedMinFields`, `sharedMaxFields` | 3, 4 | fields of a harvest for several farms |
 | `sharedBonusPercent`, `sharedDeliveryPremium` | 10, 15 | together: extra in % when all fields are done; delivery premium in % |
@@ -207,6 +207,12 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.12.0
+
+- Winter: a wood delivery from November to April for every farm, and one more delivery offer from December to February. Every log sold at a buyer of wood counts.
+- Goods lying in your own silos count as deliverable, even if nothing is ripe on your fields.
+- Contracts with several steps show the deadline of the running step and of the whole job separately.
 
 ### 0.11.2
 

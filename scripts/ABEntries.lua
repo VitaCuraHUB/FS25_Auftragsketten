@@ -715,7 +715,7 @@ local function fieldRows(c, farmId, sums)
     addNoteRows(rows, c, farmId)
     add(rows, "row", T("akb_row_customer"), c.customerName)
     addFieldRows(rows, c)
-    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(last)))
+    add(rows, "row", T(#(c.steps or {}) > 1 and "akb_row_untilAll" or "akb_row_until"), T("akb_monthEnd", monthName(last)))
     if c.state == "offer" then
         add(rows, "row", T("akb_row_duration"), longDurationText(months))
         local class = AK.getFactorClass(c.payFactor)
