@@ -40,14 +40,15 @@ A button that does not work right now is grey, and the page says why.
 
 ### Special
 
-At the top of "Offers", at most three entries at once (the rest behind "Show more"). Nothing is mandatory, nothing is lost.
+At the top of "Offers", at most three entries at once plus one big farm order (the rest behind "Show more"). Nothing is mandatory,
+nothing is lost.
 Each one is marked Fields, Barn, Woods or Together.
 
 - **Customer stories:** sixteen customers ask for your own goods, chapter by chapter. A chapter only appears when your farm
   has or can make the goods; the next one comes two months after you accepted the last. Grandpa retires asks for field work
   and hands over one of his machines at the end.
-- **Farm orders:** a first order and a first load (once per farm), then one big order a month (party, inn, wedding, market),
-  sometimes two to choose from. A customer box and a wish of your own farm shop come along.
+- **Farm orders:** a first order and a first load (once per farm), then at least one big order every month (party, inn, wedding, market)
+  as long as your farm has goods for it, sometimes two to choose from. Open stories never push it aside. A customer box and a wish of your own farm shop come along.
 - **Chances:** at most one open, then at least two quiet months. A broken truck, storm wood, a neighbor's harvest, dealer weeks.
 - **Village fair:** four stages with two halves each, every half pays on its own; afterwards a wholesaler takes a lot every month.
 - **Herds:** name your barns, ponds and hives, a full barn can win a prize at the turn of the month, and there is an autumn show.
@@ -161,7 +162,7 @@ profile folder. Values are read at server start; the players get them from the s
 | `bookCustomers`, `bookDelivery`, `bookShared` | true | customers and trust / deliveries / contracts for several farms. Off = no new ones, running contracts go on |
 | `offerEvening`, `offerPrep`, `offerSeason`, `offerBale`, `offerMulti` | 2, 2, 2, 1, 3 | offers at the same time: evening, prepare, season, grass, big contract |
 | `offerDelivery`, `offerSharedDelivery`, `offerSharedMulti` | 2, 1, 1 | deliveries per farm; together: deliveries, harvests |
-| `maxActiveChainsPerFarm`, `maxActiveDeliveries` | 3, 2 | running contracts per farm: field work, deliveries |
+| `maxActiveChainsPerFarm`, `maxActiveDeliveries` | 3, 3 | running contracts per farm: field work, deliveries |
 | `maxRunningSteps`, `maxRunningServer` | 4, 14 | started steps per farm; started field contracts on the whole server |
 | `offerMonths`, `offerEveningLastHour` | 1, 21 | how many months an offer stays; no new evening contracts after this hour on the last day of the month |
 | `stepMonths`, `singleMonths` | 1, 1 | months for a step and for a normal contract (1 = until the end of the next month) |
@@ -227,6 +228,9 @@ profile folder. Values are read at server start; the players get them from the s
 
 - New under "Special": customer stories, farm orders, small chances, the village fair and your herds.
 - Offers with rented machines show what is left after the rent.
+- Running delivery contracts per farm: 3 instead of 2 (a settings file that still has the old default 2 is raised once).
+- A contract for a sowing promise shows its conditions and whether they are met; fixed premiums show the amount instead of a percentage.
+- The farm goods of FS25_Hofmarke are optional: without that mod other goods are asked for.
 
 ### 0.12.0
 

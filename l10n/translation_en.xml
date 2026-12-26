@@ -475,7 +475,7 @@
         <text name="ak_hm_after_rent" text="About %s is left after rent"/>
         <text name="ak_hm_herd_line" text="Also for %s"/>
         <text name="ak_hm_more" text="%s more"/>
-        <text name="ak_hm_moreHint" text="Only three entries are shown at the top. Nothing here expires with a penalty."/>
+        <text name="ak_hm_moreHint" text="The most important entries are on top. Nothing here expires with a penalty."/>
         <text name="ak_hm_btn_more" text="Show more"/>
         <text name="ak_hm_btn_less" text="Show less"/>
         <text name="ak_hm_btn_choose" text="Choose"/>
@@ -553,7 +553,7 @@
         <text name="ak_hm_text_dairy_2" text="My cellar is empty. Do you have fresh cheese for me?"/>
         <text name="ak_hm_text_dairy_3" text="Something aged would be the best. Any cheese that had its time?"/>
         <text name="ak_hm_text_weaver_1" text="They say you have wool. I will gladly take the first load."/>
-        <text name="ak_hm_text_weaver_2" text="Wool becomes fabric, they say. Do you have some for me?"/>
+        <text name="ak_hm_text_weaver_2" text="Your wool made lovely yarn. Do you have some fabric for me too?"/>
         <text name="ak_hm_text_weaver_3" text="Winter is coming. A load of warm blankets would be a dream."/>
         <text name="ak_hm_text_confect_1" text="I am baking for an anniversary. Eggs or honey, please?"/>
         <text name="ak_hm_text_confect_2" text="Now for the fine things. Honey cake or mayonnaise, please."/>
@@ -658,8 +658,8 @@
         <text name="ak_hm_proj_2" text="The roof: now it has to keep the rain out."/>
         <text name="ak_hm_proj_3" text="The kitchen: we are cooking for the whole village."/>
         <text name="ak_hm_proj_4" text="The fair: all is ready, only the best is missing."/>
-        <text name="ak_hm_proj_half_a" text="Left half"/>
-        <text name="ak_hm_proj_half_b" text="Right half"/>
+        <text name="ak_hm_proj_half_a" text="From the field or the forest"/>
+        <text name="ak_hm_proj_half_b" text="From the barn or the garden"/>
         <text name="ak_hm_proj_done" text="%s: done"/>
         <text name="ak_hm_proj_running" text="%s: on the way, worth %s"/>
         <text name="ak_hm_proj_want_1" text="%s: %s for %s"/>
@@ -672,25 +672,38 @@
         <text name="ak_hm_gift_title" text="Thanks from the village"/>
         <text name="ak_hm_gift_text" text="Pick one of the two machines."/>
         <text name="ak_hm_btn_gift" text="Pick a machine"/>
+        <text name="ak_hm_fund_confirm" text="Then the machine stays with the customer and you get %s. Really take the money?"/>
+        <text name="ak_hm_delivery_premium" text="Bonus when the amount is reached"/>
+        <text name="ak_hm_not_before" text="Delivery starts in %s. What you sell earlier does not count."/>
+        <text name="ak_hm_confirm_cancelPaid" text="Really cancel this contract?&#xA;&#xA;Work already paid stays paid: %s.&#xA;A running job is stopped and its pay is lost."/>
+        <text name="ak_hm_q_head" text="For up to %s %% more money"/>
+        <text name="ak_hm_q_limed" text="Limed"/>
+        <text name="ak_hm_q_weedfree" text="Weed free"/>
+        <text name="ak_hm_q_fertilized" text="Fully fertilized"/>
+        <text name="ak_hm_q_ok" text="done"/>
+        <text name="ak_hm_q_open" text="still open"/>
+        <text name="ak_hm_q_missed" text="not met"/>
+        <text name="ak_hm_q_hint" text="Field %s is checked at harvest. Every condition met counts."/>
+        <text name="ak_hm_proj_want_2" text="%s: %s or %s for %s"/>
         <text name="akb_hm_reason_lapsed" text="Time ran out, which costs nothing."/>
         <text name="akb_hm_reason_ware" text="That product no longer exists."/>
         <text name="ak_hm_fund_claim" text="Collect"/>
-        <text name="ak_hm_fund_cashOut" text="Cash out (%s)"/>
-        <text name="ak_hm_fund_gift" text="A gift: selling it in the first year only pays %s."/>
-        <text name="ak_hm_fund_neighbor" text="A neighbor"/>
-        <text name="ak_hm_fund_title" text="Thank you: %s"/>
-        <text name="ak_hm_fund_text" text="%s says thanks and offers you %s."/>
-        <text name="ak_hm_fund_textLegend" text="%s says thanks with something very special."/>
-        <text name="ak_hm_fund_used" text="Used, %s months, %s operating hours."/>
-        <text name="ak_hm_fund_new" text="New."/>
-        <text name="ak_hm_fund_upkeep" text="Upkeep costs the same as for any machine."/>
-        <text name="ak_hm_fund_waiting" text="The machine is being delivered."/>
-        <text name="ak_hm_fund_err_blocked" text="No room at the shop. Clear some space and try again."/>
-        <text name="ak_hm_fund_err_load" text="The machine could not be delivered. Try again later."/>
-        <text name="ak_hm_fund_err_missing" text="This machine is no longer in the shop."/>
-        <text name="ak_hm_fund_err_role" text="Your role may not take this machine."/>
-        <text name="ak_hm_notify_fund" text="A thank-you is waiting: %s. Look under Special."/>
-        <text name="ak_hm_notify_fundCash" text="%s cashed out: %s."/>
+        <text name="ak_hm_fund_cashOut" text="Take %s instead"/>
+        <text name="ak_hm_fund_gift" text="Gift: selling it in the first year only brings %s."/>
+        <text name="ak_hm_fund_neighbor" text="A neighbour"/>
+        <text name="ak_hm_fund_title" text="Thank-you: %s"/>
+        <text name="ak_hm_fund_text" text="%s is clearing out the shed. As a thank-you, %s is ready for you."/>
+        <text name="ak_hm_fund_textLegend" text="%s is retiring and wants the machine to be in good hands."/>
+        <text name="ak_hm_fund_used" text="Used: %s months old, %s operating hours."/>
+        <text name="ak_hm_fund_new" text="The machine is new."/>
+        <text name="ak_hm_fund_upkeep" text="Like every machine you own, it has running upkeep costs."/>
+        <text name="ak_hm_fund_waiting" text="The machine is being fetched."/>
+        <text name="ak_hm_fund_err_blocked" text="The dealer's yard is full. Please move vehicles away first."/>
+        <text name="ak_hm_fund_err_load" text="Fetching it did not work. Please try again."/>
+        <text name="ak_hm_fund_err_missing" text="This machine is no longer available. You can take the money instead."/>
+        <text name="ak_hm_fund_err_role" text="Your farm may not use this machine. You can take the money instead."/>
+        <text name="ak_hm_notify_fund" text="A thank-you for you: %s. Look under &quot;Special&quot;."/>
+        <text name="ak_hm_notify_fundCash" text="Cashed in: %s. You received %s."/>
         <text name="akb_hm_customer_road" text="The town council"/>
     </texts>
 </l10n>

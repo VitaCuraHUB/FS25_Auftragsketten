@@ -54,7 +54,7 @@ end
 ---Wahlmoeglichkeiten einer Haelfte: {id, wares}
 local function choices(farmId, side, spec, stage)
     local list = {}
-    for _, name in ipairs(spec.wares) do
+    for _, name in ipairs(H.substitute(spec.wares, spec.pair ~= nil)) do
         local ware = wareOf(farmId, name, stage)
         if ware ~= nil then
             table.insert(list, {id = "half:" .. side .. ":" .. name, wares = {ware}})
@@ -130,7 +130,7 @@ local function stageEntry(farmId)
         else
             local list = choices(farmId, side, half, stage)
             local wares = {}
-            for i, name in ipairs(half.wares) do
+            for i, name in ipairs(H.substitute(half.wares, half.pair ~= nil)) do
                 wares[i] = "~" .. name
             end
             local want = half.pair ~= nil and "pair" or #wares

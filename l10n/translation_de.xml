@@ -475,7 +475,7 @@
         <text name="ak_hm_after_rent" text="Nach Miete bleiben etwa %s"/>
         <text name="ak_hm_herd_line" text="Auch für %s"/>
         <text name="ak_hm_more" text="Noch %s weitere"/>
-        <text name="ak_hm_moreHint" text="Oben stehen höchstens drei Einträge. Nichts hier verfällt mit Strafe."/>
+        <text name="ak_hm_moreHint" text="Oben stehen die wichtigsten Einträge. Nichts hier verfällt mit Strafe."/>
         <text name="ak_hm_btn_more" text="Mehr zeigen"/>
         <text name="ak_hm_btn_less" text="Weniger zeigen"/>
         <text name="ak_hm_btn_choose" text="Auswählen"/>
@@ -553,7 +553,7 @@
         <text name="ak_hm_text_dairy_2" text="Mein Keller ist leer. Habt ihr frischen Käse für mich?"/>
         <text name="ak_hm_text_dairy_3" text="Etwas Gereiftes wäre das Größte. Habt ihr Käse, der Zeit hatte?"/>
         <text name="ak_hm_text_weaver_1" text="Man sagt, bei euch gibt es Wolle. Ich nehme die erste Fuhre gern."/>
-        <text name="ak_hm_text_weaver_2" text="Aus der Wolle wird Stoff, sagt man. Habt ihr welchen für mich?"/>
+        <text name="ak_hm_text_weaver_2" text="Aus eurer Wolle ist schönes Garn geworden. Habt ihr auch Stoff für mich?"/>
         <text name="ak_hm_text_weaver_3" text="Der Winter kommt. Eine Ladung warme Decken wäre ein Traum."/>
         <text name="ak_hm_text_confect_1" text="Ich backe für ein Jubiläum. Bringt ihr mir Eier oder Honig?"/>
         <text name="ak_hm_text_confect_2" text="Jetzt kommt das Feine dran. Honigkuchen oder Mayonnaise hätte ich gern."/>
@@ -658,8 +658,8 @@
         <text name="ak_hm_proj_2" text="Das Dach: jetzt soll es dicht werden."/>
         <text name="ak_hm_proj_3" text="Die Küche: gekocht wird für das ganze Dorf."/>
         <text name="ak_hm_proj_4" text="Das Fest: alles ist bereit, es fehlt noch das Beste."/>
-        <text name="ak_hm_proj_half_a" text="Linke Hälfte"/>
-        <text name="ak_hm_proj_half_b" text="Rechte Hälfte"/>
+        <text name="ak_hm_proj_half_a" text="Vom Acker oder aus dem Wald"/>
+        <text name="ak_hm_proj_half_b" text="Aus Stall oder Garten"/>
         <text name="ak_hm_proj_done" text="%s: geschafft"/>
         <text name="ak_hm_proj_running" text="%s: unterwegs, bringt %s"/>
         <text name="ak_hm_proj_want_1" text="%s: %s für %s"/>
@@ -672,6 +672,19 @@
         <text name="ak_hm_gift_title" text="Dank vom Dorf"/>
         <text name="ak_hm_gift_text" text="Sucht euch eines der beiden Geräte aus."/>
         <text name="ak_hm_btn_gift" text="Gerät aussuchen"/>
+        <text name="ak_hm_fund_confirm" text="Dann bleibt die Maschine beim Kunden und ihr bekommt %s. Wirklich ablösen?"/>
+        <text name="ak_hm_delivery_premium" text="Prämie, wenn die Menge erreicht ist"/>
+        <text name="ak_hm_not_before" text="Geliefert wird ab %s. Was ihr vorher verkauft, zählt nicht."/>
+        <text name="ak_hm_confirm_cancelPaid" text="Vertrag wirklich kündigen?&#xA;&#xA;Schon bezahlte Arbeiten bleiben bezahlt: %s.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
+        <text name="ak_hm_q_head" text="Für bis zu %s %% mehr Geld"/>
+        <text name="ak_hm_q_limed" text="Gekalkt"/>
+        <text name="ak_hm_q_weedfree" text="Unkrautfrei"/>
+        <text name="ak_hm_q_fertilized" text="Voll gedüngt"/>
+        <text name="ak_hm_q_ok" text="erfüllt"/>
+        <text name="ak_hm_q_open" text="noch offen"/>
+        <text name="ak_hm_q_missed" text="nicht erfüllt"/>
+        <text name="ak_hm_q_hint" text="Geprüft wird bei der Ernte auf Feld %s. Jede erfüllte Bedingung zählt."/>
+        <text name="ak_hm_proj_want_2" text="%s: %s oder %s für %s"/>
         <text name="akb_hm_reason_lapsed" text="Die Frist ist vorbei, das kostet nichts."/>
         <text name="akb_hm_reason_ware" text="Diese Ware gibt es nicht mehr."/>
         <text name="ak_hm_fund_claim" text="Abholen"/>
@@ -679,18 +692,18 @@
         <text name="ak_hm_fund_gift" text="Geschenk: Verkauf im ersten Jahr bringt nur %s."/>
         <text name="ak_hm_fund_neighbor" text="Ein Nachbar"/>
         <text name="ak_hm_fund_title" text="Dankeschön: %s"/>
-        <text name="ak_hm_fund_text" text="%s dankt euch und bietet euch %s an."/>
-        <text name="ak_hm_fund_textLegend" text="%s dankt euch mit etwas ganz Besonderem."/>
-        <text name="ak_hm_fund_used" text="Gebraucht, %s Monate, %s Betriebsstunden."/>
-        <text name="ak_hm_fund_new" text="Neu."/>
-        <text name="ak_hm_fund_upkeep" text="Unterhalt kostet wie bei jeder Maschine."/>
-        <text name="ak_hm_fund_waiting" text="Die Maschine wird gerade geliefert."/>
-        <text name="ak_hm_fund_err_blocked" text="Am Shop ist kein Platz. Räumt etwas weg und versucht es noch einmal."/>
-        <text name="ak_hm_fund_err_load" text="Die Maschine konnte nicht geliefert werden. Versucht es später noch einmal."/>
-        <text name="ak_hm_fund_err_missing" text="Diese Maschine gibt es im Shop nicht mehr."/>
-        <text name="ak_hm_fund_err_role" text="Eure Rolle darf diese Maschine nicht nehmen."/>
-        <text name="ak_hm_notify_fund" text="Es wartet ein Dankeschön auf euch: %s. Schaut unter Besonderes."/>
-        <text name="ak_hm_notify_fundCash" text="%s abgelöst: %s."/>
+        <text name="ak_hm_fund_text" text="%s räumt die Halle. Als Dank steht bei euch %s bereit."/>
+        <text name="ak_hm_fund_textLegend" text="%s hört auf und will, dass die Maschine in gute Hände kommt."/>
+        <text name="ak_hm_fund_used" text="Gebraucht: %s Monate alt, %s Betriebsstunden."/>
+        <text name="ak_hm_fund_new" text="Die Maschine ist neu."/>
+        <text name="ak_hm_fund_upkeep" text="Wie jede eigene Maschine kostet sie laufend Unterhalt."/>
+        <text name="ak_hm_fund_waiting" text="Die Maschine wird gerade geholt."/>
+        <text name="ak_hm_fund_err_blocked" text="Am Händlerplatz ist kein Platz. Bitte erst Fahrzeuge wegfahren."/>
+        <text name="ak_hm_fund_err_load" text="Das Holen hat nicht geklappt. Bitte noch einmal versuchen."/>
+        <text name="ak_hm_fund_err_missing" text="Diese Maschine gibt es nicht mehr im Angebot. Ihr könnt sie ablösen."/>
+        <text name="ak_hm_fund_err_role" text="Diese Maschine darf euer Hof nicht nutzen. Ihr könnt sie ablösen."/>
+        <text name="ak_hm_notify_fund" text="Ein Dankeschön für euch: %s. Schaut unter „Besonderes“."/>
+        <text name="ak_hm_notify_fundCash" text="Abgelöst: %s. Ihr habt %s bekommen."/>
         <text name="akb_hm_customer_road" text="Die Gemeinde"/>
     </texts>
 </l10n>

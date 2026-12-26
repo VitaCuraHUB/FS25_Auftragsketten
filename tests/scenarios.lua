@@ -9,7 +9,7 @@ local SETTINGS = "/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"
 ---------------------------------------------------------------------------------------------------
 AK.loadSettings()
 local s, file = AK.settings, T.files[SETTINGS]
-check(file ~= nil and file["auftragsketten#settingsVersion"] == 9, "Einstellungsdatei geschrieben, Version 8")
+check(file ~= nil and file["auftragsketten#settingsVersion"] == 10, "Einstellungsdatei geschrieben, Version 10")
 for name, v in pairs({tierLargeMaxSum = 150000, bonusMax = 40000, offerEvening = 2, offerPrep = 2, offerSeason = 2, offerBale = 1, offerMulti = 3,
     maxActiveChainsPerFarm = 3, maxRunningSteps = 4, maxRunningServer = 14, stepMonths = 1, singleMonths = 1, offerMonths = 1, autoSettleHour = 23,
     npcGuard = true, bookCustomers = true, bookDelivery = true, bookShared = true}) do
@@ -20,7 +20,7 @@ end
 T.files[SETTINGS] = {["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.settings.multiMaxDistance"] = 800, ["auftragsketten.settings.bonusPercent"] = 25}
 AK.loadSettings()
 check(AK.settings.multiMaxFields == 4 and AK.settings.multiMaxDistance == 1500, "0.1.0: neue Vorgaben")
-check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 9 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
+check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 10 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
 -- 0.1.1
 T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 2, ["auftragsketten.settings.tierLargeSum"] = 40000, ["auftragsketten.settings.tierLargeMaxSum"] = 70000}
 AK.loadSettings()
@@ -37,6 +37,18 @@ check(s.offerSeason == 5 and s.bonusMax == 30000, "eigene Werte bleiben")
 T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 7, ["auftragsketten.settings.offerMulti"] = 4, ["auftragsketten.settings.npcGuard"] = false}
 AK.loadSettings()
 check(AK.settings.offerMulti == 4 and AK.settings.npcGuard == false, "neue Datei: Werte wie eingetragen")
+-- 0.12.0: zwei laufende Lieferungen waren die alte Vorgabe; eigene Werte bleiben, auch die aus 0.1.0
+for _, case in ipairs({{old = 2, new = 3}, {old = 1, new = 1}, {old = 5, new = 5}}) do
+    T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 9, ["auftragsketten.settings.maxActiveDeliveries"] = case.old,
+        ["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.settings.multiMaxDistance"] = 800}
+    AK.loadSettings()
+    check(AK.settings.maxActiveDeliveries == case.new and T.files[SETTINGS]["auftragsketten.settings.maxActiveDeliveries"] == case.new,
+        "0.12.0: laufende Lieferungen " .. case.old .. " wird " .. case.new)
+    check(AK.settings.multiMaxFields == 3 and AK.settings.multiMaxDistance == 800, "0.12.0: eigene Feldwerte bleiben")
+end
+T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 10, ["auftragsketten.settings.maxActiveDeliveries"] = 2}
+AK.loadSettings()
+check(AK.settings.maxActiveDeliveries == 2, "neue Datei: zwei bleibt zwei")
 T.files[SETTINGS] = nil
 
 ---------------------------------------------------------------------------------------------------

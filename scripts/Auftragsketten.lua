@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.12.0"
+AK.VERSION = "0.13.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -229,7 +229,7 @@ AK.WORK_WEIGHT = {
 }
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 9
+AK.SETTINGS_VERSION = 10
 
 -- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
 AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
@@ -301,10 +301,10 @@ function AK.loadSettings()
             AK.log("Einstellungen geladen: %s", filename)
             if version < AK.SETTINGS_VERSION then
                 -- file from 0.1.0: take the new defaults where the old defaults were still set
-                if s.multiMaxFields == 3 then
+                if version < 2 and s.multiMaxFields == 3 then
                     s.multiMaxFields = AK.DEFAULTS.multiMaxFields
                 end
-                if s.multiMaxDistance == 800 then
+                if version < 2 and s.multiMaxDistance == 800 then
                     s.multiMaxDistance = AK.DEFAULTS.multiMaxDistance
                 end
                 -- file from 0.1.1: new tier limits where the old defaults were still set
@@ -335,6 +335,10 @@ function AK.loadSettings()
                             s[name] = AK.DEFAULTS[name]
                         end
                     end
+                end
+                -- bis 0.12.0: nur zwei laufende Lieferungen je Hof
+                if version < 10 and s.maxActiveDeliveries == 2 then
+                    s.maxActiveDeliveries = AK.DEFAULTS.maxActiveDeliveries
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)

@@ -28,7 +28,14 @@ AK.special.register("probe2", {entries = function() return {{key = "x", revier =
 local list, header = entries()
 check(header, "Ueberschrift Besonderes steht oben")
 check(AK.getBookEntries("offers", 1)[1].key == "h_special", "ganz oben")
-check(#list == 4 and list[4].key == "s:ui:fold", "drei Eintraege und eine Zeile fuer den Rest: " .. #list)
+local function isOrder(e)
+    return string.match(e.key, "^b:order:") ~= nil
+end
+local plain, big = 0, 0
+for i = 1, #list - 1 do
+    if isOrder(list[i]) then big = big + 1 else plain = plain + 1 end
+end
+check(plain == 3 and big == 1 and list[#list].key == "s:ui:fold", "drei Eintraege, die grosse Hofbestellung und eine Zeile fuer den Rest: " .. plain .. "/" .. big)
 AK.specialShowAll = true
 local all = entries()
 check(#all > #list, "Mehr zeigen")

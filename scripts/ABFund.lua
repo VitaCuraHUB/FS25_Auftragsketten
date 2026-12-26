@@ -468,6 +468,26 @@ function F.onStage(farmId, value)
     occasion(farmId, value, "", "rare")
 end
 
+---Name fuer eine Meldung, hoechstens max Zeichen (Meldungen sind auf 90 begrenzt): erst ohne Vorsatz, dann abgeschnitten
+local function shortName(name, max)
+    local function chars(s)
+        local list = {}
+        for char in string.gmatch(s, "[%z\1-\127\194-\244][\128-\191]*") do
+            table.insert(list, char)
+        end
+        return list
+    end
+    if #chars(name) <= max then
+        return name
+    end
+    local first = string.match(name, "^(.-) %+ ") or name
+    local list = chars(first)
+    if #list <= max then
+        return first
+    end
+    return table.concat(list, "", 1, max - 1) .. "\226\128\166"
+end
+
 ---Ziehung verbrauchen; das Ergebnis steht sofort fest
 local function draw(farmId, p)
     local st = F.farm(farmId)
@@ -482,7 +502,7 @@ local function draw(farmId, p)
         fund.from = p.name
         st.fund = fund
         dirty = true
-        AK.notify(farmId, "ak_hm_notify_fund", fund.name)
+        AK.notify(farmId, "ak_hm_notify_fund", shortName(fund.name, 36))
         AK.log("Fund fuer Hof %d: %s (%s, Wert %d EUR)", farmId, fund.name, fund.tier, fund.value)
     end
 end
@@ -668,7 +688,7 @@ function F.cashOut(farmId)
         return false, "akb_err_unknown"
     end
     st.fund, dirty = nil, true
-    AK.notify(farmId, "ak_hm_notify_fundCash", fund.name, "$" .. fund.cash)
+    AK.notify(farmId, "ak_hm_notify_fundCash", shortName(fund.name, 46), "$" .. fund.cash)
     AK.log("Fund abgeloest: %s, Hof %d, %d EUR", fund.name, farmId, fund.cash)
     return true
 end
@@ -698,7 +718,8 @@ function F.entries(farmId)
         table.insert(lines, AK.text("ak_hm_fund_waiting"))
     else
         buttons = {{id = "claim", text = AK.text("ak_hm_fund_claim")},
-            {id = "cashOut", text = AK.text("ak_hm_fund_cashOut", AK.formatMoney(fund.cash))}}
+            {id = "cashOut", text = AK.text("ak_hm_fund_cashOut", AK.formatMoney(fund.cash)),
+                confirm = AK.text("ak_hm_fund_confirm", AK.formatMoney(fund.cash))}}
     end
     local item = g_storeManager ~= nil and g_storeManager:getItemByXMLFilename(fund.files[1]) or nil
     return {{key = "fund", revier = fund.side, title = AK.text("ak_hm_fund_title", fund.name), lines = lines, buttons = buttons,

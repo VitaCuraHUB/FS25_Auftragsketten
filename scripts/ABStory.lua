@@ -220,9 +220,13 @@ end
 
 ---Wartet die Ware schon auf diesen Hof: in einem laufenden Liefervertrag oder einem Angebot unter "Besonderes"?
 ---Gewoehnliche Angebote zaehlen nicht (sonst kaemen die Kunden kaum dran); denselben Liter zaehlt ohnehin nur einer.
+---Eine offene grosse Hofbestellung belegt keine Ware (sie hat ihren eigenen Platz und darf nichts verdraengen).
+---H.ignoreOffers: nur laufende Vertraege zaehlen (die grosse Hofbestellung laesst sich von offenen Angeboten nicht verdraengen)
 function H.isBusy(farmId, name)
     for _, c in pairs(AK.book.contracts) do
-        if c.delivery ~= nil and c.delivery.fillType == name and (c.state ~= "offer" or (c.group or "") ~= "") then
+        local g = c.state == "offer" and H.parseGroup(c.group) or nil
+        if c.delivery ~= nil and c.delivery.fillType == name
+            and (c.state ~= "offer" or not H.ignoreOffers and (c.group or "") ~= "" and (g == nil or g.kind ~= "order")) then
             if c.forFarmId == farmId or c.farmId == farmId or (c.shared and trade.getParty(c, farmId) ~= nil) then
                 return true
             end
@@ -231,9 +235,42 @@ function H.isBusy(farmId, name)
     return false
 end
 
+-- Ersatz, wenn die Sorte der Mod FS25_Hofmarke fehlt: der erste gibt den Namen, alle sind gleich gut
+local FALLBACK = {
+    HM_FARMBASKET = {"CAKE", "CHEESE", "BREAD"}, HM_CELLARCHEESE = {"CHEESE", "BUTTER"}, HM_WINE = {"GRAPEJUICE", "APPLEJUICE"},
+    HM_SPIRIT = {"GRAPEJUICE", "APPLEJUICE"}, HM_FARMBEER = {"GRAPEJUICE", "APPLEJUICE", "BREAD"},
+    HM_FARMSNACK = {"POTATOCHIPS", "BREAD"}, HM_HONEYCAKE = {"CAKE", "HONEY"}, HM_WOOLBLANKET = {"CLOTHES", "FABRIC"},
+    HM_SMOKEDFISH = {"FISH"}, HM_WOODTOY = {"FURNITURE", "BOARDS"}, HM_CRATE = {"BOARDS", "PLANKS"},
+    HM_PELLETS = {"FIREWOOD", "WOODCHIPS"}, HM_MALT = {"BARLEY"}
+}
+
+---Waren der Liste, die es in diesem Spiel gibt; fehlt eine Sorte der Hofmarke, stehen ihre Ersatzwaren dafuer.
+---one = je fehlender Sorte nur die erste Ersatzware
+function H.substitute(names, one)
+    local list, seen = {}, {}
+    local function put(name)
+        if not seen[name] and fillIndex(name) ~= nil then
+            seen[name] = true
+            table.insert(list, name)
+            return true
+        end
+        return false
+    end
+    for _, name in ipairs(names) do
+        if not put(name) and fillIndex(name) == nil then
+            for _, other in ipairs(FALLBACK[name] or {}) do
+                if put(other) and one then
+                    break
+                end
+            end
+        end
+    end
+    return list
+end
+
 ---Ware aus parts (Liste gleichwertiger Waren), die der Hof liefern kann: {name, liters, station, price}; used = schon verplant
 function H.pickWare(farmId, alternatives, max, used, ...)
-    for _, name in ipairs(H.order(alternatives, farmId, ...)) do
+    for _, name in ipairs(H.order(H.substitute(alternatives), farmId, ...)) do
         if not (used ~= nil and used[name]) and not H.isBusy(farmId, name) then
             local liters = H.quantity(farmId, name, max)
             local station = liters ~= nil and H.station(farmId, name, false) or nil
@@ -279,6 +316,17 @@ function H.farmOf(c)
     return c.farmId ~= nil and c.farmId ~= FarmManager.SPECTATOR_FARM_ID and c.farmId or c.forFarmId
 end
 
+---Steht eine grosse Hofbestellung offen (noch nicht angenommen)? Laufende zaehlen nicht: jeden Monat soll eine neue kommen koennen
+local function hasOpenOrder(farmId)
+    for _, c in pairs(AK.book.contracts) do
+        local g = H.parseGroup(c.group)
+        if g ~= nil and g.kind == "order" and g.farmId == farmId and c.state == "offer" then
+            return true
+        end
+    end
+    return false
+end
+
 ---offene und laufende Vertraege einer Gruppe, nach Nummer
 function H.groupContracts(group)
     local list = {}
@@ -302,11 +350,12 @@ function H.hasGroup(farmId, kind, id)
     return false
 end
 
----offene Gruppen eines Hofs (noch nicht angenommen), jede einmal
+---offene Gruppen eines Hofs (noch nicht angenommen), jede einmal. Die grosse Hofbestellung hat ihren eigenen Platz und zaehlt nicht
 function H.openOffers(farmId)
     local seen, n = {}, 0
     for _, c in pairs(AK.book.contracts) do
-        if c.state == "offer" and c.forFarmId == farmId and c.group ~= nil and c.group ~= "" and not seen[c.group] then
+        local g = H.parseGroup(c.group)
+        if c.state == "offer" and c.forFarmId == farmId and g ~= nil and g.kind ~= "order" and not seen[c.group] then
             seen[c.group] = true
             n = n + 1
         end
@@ -784,14 +833,20 @@ local function clamp(v, lo, hi)
     return math.max(lo, math.min(hi, AK.round100(v)))
 end
 
----Grosse Hofbestellung: 2 bis 4 verschiedene Waren, manchmal stehen zwei zur Wahl (beide wollen dieselbe Ware)
+---Grosse Hofbestellung: 2 bis 4 verschiedene Waren, manchmal stehen zwei zur Wahl (beide wollen dieselbe Ware).
+---Eigener Platz neben den drei Angeboten: jeden Monat eine, wenn der Hof Ware dafuer hat
 local function offerBigOrder(farmId)
     local now = AK.cal.monthNo()
-    if order.get(farmId, "order.month", -1) >= now or H.hasGroup(farmId, "order") then
+    if order.get(farmId, "order.month", -1) >= now or hasOpenOrder(farmId) then
         return
     end
     local count = 2 + H.hash(farmId, now, "count") % 3
     local wares = H.pickWares(farmId, ORDER_WARES, count, 4000, "order", now)
+    if #wares < 2 then      -- offene Angebote belegen die Ware: dann trotzdem, jeder Liter zaehlt ohnehin nur einmal
+        H.ignoreOffers = true
+        wares = H.pickWares(farmId, ORDER_WARES, count, 4000, "order", now)
+        H.ignoreOffers = false
+    end
     if #wares < 2 then
         return
     end
@@ -805,13 +860,13 @@ local function offerBigOrder(farmId)
             revier = "zusammen"
         end
     end
-    if not H.offer(farmId, H.makeGroup("order", "A", occasion, farmId), wares, {revier = revier, chapter = occasion,
+    if not H.offer(farmId, H.makeGroup("order", "A" .. now, occasion, farmId), wares, {revier = revier, chapter = occasion,
         customerName = AK.text("ak_hm_who_order_" .. occasion)}) then
         return
     end
     order.set(farmId, "order.month", now)
     H.news(farmId)
-    if choose and H.openOffers(farmId) < H.MAX_OFFERS then
+    if choose then
         local first = wares[1]
         local rest = H.pickWares(farmId, ORDER_WARES, 1, 4000, "rival", now)
         if rest[1] ~= nil and rest[1].name ~= first.name then
@@ -819,7 +874,7 @@ local function offerBigOrder(farmId)
             local second = {{name = first.name, liters = first.liters, station = first.station, price = first.price}, rest[1]}
             H.splitBonus(second, clamp(worth(second) * 0.6 + 6000, 8000, 24000))
             local other = occasion % H.OCCASIONS + 1
-            H.offer(farmId, H.makeGroup("order", "B", other, farmId), second, {revier = revier, chapter = other,
+            H.offer(farmId, H.makeGroup("order", "B" .. now, other, farmId), second, {revier = revier, chapter = other,
                 customerName = AK.text("ak_hm_who_order_" .. other)})
         end
     end
@@ -907,10 +962,10 @@ function H.fill()
     for _, farmId in ipairs(H.farms()) do
         local open = function() return H.openOffers(farmId) < H.MAX_OFFERS end
         if AK.cfg("bookStory") then
+            offerBigOrder(farmId)       -- zuerst: Geschichten und andere Angebote verdraengen sie nicht
             if open() then offerFirstOrder(farmId) end
             if open() then offerFirstWood(farmId) end
             offerStories(farmId)
-            if open() then offerBigOrder(farmId) end
             if open() then offerShopWish(farmId) end
         end
         if pack and open() then offerPack(farmId) end

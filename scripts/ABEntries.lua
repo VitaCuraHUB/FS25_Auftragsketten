@@ -221,7 +221,7 @@ local function sumsOf(c, farmId)
     if not c.shared or c.delivery ~= nil then
         return AK.calcSums(c, farmId)
     end
-    local sums = {bonusPercent = c.bonusPercent, fixed = 0, bonus = 0, paid = 0}
+    local sums = {bonusPercent = c.bonusPercent, fixed = 0, bonus = 0, paid = 0, lease = 0}
     local hasOwn = #ownSteps(c, farmId) > 0
     for _, st in ipairs(c.steps) do
         local counts = isFree(c, st)
@@ -229,6 +229,7 @@ local function sumsOf(c, farmId)
             counts = st.farmId == farmId and st.state ~= "missed" and st.state ~= "failed"
         end
         if counts then
+            sums.lease = sums.lease + (st.leaseCost or 0)
             sums.fixed = sums.fixed + st.pay
             sums.bonus = sums.bonus + AK.getSharedFieldBonus(c, st)
             sums.paid = sums.paid + (st.state == "paid" and st.pay or 0)
@@ -416,7 +417,7 @@ local function addTotalRows(rows, c, farmId, sums)
         label = #ownSteps(c, farmId) > 0 and "akb_total_own" or "akb_total_free"
     end
     add(rows, "total", T(label), nil, AK.formatMoney(sums.total), "good")
-    if c.state == "offer" and (sums.lease or 0) > 0 and AK.cfg("bookStory") then
+    if c.state == "offer" and (sums.lease or 0) > 0 then
         add(rows, "text", T("ak_hm_after_rent", AK.formatMoney(sums.total - sums.lease)), nil, nil, "white")
     end
     if c.state == "offer" and not c.shared then
@@ -505,6 +506,21 @@ local function monthSpan(from, to)
     return to > from and T("akb_lot_span", monthName(from), monthName(to)) or monthName(from)
 end
 
+---Bedingungen einer Anbauzusage mit ihrem Stand; bei allen anderen Losen nichts
+local function addQualityRows(rows, c)
+    local q = AK.lots.getQuality(c)
+    if q == nil or #q.need == 0 then
+        return
+    end
+    add(rows, "head", T("ak_hm_q_head", q.pct))
+    for _, name in ipairs(q.need) do
+        local met = q.checked and q.ok[name]
+        add(rows, "row", T("ak_hm_q_" .. name), T(not q.checked and "ak_hm_q_open" or met and "ak_hm_q_ok" or "ak_hm_q_missed"),
+            nil, met and "good" or nil)
+    end
+    add(rows, "text", T("ak_hm_q_hint", q.field))
+end
+
 -- Festpreis (intern: Los). Die Eintraege stehen nur im Markt (Reiter "market") und unter Erledigte.
 local function lotRows(c, farmId)
     local rows, lot = {}, c.lot
@@ -533,6 +549,7 @@ local function lotRows(c, farmId)
             add(rows, "row", T("akb_lot_harvest"), monthName(lot.harvest))
         end
     end
+    addQualityRows(rows, c)
     add(rows, "row", T("akb_lot_price"), pricePer1000(lot.price), nil, "good")
     if best ~= nil then
         add(rows, "row", T("akb_lot_now"), pricePer1000(best))
@@ -629,13 +646,19 @@ local function deliveryRows(c)
             nil, d.delivered >= d.liters and "good" or nil)
     end
     add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(d.dueMonth)))
+    if (c.notBefore or 0) > AK.cal.monthNo() and (c.state == "offer" or c.state == "active") then
+        add(rows, "text", T("ak_hm_not_before", monthName(c.notBefore)), nil, nil, "warn")
+    end
     if d.harvest then
         add(rows, "text", T("akb_delivery_harvest"), nil, nil, "warn")
     end
     add(rows, "head", T("akb_delivery_got"))
     local wood = d.fillType == "WOOD"    -- der Erloes haengt an den Staemmen, die Praemie steht trotzdem fest
     add(rows, "amount", T(wood and "akb_delivery_valueWood" or "akb_delivery_value"), nil, AK.formatMoney(d.liters * d.price))
-    add(rows, "total", T("akb_delivery_premium", d.premiumPercent), nil, AK.formatMoney(d.premium), "good")
+    -- eine feste Praemie hat keinen Prozentsatz, ein errechneter waere irrefuehrend
+    local isFixed = d.special or (c.bonusFix or 0) > 0
+    add(rows, "total", isFixed and T("ak_hm_delivery_premium") or T("akb_delivery_premium", d.premiumPercent), nil,
+        AK.formatMoney(d.premium), "good")
     add(rows, "text", T("akb_delivery_hint"))
     add(rows, "text", T(wood and "akb_delivery_wood" or "akb_delivery_noDirect"))
     if c.shared then
@@ -804,7 +827,10 @@ local function cancelConfirm(c, farmId, sums)
     elseif c.vehicle ~= nil then
         table.insert(parts, T("akb_confirm_cancelVehicle", c.vehicle.name, AK.formatMoney(held)))
     else
-        table.insert(parts, T("akb_confirm_cancel", AK.formatMoney(paid), AK.formatMoney(sums.bonus)))
+        -- die Schlusszahlung (sums.final) kommt auch beim Kuendigen, sie ist kein Verlust
+        local lost = sums.bonus - (sums.final or 0)
+        table.insert(parts, lost > 0 and T("akb_confirm_cancel", AK.formatMoney(paid), AK.formatMoney(lost))
+            or T("ak_hm_confirm_cancelPaid", AK.formatMoney(paid)))
     end
     if lease > 0 then
         table.insert(parts, T("akb_confirm_cancelLease", AK.formatMoney(lease)))
@@ -1314,7 +1340,7 @@ end
 -- "Besonderes": Geschichten, Bestellungen, Gelegenheiten und was die Anbieter (AK.special) melden
 ---------------------------------------------------------------------------------------------------
 
-local SPECIAL_MAX = 3       -- so viele sind sofort zu sehen, der Rest steht hinter einer Zeile
+local SPECIAL_MAX = 3       -- so viele sind sofort zu sehen (dazu eine grosse Hofbestellung), der Rest steht hinter einer Zeile
 ---AK.specialShowAll: nur fuer diese Sitzung an diesem PC
 AK.specialShowAll = false
 
@@ -1393,6 +1419,9 @@ local function partRows(rows, c)
     add(rows, "row", T("ak_hm_row_amount"), T("ak_hm_liters", number(d.liters)))
     add(rows, "row", T("ak_hm_row_money"), premium > 0 and T("ak_hm_money", AK.formatMoney(value), AK.formatMoney(premium))
         or AK.formatMoney(value))
+    if c.lot ~= nil then
+        addQualityRows(rows, c)
+    end
     return value + premium, premium
 end
 
@@ -1503,7 +1532,7 @@ local function specialEntries(farmId, contracts)
     end
     for _, group in ipairs(order) do
         local b = bundles[group]
-        table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id,
+        table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id, isOrder = b.g.kind == "order",
             entry = groupEntry(b.g, group, b.contracts, farmId)})
     end
     for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
@@ -1515,14 +1544,23 @@ local function specialEntries(farmId, contracts)
         end
         return a.n < b.n
     end)
-    local entries = {}
-    for i, item in ipairs(list) do
-        if i <= SPECIAL_MAX or AK.specialShowAll then
+    local entries, others, hasOrder, rest = {}, 0, false, 0
+    for _, item in ipairs(list) do
+        local shown
+        if item.isOrder and not hasOrder then       -- die grosse Hofbestellung hat ihren eigenen Platz
+            hasOrder, shown = true, true
+        else
+            others = others + 1
+            shown = others <= SPECIAL_MAX
+        end
+        if not shown then
+            rest = rest + 1
+        end
+        if shown or AK.specialShowAll then
             table.insert(entries, item.entry)
         end
     end
-    if #list > SPECIAL_MAX then
-        local rest = #list - SPECIAL_MAX
+    if rest > 0 then
         local title = T("ak_hm_more", rest)
         local label = T(AK.specialShowAll and "ak_hm_btn_less" or "ak_hm_btn_more")
         table.insert(entries, {key = "s:ui:fold", title = title, listTitle = title, sum = "", customer = "", duration = "",
@@ -1629,6 +1667,9 @@ end
 local function collectCustomers(farmId)
     local byKey, order = {}, {}
     local function get(key, name)
+        -- der eigentliche Name des Kunden, nicht der eines Geschichten-Vertrags an derselben Stelle
+        local customer = AK.getCustomer(key)
+        name = customer ~= nil and customer.name ~= "" and customer.name or name
         if byKey[key] == nil then
             byKey[key] = {key = key, name = name, offers = {}, active = {}, done = {}}
             table.insert(order, byKey[key])
@@ -1676,7 +1717,7 @@ local function addPerkRows(rows, farmId, k, isStation)
     if isStation then
         -- den Satz einer Verkaufsstelle kennt nur ein Liefervertrag von ihr
         for _, c in ipairs(k.offers) do
-            if c.delivery ~= nil and not c.shared then
+            if c.delivery ~= nil and not c.shared and not c.delivery.special and (c.bonusFix or 0) == 0 then
                 perks[1] = T("akb_rep_perk_premium", c.delivery.premiumPercent)
             end
         end

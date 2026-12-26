@@ -130,6 +130,11 @@ T.fruits = {
 }
 g_fruitTypeManager = {getFruitTypes = function() return T.fruits end, getFruitTypeByIndex = function(self, i) return T.fruits[i] end}
 function g_fruitTypeManager:getFruitTypeByName(name) for _, desc in ipairs(T.fruits) do if desc.name == name then return desc end end return nil end
+function g_fruitTypeManager:getFillTypeByFruitTypeIndex(i)
+    local desc = T.fruits[i]
+    return desc ~= nil and g_fillTypeManager ~= nil and g_fillTypeManager.getFillTypeByName ~= nil
+        and g_fillTypeManager:getFillTypeByName(desc.name) or nil
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Felder. state: plowed (Boden offen), byPlow (vom Pflug), sown, ripe, cut, withered, grass, mowed, stones, stonesBelow (kommen beim
