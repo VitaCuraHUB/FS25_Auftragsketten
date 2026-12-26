@@ -77,7 +77,7 @@ AK.getConnectionFarmId = function(connection) return connection == anna.toClient
 W.reset()
 W.has(1, "WHEAT", "WOOD")
 H.fill()
-local provider = {entries = function() return {{key = "p", revier = "stall", title = "@ak_hm_title_herds", lines = {"@ak_hm_show_text"},
+local provider = {entries = function() return {{key = "p", revier = "stall", title = "@ak_hm_title_herds", lines = {"@ak_hm_invite_text"},
     buttons = {{id = "go", text = "@ak_hm_btn_dealer"}}}} end, action = function() return true, "ak_hm_ok" end}
 AK.special.register("probe", provider)
 AK.special.sync()

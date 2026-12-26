@@ -51,7 +51,10 @@ Each one is marked Fields, Barn, Woods or Together.
   as long as your farm has goods for it, sometimes two to choose from. Open stories never push it aside. A customer box and a wish of your own farm shop come along.
 - **Chances:** at most one open, then at least two quiet months. A broken truck, storm wood, a neighbor's harvest, dealer weeks.
 - **Village fair:** four stages with two halves each, every half pays on its own; afterwards a wholesaler takes a lot every month.
-- **Herds:** name your barns, ponds and hives, a full barn can win a prize at the turn of the month, and there is an autumn show.
+- **Herds:** name your barns, ponds and hives. Once a month you can invite a visitor to one barn: if food, water and straw are
+  full at the turn of the month, there is money for it (more for more animals; the same barn again after three months at the
+  earliest). In September and October you can enter the autumn show, paid at the turn to November for well looked after animals.
+  Nothing is paid unless somebody presses a button.
 
 Server settings: `bookStory`, `bookEvents`, `bookStall`, `bookProject` (all on by default, off = as in 0.12.0).
 

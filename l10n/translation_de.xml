@@ -630,7 +630,18 @@
         <text name="ak_hm_ev_dealer_on" text="Ihr seid dabei bis Ende %s."/>
         <text name="ak_hm_btn_dealer" text="Mitmachen"/>
         <text name="ak_hm_title_herds" text="Eure Herden"/>
-        <text name="ak_hm_show_text" text="Ich komme zum Monatswechsel vorbei und schaue, wie es euren Tieren geht."/>
+        <text name="ak_hm_invite_text" text="Ladet jemanden ein, der eure Tiere anschaut. Sind Futter, Wasser und Stroh zum Monatswechsel voll, gibt es etwas dafür."/>
+        <text name="ak_hm_invite_wait" text="Zum Monatswechsel bekommt %s Besuch. Füllt vorher alles auf."/>
+        <text name="ak_hm_invite_opt" text="Besuch einladen: %s"/>
+        <text name="ak_hm_rename_opt" text="Name ändern: %s"/>
+        <text name="ak_hm_btn_invite" text="Besuch einladen"/>
+        <text name="ak_hm_btn_show" text="Zur Herbstschau anmelden"/>
+        <text name="ak_hm_autumn_text" text="Im Oktober ist Herbstschau. Meldet eure Tiere an und haltet sie gut versorgt."/>
+        <text name="ak_hm_autumn_wait" text="Ihr seid zur Herbstschau angemeldet."/>
+        <text name="ak_hm_farm_visit_miss" text="Besuch bei %s: Da fehlte noch etwas. Beim nächsten Mal klappt es."/>
+        <text name="ak_hm_farm_autumn_miss" text="Herbstschau: Diesmal waren die Tiere noch nicht so weit. Nächstes Jahr klappt es."/>
+        <text name="ak_hm_ok_invited" text="Die Einladung ist raus."/>
+        <text name="ak_hm_ok_registered" text="Ihr seid angemeldet."/>
         <text name="ak_hm_btn_rename" text="Name ändern"/>
         <text name="ak_hm_name_prompt" text="Wie soll es heißen?"/>
         <text name="ak_hm_name_ok" text="Übernehmen"/>

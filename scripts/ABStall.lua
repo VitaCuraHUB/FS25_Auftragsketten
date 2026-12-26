@@ -1,8 +1,8 @@
--- FS25_Auftragsketten - Auftragsbuch: Vorzeigen, Herdennamen, Herbstschau
+-- FS25_Auftragsketten - Auftragsbuch: Vorzeigen auf Einladung, Herdennamen, Herbstschau auf Anmeldung
 --
--- Vorzeigen: beim Monatswechsel sind Futter, Wasser und Stroh eines Stalls voll, dann kommt jemand vorbei (hoechstens ein
--- Stall je Monat, jede Tierart gleich). Herbstschau: einmal im Jahr. Herdennamen stehen auch in Kundentexten.
--- Keine Strafen: wer nichts vorzeigt, bekommt nichts und verliert nichts.
+-- Geld gibt es nur nach einem Knopfdruck: Besuch einladen (ein Stall je Monat, er kommt beim Monatswechsel) oder im September
+-- und Oktober zur Herbstschau anmelden (ausgezahlt beim Wechsel in den November). Herdennamen stehen auch in Kundentexten.
+-- Keine Strafen: wer nichts tut oder nicht ganz fertig ist, bekommt nichts und verliert nichts.
 
 local AK = Auftragsketten
 local H = AK.hm
@@ -13,8 +13,13 @@ AK.registerDefaults({
 
 local FULL = 0.9            -- ab hier gelten Futter, Wasser und Stroh als voll
 local CARED = 0.5           -- ab hier gilt eine Herde fuer die Herbstschau als versorgt
-local SHOW_PERIOD = 8       -- Oktober (1 = Maerz)
+local VISIT_BASE, VISIT_PER_ANIMAL, VISIT_MAX = 500, 60, 2500
+local VISIT_GAP = 3         -- derselbe Stall wird fruehestens so viele Monate spaeter wieder besucht
+local SHOW_FROM, SHOW_TO = 7, 8         -- Anmeldung September und Oktober (1 = Maerz)
+local SHOW_PAY = 9          -- ausgezahlt beim Wechsel in den November
+local SHOW_BASE, SHOW_PER_ANIMAL, SHOW_PRIZE_MAX = 800, 50, 2000
 local SHOW_MAX = 3          -- so viele Preise je Herbstschau
+local BASKET_PRIZE, BASKET_LITERS = 1500, 100
 local NAME_COUNT = 16
 local NAME_MAX = 24         -- Zeichen
 
@@ -129,59 +134,148 @@ local function supplyOf(p)
     return ok and result or nil
 end
 
-local function prize(...)
-    return 2000 + H.hash(...) % 11 * 100
-end
+---------------------------------------------------------------------------------------------------
+-- Besuch auf Einladung
+---------------------------------------------------------------------------------------------------
 
----Vorzeigen: ein voller Stall je Monat bekommt 2.000 bis 3.000 Euro
-local function showStalls(farmId, monthNo)
-    if store.get(farmId, "show.month", -1) >= monthNo then
-        return
-    end
-    local full = {}
+---Staelle mit Tieren eines Hofs
+local function stallsOf(farmId)
+    local list = {}
     for _, herd in ipairs(herdsOf(farmId)) do
         if herd.placeable.spec_husbandryAnimals ~= nil then
-            local supply = supplyOf(herd.placeable)
-            if supply ~= nil and supply >= FULL then
-                table.insert(full, herd)
-            end
+            table.insert(list, herd)
         end
     end
-    local herd = H.order(full, farmId, monthNo, "show")[1]
-    if herd == nil then
+    return list
+end
+
+local function findStall(farmId, uid)
+    for _, herd in ipairs(stallsOf(farmId)) do
+        if herd.uid == uid then
+            return herd
+        end
+    end
+    return nil
+end
+
+---der eingeladene Stall, solange er noch da ist und Tiere hat
+local function invitedStall(farmId)
+    local uid = store.get(farmId, "invite")
+    return uid ~= nil and findStall(farmId, uid) or nil
+end
+
+---Staelle, die sich jetzt einladen lassen: messbar und nicht erst vor kurzem besucht
+local function inviteChoices(farmId)
+    local list = {}
+    if invitedStall(farmId) ~= nil then
+        return list
+    end
+    local due = AK.cal.monthNo() + 1       -- dann kaeme der Besuch
+    for _, herd in ipairs(stallsOf(farmId)) do
+        if due - store.get(farmId, "visit:" .. herd.uid, -VISIT_GAP) >= VISIT_GAP and supplyOf(herd.placeable) ~= nil then
+            table.insert(list, herd)
+        end
+    end
+    return list
+end
+
+local function invite(farmId, uid)
+    for _, herd in ipairs(inviteChoices(farmId)) do
+        if herd.uid == uid then
+            store.set(farmId, "invite", uid)
+            store.set(farmId, "invite.month", AK.cal.monthNo())
+            return true, "ak_hm_ok_invited"
+        end
+    end
+    return false, "akb_err_gone"
+end
+
+---Monatswechsel: der eingeladene Besuch kommt, auch nach uebersprungenen Monaten nur einmal
+local function visit(farmId, monthNo)
+    local uid = store.get(farmId, "invite")
+    if uid == nil or monthNo <= store.get(farmId, "invite.month", 0) then
         return
     end
-    store.set(farmId, "show.month", monthNo)
-    local money = prize(farmId, monthNo, "money")
+    store.set(farmId, "invite", nil)
+    store.set(farmId, "invite.month", nil)
+    local herd = findStall(farmId, uid)
+    if herd == nil then
+        return      -- verkauft oder leer: die Einladung verfaellt
+    end
+    local supply = supplyOf(herd.placeable)
+    if supply == nil or supply < FULL then
+        AK.notifyFarm(farmId, "ak_hm_farm_visit_miss", herdName(farmId, herd))
+        return
+    end
+    local money = math.min(VISIT_MAX, AK.round100(VISIT_BASE + VISIT_PER_ANIMAL * herd.placeable:getNumOfAnimals()))
+    store.set(farmId, "visit:" .. uid, monthNo)
     AK.pay(farmId, money)
     AK.notifyFarm(farmId, "ak_hm_farm_show", herdName(farmId, herd), "$" .. money)
 end
 
----Herbstschau: je versorgter Tierart eine Kategorie und der Schaukorb, hoechstens drei
-local function autumnShow(farmId, monthNo, period)
-    if period ~= SHOW_PERIOD or store.get(farmId, "schau.month", -1) >= monthNo then
-        return
+---------------------------------------------------------------------------------------------------
+-- Herbstschau auf Anmeldung
+---------------------------------------------------------------------------------------------------
+
+---monthNo der naechsten Auszahlung im November; nil = gerade keine Anmeldung moeglich
+local function showMonth()
+    local period = AK.cal.period()
+    if period < SHOW_FROM or period > SHOW_TO then
+        return nil
     end
-    local categories, seen = {}, {}
-    for _, herd in ipairs(herdsOf(farmId)) do
-        if herd.placeable.spec_husbandryAnimals ~= nil and not seen[herd.kind] then
-            local supply = supplyOf(herd.placeable)
-            if supply ~= nil and supply >= CARED then
-                seen[herd.kind] = true
-                table.insert(categories, herd.kind)
-            end
+    return AK.cal.monthNo() + SHOW_PAY - period
+end
+
+local function canRegister(farmId)
+    local due = showMonth()
+    return due ~= nil and store.get(farmId, "show.last", -1) < due and #stallsOf(farmId) > 0
+end
+
+local function registerShow(farmId)
+    if not canRegister(farmId) then
+        return false, "akb_err_gone"
+    end
+    local due = showMonth()
+    store.set(farmId, "show.due", due)
+    store.set(farmId, "show.last", due)
+    return true, "ak_hm_ok_registered"
+end
+
+---Preise: je Tierart mit versorgten Tieren einer und der Schaukorb, die hoechsten zuerst, hoechstens drei
+local function prizes(farmId)
+    local animals = {}
+    for _, herd in ipairs(stallsOf(farmId)) do
+        local supply = supplyOf(herd.placeable)
+        if supply ~= nil and supply >= CARED then
+            animals[herd.kind] = (animals[herd.kind] or 0) + herd.placeable:getNumOfAnimals()
         end
     end
-    if AK.supply ~= nil and AK.supply.onHand ~= nil and (AK.supply.onHand(farmId, "HM_FARMBASKET") or 0) >= 100 then
-        table.insert(categories, 1, "basket")
+    local list = {}
+    for _, count in pairs(animals) do
+        table.insert(list, math.min(SHOW_PRIZE_MAX, SHOW_BASE + SHOW_PER_ANIMAL * count))
     end
-    if #categories == 0 then
+    if #list > 0 and AK.supply ~= nil and AK.supply.onHand ~= nil
+        and (AK.supply.onHand(farmId, "HM_FARMBASKET") or 0) >= BASKET_LITERS then
+        table.insert(list, BASKET_PRIZE)
+    end
+    table.sort(list, function(a, b) return a > b end)
+    return list
+end
+
+local function autumnShow(farmId, monthNo)
+    local due = store.get(farmId, "show.due")
+    if due == nil or monthNo < due then
         return
     end
-    store.set(farmId, "schau.month", monthNo)
-    local sum, count = 0, math.min(SHOW_MAX, #categories)
+    store.set(farmId, "show.due", nil)
+    local list = prizes(farmId)
+    if #list == 0 then
+        AK.notifyFarm(farmId, "ak_hm_farm_autumn_miss")
+        return
+    end
+    local sum, count = 0, math.min(SHOW_MAX, #list)
     for i = 1, count do
-        sum = sum + prize(farmId, monthNo, categories[i])
+        sum = sum + list[i]
     end
     AK.pay(farmId, sum)
     AK.notifyFarm(farmId, "ak_hm_farm_autumn", tostring(count), "$" .. sum)
@@ -191,6 +285,29 @@ end
 -- Anzeige unter "Besonderes"
 ---------------------------------------------------------------------------------------------------
 
+---Zeilen und Knoepfe fuer Besuch und Herbstschau
+local function addInvitations(farmId, lines, buttons)
+    local invited = invitedStall(farmId)
+    if invited ~= nil then
+        table.insert(lines, "@ak_hm_invite_wait|" .. herdName(farmId, invited))
+    else
+        local options = {}
+        for _, herd in ipairs(inviteChoices(farmId)) do
+            table.insert(options, {id = "visit:" .. herd.uid, text = "@ak_hm_invite_opt|" .. herdName(farmId, herd)})
+        end
+        if #options > 0 then
+            table.insert(lines, "@ak_hm_invite_text")
+            table.insert(buttons, {id = "invite", text = "@ak_hm_btn_invite", options = options})
+        end
+    end
+    if store.get(farmId, "show.due") ~= nil then
+        table.insert(lines, "@ak_hm_autumn_wait")
+    elseif canRegister(farmId) then
+        table.insert(lines, "@ak_hm_autumn_text")
+        table.insert(buttons, {id = "show", text = "@ak_hm_btn_show"})
+    end
+end
+
 local function entries(farmId)
     if not AK.cfg("bookStall") or not AK.cfg("enabled") then
         return {}
@@ -199,17 +316,18 @@ local function entries(farmId)
     if #names == 0 then
         return {}
     end
-    local lines, options = {"@ak_hm_show_text"}, {}
+    local lines, buttons, rename = {}, {}, {}
+    addInvitations(farmId, lines, buttons)
     for _, herd in ipairs(names) do
         table.insert(lines, herd.name)
-        table.insert(options, {id = "name:" .. herd.uid, text = herd.name})
+        table.insert(rename, {id = "name:" .. herd.uid, text = "@ak_hm_rename_opt|" .. herd.name})
     end
-    return {{key = "herds", revier = "stall", title = "@ak_hm_title_herds", lines = lines,
-        buttons = {{id = "rename", text = "@ak_hm_btn_rename", options = options}}, herds = names}}
+    table.insert(buttons, {id = "rename", text = "@ak_hm_btn_rename", options = rename})
+    return {{key = "herds", revier = "stall", title = "@ak_hm_title_herds", lines = lines, buttons = buttons, herds = names}}
 end
 
 ---neuen Namen setzen; ohne Text kommt der naechste aus der Liste
-local function action(farmId, key, id)
+local function rename(farmId, id)
     local uid, text = string.match(id, "^name:([^:]+):?(.*)$")
     for _, herd in ipairs(uid ~= nil and herdsOf(farmId) or {}) do
         if herd.uid == uid then
@@ -234,6 +352,17 @@ local function action(farmId, key, id)
     return false, "akb_err_gone"
 end
 
+local function action(farmId, key, id)
+    if id == "show" then
+        return registerShow(farmId)
+    end
+    local uid = string.match(id, "^visit:(.+)$")
+    if uid ~= nil then
+        return invite(farmId, uid)
+    end
+    return rename(farmId, id)
+end
+
 if AK.special ~= nil then
     AK.special.register("stall", {entries = entries, action = action})
 end
@@ -244,13 +373,13 @@ AK.registerModule("stall", {
             H.dropOffers({pack = true})
         end
     end,
-    onMonth = function(monthNo, period)
+    onMonth = function(monthNo)
         if not AK.cfg("bookStall") or not AK.cfg("enabled") or AK.book.broken then
             return
         end
         for _, farmId in ipairs(H.farms()) do
-            showStalls(farmId, monthNo)
-            autumnShow(farmId, monthNo, period)
+            visit(farmId, monthNo)
+            autumnShow(farmId, monthNo)
         end
     end,
     onFarmDeleted = function(farmId)
