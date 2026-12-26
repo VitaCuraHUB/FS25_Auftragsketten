@@ -135,7 +135,34 @@ do
     end
 end
 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Last: bei 1.300 Fahrzeugen werden je Ziehung nur wenige Fahrzeugdateien gelesen
 ---------------------------------------------------------------------------------------------------
+do
+    local cats = {"PLOWS", "SPRAYERS", "AUGERWAGONS", "MOWERS", "FORKLIFTS", "TRAILERS", "TRACTORSM", "WOODTRANSPORT"}
+    local list = {}
+    for i = 1, 1300 do
+        local v = item("m" .. i .. ".xml", cats[i % #cats + 1], 2000 + (i * 977) % 500000, 100 + i)
+        v.specs = nil
+        list[#list + 1] = v
+    end
+    world(list)
+    local loads = 0
+    local old = StoreItemUtil.loadSpecsFromXML
+    StoreItemUtil.loadSpecsFromXML = function(it) loads = loads + 1; it.specs = {} end
+    for _, case in ipairs({{"useful", 1e5}, {"nice", 1e5}, {"rare", 1e5}, {"legend", 1e6}}) do
+        F.farm(1).born = AK.cal.monthNo() - 24
+        for draw = 1, 5 do
+            for _, v in ipairs(list) do v.specs = nil end
+            loads = 0
+            local f = F.pick(1, draw, case[1], case[2])
+            check(f ~= nil and loads <= 60, "Ladevorgaenge " .. case[1] .. ": " .. loads)
+        end
+    end
+    StoreItemUtil.loadSpecsFromXML = old
+end
+
+---------
 -- Auswahl: Stufe und Fenster, nichts Doppeltes, leeres Fach, Zugkraft, Vorsatz
 ---------------------------------------------------------------------------------------------------
 world()
@@ -617,6 +644,21 @@ do
     for _, packet in ipairs(ben.inbox) do sent = sent + (packet.cls == ABFundEvent and 1 or 0) end
     check(sent == 1, "neue Netz-Nummer wird nachgeschickt")
     T.leave(ben)
+end
+
+-- Name und Absender entstehen auf dem PC, der sie zeigt
+do
+    world()
+    ready(1)
+    F.onClosed(contract({group = "order:A1:2:1", customerName = "Serversprache"}), "done")
+    F.farm(1).draws = 0
+    F.farm(1).fund = F.pick(1, 1, "useful", 1e5)
+    local fund = F.farm(1).fund
+    fund.from, fund.name = "@ak_hm_who_order_2", "Servername"
+    local e = F.entries(1)[1]
+    local text = e.title .. " " .. table.concat(e.lines, " ")
+    check(string.find(text, AK.text("ak_hm_who_order_2"), 1, true) ~= nil and string.find(text, "Servername", 1, true) == nil, "eigene Sprache: " .. text)
+    check(string.find(text, AK.text("ak_hm_fund_pickup"), 1, true) ~= nil, "Hinweis auf den Haendler")
 end
 
 return finish()

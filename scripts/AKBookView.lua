@@ -228,7 +228,7 @@ function V.signature(entries)
         for _, a in ipairs(e.actions or {}) do
             add(a.id) add(a.text) add(a.off)
             for _, option in ipairs(a.options or {}) do
-                add(option.arg) add(option.text) add(option.confirm)
+                add(option.arg) add(option.id) add(option.text) add(option.confirm)
                 for _, sub in ipairs(option.options or {}) do
                     add(sub.arg) add(sub.text)
                 end

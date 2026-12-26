@@ -448,6 +448,12 @@ function AK.argText(v)
             end
         end
         return AK.text(key or "", unpack(values))
+    elseif string.sub(v, 1, 1) == "^" then
+        -- vorgegebener Herdenname: "^<Schluessel der Art>:<Nummer>"
+        local kind, number = string.match(rest, "^([%w_]+):(%d+)$")
+        if kind ~= nil then
+            return AK.text(kind, AK.text("ak_hm_herd_name_" .. number))
+        end
     end
     return v
 end

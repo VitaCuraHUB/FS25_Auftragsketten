@@ -18,6 +18,7 @@ local BIG_GAP = 3           -- Sonderkunde hoechstens alle drei Monate
 local BIG_VALUE = 15000     -- so viel Warenwert braucht der Sonderkunde
 local DEALER_SHARE = 0.15
 local DEALER_MAX = 20000
+local DEALER_MIN = 5000        -- darunter ist es kein Maschinenkauf (Kleinteile)
 local REVIERS = {"acker", "stall", "wald"}
 
 local store = H.store("events")
@@ -140,7 +141,7 @@ local function offer(farmId, t)
     local now = AK.cal.monthNo()
     local group = H.makeGroup("ev", t.id, now, farmId)
     if t.dealer then
-        if MoneyType.SHOP_VEHICLE_BUY == nil then
+        if BuyVehicleData == nil then
             return false
         end
         store.set(farmId, "dealer", now + 1)
@@ -245,13 +246,37 @@ end
 -- Haendlerwochen
 ---------------------------------------------------------------------------------------------------
 
----Server: nach einem Maschinenkauf 15 % Rueckgeld, einmal; zaehlt nicht als Einkommen (MoneyType.OTHER)
-function AK.onVehicleBought(amount, farmId, moneyType)
-    if g_server == nil or MoneyType.SHOP_VEHICLE_BUY == nil or moneyType ~= MoneyType.SHOP_VEHICLE_BUY or amount >= 0
-        or not store.get(farmId, "dealerOn") then
+-- im Laden laufen auch Paletten, BigBags und Sammelartikel ueber denselben Kauf (wie in FS25_Hofwirtschaft unterschieden)
+local GOODS_TYPES = {pallet = true, bigbag = true, treesaplingpallet = true, multipleitempurchase = true}
+
+local function isMachine(v)
+    if type(v) ~= "table" or v.isPallet == true or v.spec_pallet ~= nil or v.spec_bigBag ~= nil
+        or v.spec_multipleItemPurchase ~= nil then
+        return false
+    end
+    local typ = type(v.typeName) == "string" and string.lower(v.typeName) or ""
+    return not GOODS_TYPES[string.match(typ, "([^%.]*)$")]
+end
+
+---Server: nach einem gelungenen Maschinenkauf im Laden 15 % Rueckgeld, einmal; zaehlt nicht als Einkommen (MoneyType.OTHER).
+---Haengt an BuyVehicleData.onBought, darum zaehlen Werkstatt-Umbauten und Mieten nicht.
+function AK.onVehicleBought(data, vehicles, state)
+    if g_server == nil or type(data) ~= "table" or data.leaseVehicle == true or data.isFreeOfCharge == true
+        or state ~= (VehicleLoadingState ~= nil and VehicleLoadingState.OK or 1) then
         return
     end
-    local back = math.min(DEALER_MAX, math.floor(-amount * DEALER_SHARE))
+    local farmId, price = data.ownerFarmId, tonumber(data.price) or 0
+    if farmId == nil or price < DEALER_MIN or not store.get(farmId, "dealerOn") then
+        return
+    end
+    local machine = false
+    for _, v in pairs(type(vehicles) == "table" and vehicles or {}) do
+        machine = machine or isMachine(v)
+    end
+    if not machine then
+        return
+    end
+    local back = math.min(DEALER_MAX, math.floor(price * DEALER_SHARE))
     store.set(farmId, "dealerOn", nil)
     store.set(farmId, "dealer", nil)
     close(farmId)
@@ -259,12 +284,12 @@ function AK.onVehicleBought(amount, farmId, moneyType)
     AK.notifyFarm(farmId, "ak_hm_farm_dealer", "$" .. back)
 end
 
-AK.hookAppend(FSBaseMission, "addMoney", function(mission, amount, farmId, moneyType)
-    local ok, err = pcall(AK.onVehicleBought, amount, farmId, moneyType)
+AK.hookAppend(BuyVehicleData, "onBought", function(data, vehicles, state)
+    local ok, err = pcall(AK.onVehicleBought, data, vehicles, state)
     if not ok then
         AK.log("Fehler beim Haendlerrabatt: %s", tostring(err))
     end
-end, "FSBaseMission.addMoney")
+end, "BuyVehicleData.onBought")
 
 local function entries(farmId)
     local untilMonth = store.get(farmId, "dealer", 0)

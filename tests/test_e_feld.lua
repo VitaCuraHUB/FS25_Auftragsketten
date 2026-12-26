@@ -591,4 +591,18 @@ quality = {}
 sim.hour()
 check(#bigs() == 1 and #gesells(1) == 1, "nichts doppelt nach dem Laden")
 
+-- Gelegenheit und Geschichten: nie ein Fahrzeug statt Lohn
+do
+    world(2, {}, none)
+    AK.settings.vehicleShare, AK.settings.vehicleMaxOffers, AK.settings.vehicleMinValue = 1, 100, 0
+    AK.settings.vehicleReward = true
+    local getPool, roll = AK.getVehiclePool, AK.pickVehicle
+    AK.pickVehicle = function() return {xml = "x.xml", name = "Geraet", price = 100} end
+    local plain = AK.field.makeMulti({farmId = 1, fields = {2}, type = "harvestMission", revier = "acker"})
+    check(plain ~= nil and plain.vehicle ~= nil, "Gegenprobe: gewoehnliche Feldvertraege koennen ein Fahrzeug bringen")
+    local c = AK.hm.fieldContract(1, {group = "ev:harvest:1:1", revier = "acker", type = "harvestMission", customerName = "x"}, "s")
+    check(c ~= nil and c.vehicle == nil, "doppelter Lohn: kein Fahrzeug")
+    AK.pickVehicle, AK.getVehiclePool = roll, getPool
+end
+
 return finish()

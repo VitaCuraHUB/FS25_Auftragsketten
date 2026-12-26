@@ -501,7 +501,7 @@ local function createFrame()
         end
         self.akbPending = {action = a.id, untilTime = g_time + M.WAIT_MS}
         self.akbMessage = nil
-        AK.sendBookAction(a.id, e.key, option.arg)
+        AK.sendBookAction(a.id, e.key, option.id or option.arg)
         self:akbReload()
     end
 

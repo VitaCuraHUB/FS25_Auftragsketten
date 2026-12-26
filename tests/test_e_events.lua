@@ -4,6 +4,12 @@ local check, finish = T.suite()
 local W = dofileFn("hm_welt.lua")
 MoneyType.SHOP_VEHICLE_BUY, MoneyType.OTHER = MoneyType.SHOP_VEHICLE_BUY or "shopBuy", MoneyType.OTHER or "other"
 local H = AK.hm
+---gekauft, wie ihn das Spiel nach dem Laden meldet
+local function buy(price, farmId, vehicle, extra)
+    local data = {price = price, ownerFarmId = farmId}
+    for k, v in pairs(extra or {}) do data[k] = v end
+    BuyVehicleData.onBought(data, {vehicle or {typeName = "tractor"}}, VehicleLoadingState.OK)
+end
 for _, name in ipairs({"bookStory", "bookStall", "bookProject"}) do AK.settings[name] = false end
 W.has(1, "WHEAT", "BARLEY", "FLOUR", "BREAD", "CHEESE", "BUTTER", "EGG", "HONEY", "WOOL", "WOOD", "STONE", "COMPOST", "FIREWOOD",
     "FISH", "CANOLA_OIL", "MILK", "MAIZE", "POTATO")
@@ -53,7 +59,7 @@ for month = 1, 48 do
         end
         W.finish(W.list(1, "ev"))
         AK.special.run(1, "s:events:dealer", "join")
-        AK.onVehicleBought(-100000, 1, MoneyType.SHOP_VEHICLE_BUY)
+        buy(100000, 1)
     end
 end
 check(#starts >= 8, "es passiert regelmaessig etwas: " .. #starts)
@@ -93,12 +99,24 @@ for _, s in ipairs(H.stores) do if s.name == "events" then store = s end end
 store.set(1, "dealer", AK.cal.monthNo() + 1)
 store.set(1, "since", AK.cal.monthNo())
 check(dealerOpen(), "Haendlerwochen stehen im Buch")
-AK.onVehicleBought(-50000, 1, MoneyType.SHOP_VEHICLE_BUY)
+buy(50000, 1)
 check(#spent == 0, "ohne Mitmachen kein Geld")
 local ok = AK.special.run(1, "s:events:dealer", "join")
 check(ok, "mitgemacht")
-AK.onVehicleBought(-200000, 1, MoneyType.SHOP_VEHICLE_BUY)
-AK.onVehicleBought(-200000, 1, MoneyType.SHOP_VEHICLE_BUY)
+-- kein Maschinenkauf: Palette, BigBag, Sammelartikel, Kleinteil, Werkstatt, gemietet, Buchung allein
+buy(20000, 1, {isPallet = true})
+buy(20000, 1, {spec_bigBag = {}})
+buy(20000, 1, {typeName = "FS25_Mod.multipleItemPurchase"})
+buy(20000, 1, {typeName = "bigBag"})
+buy(4999, 1)
+buy(20000, 1, nil, {leaseVehicle = true})
+buy(20000, 1, nil, {isFreeOfCharge = true})
+BuyVehicleData.onBought({price = 20000, ownerFarmId = 1}, {{typeName = "tractor"}}, VehicleLoadingState.ERROR)
+g_currentMission:addMoney(-130000, 1, MoneyType.SHOP_VEHICLE_BUY)
+table.remove(spent)
+check(#spent == 0, "kein Rueckgeld ohne echten Maschinenkauf: " .. #spent)
+buy(200000, 1)
+buy(200000, 1)
 check(#spent == 1 and spent[1].amount == 20000 and spent[1].type == MoneyType.OTHER, "einmal 20.000 als sonstiges Geld")
 g_currentMission.addMoney = add
 

@@ -424,7 +424,7 @@ local function addTotalRows(rows, c, farmId, sums)
         local extra = AK.getRepBonus(farmId, c.customer)
         if extra > 0 and sums.bonus > 0 then
             local level = AK.getRepLevel(AK.getRep(farmId, c.customer))
-            add(rows, "text", T("akb_bonus_rep", extra, T("akb_rep_level_" .. level), c.customerName))
+            add(rows, "text", T("akb_bonus_rep", extra, T("akb_rep_level_" .. level), AK.customerName(c)))
         end
     elseif c.state == "active" and label ~= "akb_total_free" then
         add(rows, "amount", T("akb_total_paid"), nil, AK.formatMoney(sums.paid))
@@ -640,7 +640,7 @@ end
 
 local function deliveryRows(c)
     local rows, d = {}, c.delivery
-    add(rows, "text", T("akb_delivery_what", number(d.liters), fillTitle(d.fillType), c.customerName), nil, nil, "white")
+    add(rows, "text", T("akb_delivery_what", number(d.liters), fillTitle(d.fillType), AK.customerName(c)), nil, nil, "white")
     if c.state ~= "offer" then
         add(rows, "row", T("akb_delivery_progress"), T("akb_delivery_progressValue", number(d.delivered), number(d.liters)),
             nil, d.delivered >= d.liters and "good" or nil)
@@ -729,7 +729,7 @@ local function fieldRows(c, farmId, sums)
     local rows = {}
     local months, last = contractSpan(c)
     addNoteRows(rows, c, farmId)
-    add(rows, "row", T("akb_row_customer"), c.customerName)
+    add(rows, "row", T("akb_row_customer"), AK.customerName(c))
     addFieldRows(rows, c)
     add(rows, "row", T(#(c.steps or {}) > 1 and "akb_row_untilAll" or "akb_row_until"), T("akb_monthEnd", monthName(last)))
     if c.state == "offer" then
@@ -843,7 +843,7 @@ local function cancelConfirm(c, farmId, sums)
         table.insert(parts, T("akb_confirm_cancelNoPenalty"))
     end
     if AK.cfg("bookCustomers") then
-        table.insert(parts, T("akb_confirm_cancelRep", c.customerName))
+        table.insert(parts, T("akb_confirm_cancelRep", AK.customerName(c)))
     end
     return table.concat(parts, "\n")
 end
@@ -938,7 +938,7 @@ end
 
 local function deliveryPlace(c)
     local d = c.delivery
-    return {name = c.customerName, stationId = d.stationId, x = d.x, z = d.z}
+    return {name = AK.customerName(c), stationId = d.stationId, x = d.x, z = d.z}
 end
 
 -- Felder, an denen noch etwas zu tun ist
@@ -960,7 +960,7 @@ local function baseEntry(c)
         key = "c" .. c.id,
         title = title,
         listTitle = AKBookView.firstFit("title", title, short),
-        customer = AKBookView.firstFit("customer", c.customerName),
+        customer = AKBookView.firstFit("customer", AK.customerName(c)),
         image = contractImage(c),
         actions = {}
     }
@@ -1193,7 +1193,7 @@ local function doneEntry(c, farmId)
     e.sumColor = not sums.asVehicle and sums.got < 0 and "bad" or nil
     e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
     e.status, e.statusColor = T("akb_status_" .. c.state, monthName(c.closedMonth)), CLOSED_COLOR[c.state]
-    add(rows, "row", T("akb_row_customer"), c.customerName)
+    add(rows, "row", T("akb_row_customer"), AK.customerName(c))
     if c.closeReason ~= "" then
         add(rows, "row", T("akb_row_reason"), AK.argText("@" .. c.closeReason))
     end
@@ -1407,10 +1407,10 @@ local function partRows(rows, c)
     local d = c.delivery or c.lot
     local value = math.floor(d.liters * d.price + 0.5)
     local premium = c.delivery ~= nil and d.premium or c.groupBonus or 0
-    local station = c.ownShop and T("ak_hm_where_shop") or c.customerName
+    local station = c.ownShop and T("ak_hm_where_shop") or AK.customerName(c)
     if c.delivery ~= nil and not c.ownShop then
         local s = AK.trade.getStation(d.stationId)
-        station = s ~= nil and s.name or c.customerName
+        station = s ~= nil and s.name or AK.customerName(c)
     end
     add(rows, "row", T("ak_hm_row_what"), fillTitle(d.fillType))
     if c.delivery ~= nil then
@@ -1426,17 +1426,20 @@ local function partRows(rows, c)
 end
 
 ---ein Eintrag fuer alle Lieferungen einer Gruppe
-local function groupEntry(g, group, contracts, farmId)
+local function groupEntry(g, group, contracts, farmId, choice)
     local first = contracts[1]
     local rows, sum = {}, 0
-    local name = first.customerName
+    local name = AK.customerName(first)
     local text = customerText(first, g)
     if text ~= nil then
         add(rows, "text", text, nil, nil, "white")
     end
     local herd = herdFor(farmId, contracts)
     if herd ~= nil then
-        add(rows, "text", T("ak_hm_herd_line", herd))
+        add(rows, "text", T("ak_hm_herd_line", AK.argText(herd)))
+    end
+    if #contracts > 1 then
+        add(rows, "text", T(#contracts == 2 and "ak_hm_needBoth" or "ak_hm_needAll"), nil, nil, "white")
     end
     for i, c in ipairs(contracts) do
         if i > 1 then
@@ -1447,8 +1450,11 @@ local function groupEntry(g, group, contracts, farmId)
     add(rows, "total", T("ak_hm_total"), nil, AK.formatMoney(sum), "good")
     local due = first.delivery ~= nil and first.delivery.dueMonth or first.lot.dueMonth
     add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(due)))
-    if g ~= nil and g.kind == "order" then
+    if choice then
         add(rows, "text", T("ak_hm_or"))
+    end
+    if first.delivery ~= nil then
+        add(rows, "text", T("ak_hm_noCost"))
     end
     local places = {}
     for _, c in ipairs(contracts) do
@@ -1458,7 +1464,7 @@ local function groupEntry(g, group, contracts, farmId)
     end
     local off = playerOff(farmId)
     local title = markTitle(first.revier, name)
-    local button = {id = "special", text = T("akb_btn_accept"), options = {{arg = 1, text = T("akb_btn_accept")}}}
+    local button = {id = "special", text = T("akb_btn_accept"), options = {{arg = 1, id = "accept", text = T("akb_btn_accept")}}}
     if off ~= nil then
         button.off, button.offKey = T(off), off
     end
@@ -1493,10 +1499,10 @@ local function providerEntry(p)
     for _, b in ipairs(p.buttons) do
         if b.options ~= nil and #b.options > 0 then
             for _, o in ipairs(b.options) do
-                table.insert(options, {arg = #options + 1, text = AK.special.text(o.text), confirm = b.confirm})
+                table.insert(options, {arg = #options + 1, id = o.id, text = AK.special.text(o.text), confirm = b.confirm})
             end
         else
-            table.insert(options, {arg = #options + 1, text = AK.special.text(b.text), confirm = b.confirm})
+            table.insert(options, {arg = #options + 1, id = b.id, text = AK.special.text(b.text), confirm = b.confirm})
         end
         table.insert(buttons, b)
     end
@@ -1530,10 +1536,14 @@ local function specialEntries(farmId, contracts)
             table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, entry = singleEntry(c, farmId)})
         end
     end
+    local orders = 0
+    for _, group in ipairs(order) do
+        orders = orders + (bundles[group].g.kind == "order" and 1 or 0)
+    end
     for _, group in ipairs(order) do
         local b = bundles[group]
         table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id, isOrder = b.g.kind == "order",
-            entry = groupEntry(b.g, group, b.contracts, farmId)})
+            entry = groupEntry(b.g, group, b.contracts, farmId, orders > 1 and b.g.kind == "order")})
     end
     for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
         table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, entry = providerEntry(p)})
@@ -1565,7 +1575,7 @@ local function specialEntries(farmId, contracts)
         local label = T(AK.specialShowAll and "ak_hm_btn_less" or "ak_hm_btn_more")
         table.insert(entries, {key = "s:ui:fold", title = title, listTitle = title, sum = "", customer = "", duration = "",
             status = "", rows = {{kind = "text", c1 = T("ak_hm_moreHint")}},
-            actions = {{id = "special", text = label, options = {{arg = 1, text = label}}}}, marks = {fields = {}, places = {}}})
+            actions = {{id = "special", text = label, options = {{arg = 1, id = "fold", text = label}}}}, marks = {fields = {}, places = {}}})
     end
     return entries
 end
@@ -1831,7 +1841,7 @@ local DUE_STEP = {ready = true, queued = true, running = true, finished = true}
 local KIND_NAME = {evening = true, prep = true, season = true, grass = true, multi = true}
 
 local function stepLine(c, st, farmId)
-    local name = c.customerName
+    local name = AK.customerName(c)
     if KIND_NAME[c.kind] then
         local kind = T(c.shared and "akb_offen_kind_shared" or "akb_offen_kind_" .. c.kind)
         name = name ~= "" and kind .. ", " .. name or kind
@@ -1872,7 +1882,7 @@ function AK.getMonthOpen(farmId)
                 local d = c.delivery
                 local open = d.liters - d.delivered
                 if d.dueMonth == now and open >= 1 then
-                    table.insert(list, {text = T("akb_offen_delivery", fillTitle(d.fillType), c.customerName, number(open)),
+                    table.insert(list, {text = T("akb_offen_delivery", fillTitle(d.fillType), AK.customerName(c), number(open)),
                         folge = T("akb_offen_premium", AK.formatMoney(d.premium)), ort = T("akb_offen_ort_active")})
                 end
             elseif c.toll == nil then

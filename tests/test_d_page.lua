@@ -392,4 +392,10 @@ AK.tollShowAll = true
 AK.callModules("onDeleteMap")
 check(AK.tollShowAll == false, "Karte weg: wieder eingeklappt")
 
+---------------------------------------------------------------- Besonderes: gesendet wird die Kennung, nie die Position
+wait(9000)
+sentBefore = sent()
+frame:akbPress({key = "s:x:y"}, {id = "special", text = "Mitmachen", options = {{arg = 1, id = "half:a:WOOD", text = "Holz"}}})
+check(sent() == sentBefore + 1 and F.sent[sent()][3] == "half:a:WOOD", "Kennung gesendet: " .. tostring(F.sent[sent()][3]))
+
 return finish()

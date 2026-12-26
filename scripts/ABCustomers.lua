@@ -249,7 +249,7 @@ function trade.addResult(farmId, c, fulfilled)
     AK.markDirty()
     local level = AK.getRepLevel(after)
     if level ~= AK.getRepLevel(before) then
-        AK.notifyFarm(farmId, "akb_farm_rep", c.customerName, "@akb_rep_level_" .. level)
+        AK.notifyFarm(farmId, "akb_farm_rep", AK.customerArg(c), "@akb_rep_level_" .. level)
     end
 end
 

@@ -59,7 +59,7 @@ end
 local function nameOf(c)
     local title = AK.getContractTitle(c, 60)
     if c.customerName ~= nil and c.customerName ~= "" then
-        return title .. " (" .. c.customerName .. ")"
+        return title .. " (" .. AK.customerName(c) .. ")"
     end
     return title
 end

@@ -115,7 +115,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 local function loadSpecs(item)
-    if StoreItemUtil ~= nil and StoreItemUtil.loadSpecsFromXML ~= nil then
+    if item.specs == nil and StoreItemUtil ~= nil and StoreItemUtil.loadSpecsFromXML ~= nil then
         pcall(StoreItemUtil.loadSpecsFromXML, item)
     end
     return item.specs or {}
@@ -280,8 +280,9 @@ local function fits(farmId, v, own, st, recent, pool)
     return false
 end
 
----alle passenden Funde eines Fachs in dieser Stufe fuer einen Abschluss dieses Werts
-function F.candidates(farmId, tierName, fachName, value, cond)
+---Fahrzeuge eines Fachs, deren Preis ueberhaupt in den Rahmen passen kann (ohne eine Fahrzeugdatei zu lesen), und die
+---volle Pruefung dazu: liefert den Fund oder nil
+local function prepare(farmId, tierName, fachName, value, cond)
     local tier, st = TIERS[RANK[tierName]], F.farm(farmId)
     local set = FACH_BY_NAME[fachName].set
     local hi = tier.ratio ~= nil and math.min(tier.hi, tier.ratio * value) or tier.hi
@@ -292,33 +293,53 @@ function F.candidates(farmId, tierName, fachName, value, cond)
     for _, brand in ipairs(st.brands) do
         recent[brand] = true
     end
+    local function worthOf(part)
+        local worth = F.usedValue(part.item, part.price, cond)
+        return worth or math.floor(part.price), worth ~= nil
+    end
     local list = {}
     for _, v in ipairs(pool) do
         local inFach = false
         for c in pairs(v.cats) do
             inFach = inFach or set[c] == true
         end
-        local header = nil
-        if inFach then
-            header = fits(farmId, v, own, st, recent, pool)
-        end
-        if header ~= nil then
-            local parts = {v, header or nil}
-            local total, new, used = 0, 0, true
-            local values = {}
-            for i, part in ipairs(parts) do
-                local worth = F.usedValue(part.item, part.price, cond)
-                used = used and worth ~= nil
-                values[i] = worth or math.floor(part.price)
-                total, new = total + values[i], new + part.price
-            end
-            if total >= tier.lo and total <= hi and (tierName ~= "legend" or new <= LEGEND_NEW_MAX) then
-                table.insert(list, {parts = parts, values = values, value = total, used = used})
+        if inFach and (tierName ~= "legend" or v.price <= LEGEND_NEW_MAX) then
+            local worth = worthOf(v)
+            -- ein Vorsatz (nur bei SELF) hebt den Wert noch: nach unten erst dann pruefen
+            if worth <= hi and (worth >= tier.lo or SELF[mainCategory(v.item)]) then
+                table.insert(list, v)
             end
         end
     end
-    table.sort(list, function(a, b) return a.parts[1].item.xmlFilename < b.parts[1].item.xmlFilename end)
-    return list
+    table.sort(list, function(a, b) return a.item.xmlFilename < b.item.xmlFilename end)
+    local function check(v)
+        local header = fits(farmId, v, own, st, recent, pool)
+        if header == nil then
+            return nil
+        end
+        local parts = {v, header or nil}
+        local total, new, used, values = 0, 0, true, {}
+        for i, part in ipairs(parts) do
+            local worth, known = worthOf(part)
+            used, values[i] = used and known, worth
+            total, new = total + worth, new + part.price
+        end
+        if total >= tier.lo and total <= hi and (tierName ~= "legend" or new <= LEGEND_NEW_MAX) then
+            return {parts = parts, values = values, value = total, used = used}
+        end
+        return nil
+    end
+    return list, check
+end
+
+---alle passenden Funde eines Fachs in dieser Stufe fuer einen Abschluss dieses Werts
+function F.candidates(farmId, tierName, fachName, value, cond)
+    local list, check = prepare(farmId, tierName, fachName, value, cond)
+    local out = {}
+    for _, v in ipairs(list) do
+        table.insert(out, check(v))
+    end
+    return out
 end
 
 ---Reihenfolge der Faecher: aus dem Beutel zuerst die andere Seite als zuletzt, dann der Rest, dann die schon gezogenen
@@ -373,13 +394,28 @@ local function takeFund(farmId, draw, st, fachName, tierName, c, cond)
         side = side, from = "", loading = false}
 end
 
+---ein zufaelliger passender Fund: in fester Zufallsfolge pruefen, der erste passende zaehlt. Alle passenden sind gleich
+---wahrscheinlich, gelesen werden nur wenige Fahrzeugdateien
+local function pickOne(farmId, draw, tierName, fachName, value, cond)
+    local list, check = prepare(farmId, tierName, fachName, value, cond)
+    for n = #list, 1, -1 do
+        local i = pickIndex(farmId, draw, "geraet" .. tierName .. fachName .. n, n)
+        local found = check(list[i])
+        if found ~= nil then
+            return found
+        end
+        list[i] = list[n]
+    end
+    return nil
+end
+
 ---erster Fund in dieser Faecher-Folge, die Stufen von oben nach unten; nil = in keinem Fach
 local function pickFrom(farmId, draw, order, topRank, bottomRank, value, cond)
     for _, fachName in ipairs(order) do
         for rank = topRank, bottomRank, -1 do
-            local list = F.candidates(farmId, TIERS[rank].name, fachName, value, cond)
-            if #list > 0 then
-                return fachName, TIERS[rank].name, list[pickIndex(farmId, draw, "geraet", #list)]
+            local found = pickOne(farmId, draw, TIERS[rank].name, fachName, value, cond)
+            if found ~= nil then
+                return fachName, TIERS[rank].name, found
             end
         end
     end
@@ -456,7 +492,7 @@ function F.onClosed(c, state)
         return
     end
     handled[c] = true
-    occasion(c.farmId, F.contractValue(c), c.customerName, "legend")
+    occasion(c.farmId, F.contractValue(c), AK.customerArg(c), "legend")
 end
 
 function F.onGroupDone(farmId, group, sum)
@@ -502,7 +538,7 @@ local function draw(farmId, p)
         fund.from = p.name
         st.fund = fund
         dirty = true
-        AK.notify(farmId, "ak_hm_notify_fund", shortName(fund.name, 36))
+        AK.notify(farmId, "ak_hm_notify_fund", shortName(fund.name, 28))
         AK.log("Fund fuer Hof %d: %s (%s, Wert %d EUR)", farmId, fund.name, fund.tier, fund.value)
     end
 end
@@ -688,7 +724,7 @@ function F.cashOut(farmId)
         return false, "akb_err_unknown"
     end
     st.fund, dirty = nil, true
-    AK.notify(farmId, "ak_hm_notify_fundCash", shortName(fund.name, 46), "$" .. fund.cash)
+    AK.notify(farmId, "ak_hm_notify_fundCash", shortName(fund.name, 36), "$" .. fund.cash)
     AK.log("Fund abgeloest: %s, Hof %d, %d EUR", fund.name, farmId, fund.cash)
     return true
 end
@@ -703,12 +739,19 @@ function F.entries(farmId)
     if fund == nil then
         return {}
     end
-    local from = fund.from ~= "" and fund.from or AK.text("ak_hm_fund_neighbor")
+    local from = fund.from ~= "" and AK.argText(fund.from) or AK.text("ak_hm_fund_neighbor")
+    -- Name aus dem eigenen Shop (Sprache dieses PCs), sonst der gespeicherte
+    local names = {}
+    for _, file in ipairs(fund.files) do
+        local part = g_storeManager ~= nil and g_storeManager:getItemByXMLFilename(file) or nil
+        table.insert(names, part ~= nil and AK.getVehicleName(part) or nil)
+    end
+    local name = #names == #fund.files and table.concat(names, " + ") or fund.name
     local lines = {}
     if fund.tier == "legend" then
         table.insert(lines, AK.text("ak_hm_fund_textLegend", from))
     else
-        table.insert(lines, AK.text("ak_hm_fund_text", from, fund.name))
+        table.insert(lines, AK.text("ak_hm_fund_text", from, name))
     end
     table.insert(lines, fund.used and AK.text("ak_hm_fund_used", tostring(fund.age), tostring(fund.hours)) or AK.text("ak_hm_fund_new"))
     table.insert(lines, AK.text("ak_hm_fund_gift", AK.formatMoney(fund.cash)))
@@ -717,12 +760,13 @@ function F.entries(farmId)
     if fund.loading then
         table.insert(lines, AK.text("ak_hm_fund_waiting"))
     else
+        table.insert(lines, AK.text("ak_hm_fund_pickup"))
         buttons = {{id = "claim", text = AK.text("ak_hm_fund_claim")},
             {id = "cashOut", text = AK.text("ak_hm_fund_cashOut", AK.formatMoney(fund.cash)),
                 confirm = AK.text("ak_hm_fund_confirm", AK.formatMoney(fund.cash))}}
     end
     local item = g_storeManager ~= nil and g_storeManager:getItemByXMLFilename(fund.files[1]) or nil
-    return {{key = "fund", revier = fund.side, title = AK.text("ak_hm_fund_title", fund.name), lines = lines, buttons = buttons,
+    return {{key = "fund", revier = fund.side, title = AK.text("ak_hm_fund_title", name), lines = lines, buttons = buttons,
         image = item ~= nil and item.imageFilename or nil}}
 end
 
@@ -948,7 +992,10 @@ function ABFundEvent:writeStream(streamId, connection)
         local fund = st.fund
         streamWriteBool(streamId, fund ~= nil)
         if fund ~= nil then
-            streamWriteString(streamId, convertName("convertToNetworkFilename", fund.files[1]))
+            streamWriteUInt8(streamId, #fund.files)
+            for _, file in ipairs(fund.files) do
+                streamWriteString(streamId, convertName("convertToNetworkFilename", file))
+            end
             for _, name in ipairs(FUND_STRINGS) do
                 streamWriteString(streamId, fund[name])
             end
@@ -977,8 +1024,10 @@ function ABFundEvent:readStream(streamId, connection)
         local farmId = streamReadUInt8(streamId)
         local st = {marks = {}}
         if streamReadBool(streamId) then
-            local file = convertName("convertFromNetworkFilename", streamReadString(streamId))
-            local fund = {files = {file}}
+            local fund = {files = {}}
+            for i = 1, streamReadUInt8(streamId) do
+                fund.files[i] = convertName("convertFromNetworkFilename", streamReadString(streamId))
+            end
             for _, name in ipairs(FUND_STRINGS) do
                 fund[name] = streamReadString(streamId)
             end

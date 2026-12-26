@@ -855,7 +855,7 @@ local function updateProgress(c)
         d.harvest = harvest
         AK.touchProgress(c)
         if news == "half" then
-            trade.notifyParties(c, "akb_farm_deliveryHalf", c.customerName)
+            trade.notifyParties(c, "akb_farm_deliveryHalf", AK.customerArg(c))
         end
     end
 end
@@ -947,7 +947,7 @@ AK.registerModule("lieferungen", {
         end
         if c.kind == "delivery" and not c.shared and state == "done" then
             AK.notifyFarm(c.farmId, "akb_farm_delivered", g_i18n:formatNumber(c.delivery.liters, 0), trade.getWareTitle(c),
-                c.customerName, "$" .. c.bonus)
+                AK.customerArg(c), "$" .. c.bonus)
         end
     end,
     onFarmDeleted = function(farmId)
@@ -979,7 +979,7 @@ local function getAcceptButton(c, farmId)
     elseif c.delivery.special then
         return {id = "accept", arg = 0}     -- eigene Plaetze, ohne Ruf-Grenze
     elseif not allowed then
-        local off, offArgs = AK.getRepOff(c.customerName, missing)
+        local off, offArgs = AK.getRepOff(AK.customerName(c), missing)
         return {id = "accept", arg = 0, off = off, offArgs = offArgs}
     elseif running >= AK.cfg("maxActiveDeliveries") then
         return {id = "accept", arg = 0, off = "akb_off_limit", offArgs = {running}}

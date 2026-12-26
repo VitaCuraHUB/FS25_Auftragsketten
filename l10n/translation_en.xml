@@ -468,19 +468,23 @@
         <text name="ak_hm_row_amount" text="How much"/>
         <text name="ak_hm_row_money" text="Money"/>
         <text name="ak_hm_liters" text="%s liters"/>
-        <text name="ak_hm_money" text="%s sales plus %s extra"/>
+        <text name="ak_hm_money" text="%s for the goods, %s extra"/>
         <text name="ak_hm_total" text="Your total"/>
         <text name="ak_hm_where_shop" text="Your farm shop"/>
-        <text name="ak_hm_or" text="If two orders are waiting, you take one of them."/>
+        <text name="ak_hm_or" text="Your choice: accept only one of the two orders."/>
+        <text name="ak_hm_needBoth" text="This order needs both."/>
+        <text name="ak_hm_needAll" text="This order needs all of these."/>
+        <text name="ak_hm_noCost" text="If it does not work out, it costs nothing."/>
+        <text name="ak_hm_fund_pickup" text="After collecting, it is waiting at the dealer."/>
         <text name="ak_hm_after_rent" text="About %s is left after rent"/>
         <text name="ak_hm_herd_line" text="Also for %s"/>
         <text name="ak_hm_more" text="%s more"/>
-        <text name="ak_hm_moreHint" text="The most important entries are on top. Nothing here expires with a penalty."/>
+        <text name="ak_hm_moreHint" text="The most important ones are on top. Missing one costs nothing."/>
         <text name="ak_hm_btn_more" text="Show more"/>
         <text name="ak_hm_btn_less" text="Show less"/>
         <text name="ak_hm_btn_choose" text="Choose"/>
-        <text name="ak_hm_farm_news" text="Something new is waiting under Special."/>
-        <text name="ak_hm_farm_event" text="Someone got in touch today. Look under Special."/>
+        <text name="ak_hm_farm_news" text="Something new for you in the order book under &quot;Special&quot;."/>
+        <text name="ak_hm_farm_event" text="Someone got in touch. See the order book under &quot;Special&quot;."/>
         <text name="ak_hm_farm_done" text="Done: %s. Altogether you earned %s with it."/>
         <text name="ak_hm_done_total" text="Done: %s. Altogether you earned %s with it."/>
         <text name="ak_hm_farm_stage" text="Village fair: stage %s is done, plus %s."/>
@@ -488,7 +492,7 @@
         <text name="ak_hm_farm_autumn" text="Autumn show: %s prizes, %s altogether."/>
         <text name="ak_hm_farm_dealer" text="Dealer weeks: you get %s back."/>
         <text name="ak_hm_ok" text="Done."/>
-        <text name="ak_hm_ok_accepted" text="Accepted. The deliveries are listed under Active."/>
+        <text name="ak_hm_ok_accepted" text="Accepted! Sell the goods at the named place, they count automatically. Progress is shown under Active."/>
         <text name="ak_hm_ok_dealer" text="You are in! Your next machine purchase pays some back."/>
         <text name="ak_hm_ok_gift" text="Good choice. The machine is on its way to your farm."/>
         <text name="ak_hm_ok_named" text="Everyone likes the new name."/>
@@ -630,7 +634,7 @@
         <text name="ak_hm_ev_dealer_on" text="You are in until the end of %s."/>
         <text name="ak_hm_btn_dealer" text="Join"/>
         <text name="ak_hm_title_herds" text="Your herds"/>
-        <text name="ak_hm_invite_text" text="Invite someone to look at your animals. If food, water and straw are full at the turn of the month, there is something in it for you."/>
+        <text name="ak_hm_invite_text" text="Invite a visitor to your animals. If food, water and straw are full at the turn of the month, there is a reward."/>
         <text name="ak_hm_invite_wait" text="%s gets a visitor at the turn of the month. Fill everything up before then."/>
         <text name="ak_hm_invite_opt" text="Invite a visitor: %s"/>
         <text name="ak_hm_rename_opt" text="Change name: %s"/>
@@ -683,7 +687,7 @@
         <text name="ak_hm_gift_title" text="Thanks from the village"/>
         <text name="ak_hm_gift_text" text="Pick one of the two machines."/>
         <text name="ak_hm_btn_gift" text="Pick a machine"/>
-        <text name="ak_hm_fund_confirm" text="Then the machine stays with the customer and you get %s. Really take the money?"/>
+        <text name="ak_hm_fund_confirm" text="You get %s, but not the machine. Really take the money?"/>
         <text name="ak_hm_delivery_premium" text="Bonus when the amount is reached"/>
         <text name="ak_hm_not_before" text="Delivery starts in %s. What you sell earlier does not count."/>
         <text name="ak_hm_confirm_cancelPaid" text="Really cancel this contract?&#xA;&#xA;Work already paid stays paid: %s.&#xA;A running job is stopped and its pay is lost."/>
@@ -699,8 +703,8 @@
         <text name="akb_hm_reason_lapsed" text="Time ran out, which costs nothing."/>
         <text name="akb_hm_reason_ware" text="That product no longer exists."/>
         <text name="ak_hm_fund_claim" text="Collect"/>
-        <text name="ak_hm_fund_cashOut" text="Take %s instead"/>
-        <text name="ak_hm_fund_gift" text="Gift: selling it in the first year only brings %s."/>
+        <text name="ak_hm_fund_cashOut" text="Take money (%s)"/>
+        <text name="ak_hm_fund_gift" text="A gift. If you sell it in the first year, you only get %s."/>
         <text name="ak_hm_fund_neighbor" text="A neighbour"/>
         <text name="ak_hm_fund_title" text="Thank-you: %s"/>
         <text name="ak_hm_fund_text" text="%s is clearing out the shed. As a thank-you, %s is ready for you."/>
@@ -711,10 +715,10 @@
         <text name="ak_hm_fund_waiting" text="The machine is being fetched."/>
         <text name="ak_hm_fund_err_blocked" text="The dealer's yard is full. Please move vehicles away first."/>
         <text name="ak_hm_fund_err_load" text="Fetching it did not work. Please try again."/>
-        <text name="ak_hm_fund_err_missing" text="This machine is no longer available. You can take the money instead."/>
-        <text name="ak_hm_fund_err_role" text="Your farm may not use this machine. You can take the money instead."/>
-        <text name="ak_hm_notify_fund" text="A thank-you for you: %s. Look under &quot;Special&quot;."/>
-        <text name="ak_hm_notify_fundCash" text="Cashed in: %s. You received %s."/>
+        <text name="ak_hm_fund_err_missing" text="This machine is no longer available. Take the money instead."/>
+        <text name="ak_hm_fund_err_role" text="Your farm may not use this machine. Take the money instead."/>
+        <text name="ak_hm_notify_fund" text="A thank-you for you: %s. See the order book under &quot;Special&quot;."/>
+        <text name="ak_hm_notify_fundCash" text="Money instead of the machine: %s. You received %s."/>
         <text name="akb_hm_customer_road" text="The town council"/>
     </texts>
 </l10n>

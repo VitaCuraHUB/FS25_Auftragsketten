@@ -413,8 +413,8 @@ end
 ---------------------------------------------------------------------------------------------------
 
 ---dieser Hof und seine Mitspieler sehen ein neues Angebot erst beim Blick ins Buch: keine Meldung
-local function addOffer(c)
-    if c.kind ~= "season" and AK.getFinalShare(c) == 0 then     -- mit Schlusszahlung bleibt es beim Geld
+local function addOffer(c, noVehicle)
+    if not noVehicle and c.kind ~= "season" and AK.getFinalShare(c) == 0 then     -- mit Schlusszahlung bleibt es beim Geld
         AK.assignChainVehicle(c)    -- beim Saisonvertrag laege der Lohn zu lange zurueck
     end
     AK.addContract(c)
@@ -565,7 +565,7 @@ local function register(c, spec)
     if c.tier == "large" and c.once ~= true and not AK.anyFarmCanTakeLarge(c.customer) then
         c.tier, c.bonusPercent = "medium", AK.getTierBonus("medium")
     end
-    addOffer(c)
+    addOffer(c, spec.noVehicle)
     return c
 end
 
@@ -631,7 +631,8 @@ local function fromFields(spec)
 end
 
 ---Schnittstelle fuer Gesellenstueck und Geschichten: Vertrag bauen und als Angebot ins Buch nehmen, nil = geht gerade nicht.
----spec: farmId (0/nil = alle), steps oder fields (Liste oder Anzahl), finalShare, once, revier, customerName, offerUntil, min, max
+---spec: farmId (0/nil = alle), steps oder fields (Liste oder Anzahl), finalShare, once, revier, customerName, offerUntil, min, max,
+---noVehicle (der Lohn bleibt Geld)
 function feld.makeMulti(spec)
     if g_server == nil or AK.book.broken then
         return nil

@@ -727,6 +727,8 @@ function g_brandManager:getBrandByIndex(i) return self.brands[i] end
 VehiclePropertyState = {OWNED = 1, LEASED = 2, MISSION = 3}
 VehicleLoadingState = {OK = 1, ERROR = 2}
 T.spawned = {}
+BuyVehicleData = {onBought = function() end}
+
 VehicleLoadingData = {}
 local VLD_mt = {__index = VehicleLoadingData}
 function VehicleLoadingData.new() return setmetatable({isValid = false}, VLD_mt) end

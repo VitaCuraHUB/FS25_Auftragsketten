@@ -87,13 +87,15 @@ end
 
 local NAME_KIND = {BEE = "ak_hm_herd_kind_bee", FISH = "ak_hm_herd_kind_pond"}
 
+---Nummer des vorgegebenen Namens
+local function namePick(farmId, uid)
+    return store.get(farmId, "pick:" .. uid, H.hash(farmId, uid) % NAME_COUNT + 1)
+end
+
+---selbst gesetzter Name, sonst der vorgegebene als "^..." (AK.argText uebersetzt ihn auf jedem PC)
 local function herdName(farmId, herd)
-    local own = store.get(farmId, "name:" .. herd.uid)
-    if own ~= nil then
-        return own
-    end
-    local word = AK.text("ak_hm_herd_name_" .. (H.hash(farmId, herd.uid) % NAME_COUNT + 1))
-    return AK.text(NAME_KIND[herd.kind] or "ak_hm_herd_kind_stall", word)
+    return store.get(farmId, "name:" .. herd.uid)
+        or string.format("^%s:%d", NAME_KIND[herd.kind] or "ak_hm_herd_kind_stall", namePick(farmId, herd.uid))
 end
 
 ---Namen der Herden eines Hofs fuer die Seite und Kundentexte: {name, kind, uid}
@@ -331,7 +333,7 @@ local function rename(farmId, id)
     local uid, text = string.match(id, "^name:([^:]+):?(.*)$")
     for _, herd in ipairs(uid ~= nil and herdsOf(farmId) or {}) do
         if herd.uid == uid then
-            text = string.gsub(text, "[%c|@~#%$]", "")
+            text = string.gsub(text, "[%c|@~#%$%^]", "")
             text = string.match(text, "^%s*(.-)%s*$") or ""
             local n = 0
             for first in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
@@ -341,9 +343,8 @@ local function rename(farmId, id)
                 end
             end
             if n == 0 then
-                local pick = (store.get(farmId, "pick:" .. uid, H.hash(farmId, uid) % NAME_COUNT + 1) % NAME_COUNT) + 1
-                store.set(farmId, "pick:" .. uid, pick)
-                text = AK.text(NAME_KIND[herd.kind] or "ak_hm_herd_kind_stall", AK.text("ak_hm_herd_name_" .. pick))
+                store.set(farmId, "pick:" .. uid, namePick(farmId, uid) % NAME_COUNT + 1)
+                text = nil
             end
             store.set(farmId, "name:" .. uid, text)
             return true, "ak_hm_ok_named"

@@ -810,19 +810,6 @@ function ABSpecialActionEvent:run(connection)
     end
 end
 
----Kennung des arg-ten Knopfs eines Eintrags, wie ihn dieser PC kennt
-local function buttonId(key, arg)
-    if string.sub(key, 1, 2) == "b:" then
-        return "accept"
-    end
-    for _, e in ipairs(S.getEntries(g_currentMission:getFarmId())) do
-        if e.key == key then
-            return S.buttonIds(e)[arg]
-        end
-    end
-    return nil
-end
-
 local function sendSpecial(key, id)
     if g_server ~= nil then
         local ok, textKey, args = answerRequest(handleSpecial, nil, g_currentMission:getFarmId(),
@@ -835,17 +822,15 @@ local function sendSpecial(key, id)
     end
 end
 
----Knopf unter "Besonderes": "name:..." fragt erst nach dem neuen Namen, leer = der naechste aus der Liste
-function S.send(key, arg)
+---Knopf unter "Besonderes". id = die Kennung, wie sie beim Aufbau der Seite dastand; gilt sie nicht mehr, sagt der
+---Server ab. "name:..." fragt erst nach dem neuen Namen, leer = der naechste aus der Liste
+function S.send(key, id)
     if key == "s:ui:fold" then      -- nur die Anzeige an diesem PC
         AK.specialShowAll = not AK.specialShowAll
         AKBookMenu.onResult(true, "", 0)
         return
     end
-    local id = buttonId(key, arg)
-    if id == nil then
-        return
-    end
+    id = tostring(id)
     if string.sub(id, 1, 5) == "name:" and TextInputDialog ~= nil and TextInputDialog.show ~= nil then
         local ok = pcall(TextInputDialog.show, function(text, confirmed)
             if confirmed then
@@ -860,13 +845,14 @@ function S.send(key, arg)
     sendSpecial(key, id)
 end
 
----Wunsch des Spielers an diesem PC. key = "c<id>", arg = Nummer des Schritts oder nil. Die Antwort kommt immer ueber AKBookMenu.onResult.
+---Wunsch des Spielers an diesem PC. key = "c<id>", arg = Nummer des Schritts oder nil; bei "Besonderes" (key "b:", "s:")
+---die Kennung der Wahl. Die Antwort kommt immer ueber AKBookMenu.onResult.
 function AK.sendBookAction(action, key, arg)
-    arg = AK.toRange("u16", arg)
     if string.match(key, "^[bs]:") then
         S.send(key, arg)
         return
     end
+    arg = AK.toRange("u16", arg)
     if g_server ~= nil then
         local ok, textKey, args = answerRequest(handleRequest, nil, g_currentMission:getFarmId(),
             g_currentMission.playerNickname or "", action, key, arg)

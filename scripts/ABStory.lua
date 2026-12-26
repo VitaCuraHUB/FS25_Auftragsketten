@@ -679,7 +679,7 @@ function H.fieldContract(farmId, spec, salt)
             break
         end
         local ok, c = pcall(AK.field.makeMulti, {farmId = farmId, fields = {fieldId}, type = spec.type, revier = spec.revier,
-            customerName = spec.customerName, offerUntil = AK.cal.monthNo() + 1})
+            customerName = spec.customerName, offerUntil = AK.cal.monthNo() + 1, noVehicle = true})
         if ok and c ~= nil then
             c.kind, c.tier, c.forFarmId = "prep", "small", farmId      -- ohne Ruf-Huerde
             c.group, c.revier = spec.group, spec.revier
@@ -1051,6 +1051,19 @@ function H.titleKey(g)
         return "ak_hm_ev_title_" .. g.id
     end
     return "ak_hm_who_" .. g.kind
+end
+
+local NAMED = {story = true, order = true, ev = true, first = true, wood = true, shop = true, pack = true, proj = true,
+    mark = true}
+
+---Kundenname als Textargument: bei unseren Gruppen der Schluessel, den jeder PC selbst uebersetzt
+function AK.customerArg(c)
+    local g = H.parseGroup(c.group)
+    return g ~= nil and NAMED[g.kind] and "@" .. H.titleKey(g) or c.customerName
+end
+
+function AK.customerName(c)
+    return AK.argText(AK.customerArg(c))
 end
 
 H.groupHooks = {}      -- Art -> fn(c, group, g, ok, sum): eigene Abrechnung statt der Meldung hier (ABEvents, ABProject)
