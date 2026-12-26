@@ -16,6 +16,30 @@ local ROOT = "auftragsketten"
 AK.loadFailed = false   -- true: das Buch ist nicht sicher geladen, AKMain.lua speichert es dann nicht
 
 ---------------------------------------------------------------------------------------------------
+-- Eigene Knoten der Module: auftragsketten.<name>
+---------------------------------------------------------------------------------------------------
+
+AK.saveNodes = {}       -- {name, node} in der Reihenfolge der Anmeldung
+
+---node = {save = function(xmlFile, key), load = function(xmlFile, key), clear = function(farmId)}
+---save und load laufen nach dem Buch (load nur, wenn der Knoten in der Datei steht). clear(farmId) raeumt einen
+---geloeschten Hof weg, clear() ohne Hof alles (vor dem Laden und beim Kartenwechsel). Alte Fassungen ueberlesen die Knoten.
+function AK.registerSaveNode(name, node)
+    table.insert(AK.saveNodes, {name = name, node = node})
+end
+
+local function callNodes(fnName, ...)
+    for _, entry in ipairs(AK.saveNodes) do
+        if entry.node[fnName] ~= nil then
+            local ok, err = pcall(entry.node[fnName], ...)
+            if not ok then
+                AK.log("Warnung: Knoten %s, %s: %s", entry.name, fnName, tostring(err))
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------------------------------
 -- Felder schreiben und lesen
 ---------------------------------------------------------------------------------------------------
 
@@ -198,6 +222,12 @@ local function writeFile(xml)
         setXMLFloat(xml, element .. "#f", f)
         i = i + 1
     end
+    for _, entry in ipairs(AK.saveNodes) do
+        local ok, err = pcall(entry.node.save, xml, ROOT .. "." .. entry.name)
+        if not ok then
+            AK.log("Warnung: Knoten %s nicht gespeichert: %s", entry.name, tostring(err))
+        end
+    end
 end
 
 ---AK.book nach dir schreiben (Ordner des Spielstands). false = nicht geschrieben, Grund steht im Log
@@ -255,6 +285,15 @@ local function readBook(xml)
     AK.rebuildOrder(book)
     readSingles(xml)
     AK.book = book
+    for _, entry in ipairs(AK.saveNodes) do
+        local key = ROOT .. "." .. entry.name
+        if hasXMLProperty(xml, key) then
+            local ok, err = pcall(entry.node.load, xml, key)
+            if not ok then
+                AK.log("Warnung: Knoten %s nicht gelesen: %s", entry.name, tostring(err))
+            end
+        end
+    end
     AK.log("Auftragsbuch geladen: %d Vertraege, %d erledigte", countContracts(book))
     return dropped
 end
@@ -285,6 +324,7 @@ local loadDir = nil     -- Ordner, aus dem das Buch kam
 ---AK.book aus dir lesen, sonst alte Datei umwandeln. false = Fehler; keine Datei ist kein Fehler
 function AK.loadBook(dir)
     loadDir = dir
+    callNodes("clear")
     if fileExists(dir .. "/" .. FILE) then
         local ok, dropped = loadFile(dir .. "/" .. FILE, readBook)
         if ok and dropped > 0 then
@@ -318,7 +358,11 @@ AK.hookAppend(FSCareerMissionInfo, "saveToXMLFile", function()
 end, "FSCareerMissionInfo.saveToXMLFile")
 
 AK.registerModule("Spielstand", {
+    onFarmDeleted = function(farmId)
+        callNodes("clear", farmId)
+    end,
     onDeleteMap = function()
         loadDir = nil
+        callNodes("clear")
     end
 })

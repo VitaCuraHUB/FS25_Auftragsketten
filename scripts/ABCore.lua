@@ -158,6 +158,8 @@ AK.SCHEMA = {
         F("tollTotal", "i32", S, N, nil, {"str"}),                  -- Fabriken der Karte: verarbeitete Liter je Gebaeude, alle Hoefe
         F("tollFarm", "i32", S, N, nil, {"u8", "str"}),             -- tollFarm[farmId][Gebaeude] = Liter
         F("rules", "u16", S, NO),                                   -- nach welchen Regeln die offenen Angebote stehen (AK.OFFER_RULES)
+        F("done", "i32", S, NO, nil, {"u8", "str"}),                -- done[farmId][Ware oder "group:factory"] = Monat des letzten Abschlusses
+        F("groups", "i32", S, NO, nil, {"u8", "str"}),              -- groups[farmId][Gruppe#Teil] = gezahlt; -1 offen, -2 verloren
         F("broken", "bool", NO, N)                                  -- der Spielstand des Buchs war nicht lesbar, alles ruht
     },
     contract = {
@@ -190,7 +192,21 @@ AK.SCHEMA = {
         F("delivery", "record", S, N, "delivery"),
         F("parties", "list", S, N, "party"),
         F("lot", "record", S, N, "lot"),
-        F("toll", "record", S, N, "toll")
+        F("toll", "record", S, N, "toll"),
+        -- Besondere Vertraege (Geschichten, Pakete, Gelegenheiten, Feld): leer = gewoehnlicher Vertrag
+        F("group", "str", S, N),                -- zusammengehoerige Vertraege, je Ausgabe ein eigener Name
+        F("chapter", "u8", S, N),               -- Kapitel oder Teil der Gruppe, 0 = keins
+        F("revier", "str", S, N),               -- acker stall wald zusammen, "" = keine Marke
+        F("groupBonus", "i32", S, N),           -- Bonus, wenn die Gruppe ganz fertig ist (zahlt, wer die Gruppe fuehrt)
+        F("occasion", "str", S, N),             -- Gelegenheit, "" = keine
+        F("bonusFix", "i32", S, N),             -- feste Praemie statt Prozenten, 0 = nach Ruf
+        F("bonusCapShare", "f32", S, N),        -- Praemie hoechstens so viel Prozent des Warenwerts, 0 = kein Deckel
+        F("notBefore", "u16", S, N),            -- Verkaeufe zaehlen erst ab diesem Monat (monthNo)
+        F("once", "bool", S, N),                -- gibt es je Hof nur einmal
+        F("months", "u8", S, N),                -- eigene Frist in Monaten, 0 = wie ueblich
+        F("ownShop", "bool", S, N),             -- zaehlt Verkaeufe an den eigenen Verkaufsstellen des Hofs
+        F("finalShare", "f32", S, N),           -- Schlusszahlung in Prozent (Feldvertraege)
+        F("quality", "f32", S, N)               -- Guete (Anbauzusage)
     },
     step = {
         F("type", "str", S, N),                 -- Auftragsart des Spiels, "" = noch offen
@@ -227,7 +243,9 @@ AK.SCHEMA = {
         F("premiumPercent", "u8", S, N),
         F("premium", "i32", S, N),
         F("dueMonth", "u16", S, N),
-        F("harvest", "bool", NO, N)             -- hier laeuft gerade ein Ernteauftrag mit dieser Ware: er bekommt jede Ladung zuerst
+        F("harvest", "bool", NO, N),            -- hier laeuft gerade ein Ernteauftrag mit dieser Ware: er bekommt jede Ladung zuerst
+        F("wareGroup", "str", S, N),            -- field farm factory wood stone, "" = Altbestand, wie field
+        F("special", "bool", S, N)              -- ueber AK.delivery.makeOffer angelegt: eigene Plaetze, eigene Zaehlung
     },
     lot = {                                     -- Los: Festpreis fuer eine ausgeloste Frucht
         F("fillType", "str", S, N),
@@ -345,6 +363,68 @@ function AK.touch(c)
     c.rev = (c.rev or 0) % 65535 + 1
     AK.markDirty()
 end
+
+---------------------------------------------------------------------------------------------------
+-- Gruppen: mehrere Vertraege, die zusammengehoeren
+---------------------------------------------------------------------------------------------------
+
+---Teil einer Gruppe: Kapitel, sonst der Vertrag selbst
+local function partKey(c)
+    return c.group .. "#" .. (c.chapter > 0 and c.chapter or "c" .. c.id)
+end
+
+---Server: Stand eines Teils merken; value = gezahlt, -1 offen, -2 verloren
+function AK.setGroupPart(farmId, c, value)
+    if c.group == "" then
+        return
+    end
+    local groups = AK.book.groups
+    groups[farmId] = groups[farmId] or {}
+    groups[farmId][partKey(c)] = value
+end
+
+---Server: true, wenn jeder Vertrag der Gruppe erfuellt ist und keiner mehr offen steht; dazu die Summe der erfuellten.
+---Teile, die noch nicht angelegt sind, kennt das Buch nicht: den Gruppenbonus setzt, wer die Gruppe fuehrt.
+function AK.groupDone(farmId, group)
+    local open = false
+    for _, c in pairs(AK.book.contracts) do
+        if c.group == group and group ~= "" and (c.farmId == farmId or c.forFarmId == farmId) then
+            open = true
+        end
+    end
+    local count, sum, prefix = 0, 0, group .. "#"
+    for key, value in pairs(AK.book.groups[farmId] or {}) do
+        if string.sub(key, 1, #prefix) == prefix then
+            if value < 0 then
+                open = true
+            else
+                count, sum = count + 1, sum + value
+            end
+        end
+    end
+    return not open and count > 0, sum
+end
+
+AK.registerModule("gruppen", {
+    onContractClosed = function(c, state)
+        if c.group == "" or c.shared then
+            return
+        end
+        local value = -2
+        if state == "done" then
+            value = c.bonus
+            for _, st in ipairs(c.steps) do
+                if st.state == "paid" then
+                    value = value + st.pay
+                end
+            end
+        end
+        AK.setGroupPart(c.farmId, c, value)
+    end,
+    onFarmDeleted = function(farmId)
+        AK.book.groups[farmId] = nil
+    end
+})
 
 ---------------------------------------------------------------------------------------------------
 -- Werte in Meldungen

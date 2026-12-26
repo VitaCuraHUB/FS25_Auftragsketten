@@ -7,13 +7,14 @@ math.randomseed(4711)
 -- geht: S = Spielstand, N = Netz
 local FIELDS = {
     book = "contracts/SN nextId/S monthNo/SN rep/SN sold/S farmSeen/S history/SN "
-        .. "market/SN marketNext/SN marketSince/SN lotDrawn/S tollTotal/SN tollFarm/SN rules/S broken/N",
+        .. "market/SN marketNext/SN marketSince/SN lotDrawn/S tollTotal/SN tollFarm/SN rules/S done/S groups/S broken/N",
     contract = "id/SN rev/N kind/SN shared/SN state/SN farmId/SN forFarmId/SN customer/SN customerName/SN fruit/SN areaHa/SN tier/SN "
         .. "payFactor/SN bonusPercent/SN bonus/SN bonusPaid/S createdMonth/SN offerUntil/SN acceptedMonth/SN acceptedBy/SN closedMonth/SN "
-        .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN lot/SN toll/SN",
+        .. "closeReason/SN vehicle/SN heldMoney/S heldPaid/S steps/SN delivery/SN parties/SN lot/SN toll/SN group/SN chapter/SN revier/SN "
+        .. "groupBonus/SN occasion/SN bonusFix/SN bonusCapShare/SN notBefore/SN once/SN months/SN ownShop/SN finalShare/SN quality/SN",
     step = "type/SN types/SN fieldId/SN group/SN optional/SN state/SN pay/SN farmId/SN by/SN readyMonth/SN dueMonth/SN useLease/SN "
         .. "leaseSize/SN leaseVariant/SN leaseGroup/SN leaseCount/SN leaseCost/SN leaseFiles/S extra/SN uniqueId/S mission/N note/SN",
-    delivery = "stationId/SN x/SN z/SN fillType/SN liters/SN delivered/SN price/SN premiumPercent/SN premium/SN dueMonth/SN harvest/N",
+    delivery = "stationId/SN x/SN z/SN fillType/SN liters/SN delivered/SN price/SN premiumPercent/SN premium/SN dueMonth/SN harvest/N wareGroup/SN special/SN",
     lot = "fillType/SN price/SN percent/SN liters/SN delivered/SN topUp/SN draw/SN sowFrom/SN sowTo/SN harvest/SN dueMonth/SN",
     toll = "stationId/SN name/SN x/SN z/SN products/SN liters/SN delivered/SN done/SN paid/SN dueMonth/SN closing/SN",
     tollProduct = "input/SN output/SN parts/SN",

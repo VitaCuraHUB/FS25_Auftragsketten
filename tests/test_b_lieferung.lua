@@ -208,7 +208,11 @@ offer("WHEAT", 12000, 0.337)
 local third = offer("BREAD", 12000, 1)
 check(AK.runBookAction(1, "accept", key(deliveries("offer")[1]), "Anna", 0), "zweiter Vertrag geht")
 b = button(third, 1)
-check(b.off == "akb_off_limit" and b.offArgs[1] == 2, "dritter Vertrag: Grenze erreicht")
+check(b.off == nil, "0.13.0: drei laufende Vertraege erlaubt")
+AK.settings.maxActiveDeliveries = 2
+b = button(third, 1)
+check(b.off == "akb_off_limit" and b.offArgs[1] == 2, "Grenze erreicht")
+AK.settings.maxActiveDeliveries = 3
 FS25_ServerRules = {ServerRulesRoles = {getRoleOfFarm = function() return {} end, getMode = function() return "block" end, canSell = function() return false end}}
 check(button(third, 1).off == "akb_off_role", "Rolle verbietet den Verkauf: grau")
 FS25_ServerRules = nil

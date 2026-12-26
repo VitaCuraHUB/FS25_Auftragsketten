@@ -4,13 +4,25 @@
 -- Ist die Menge erreicht, kommt die Praemie dazu. Einen Auftrag des Spiels gibt es dahinter nicht.
 --
 -- Der Verkauf selbst zaehlt nur (AK.onSold). Gemeldet, bezahlt und geschlossen wird einmal je Sekunde.
+--
+-- Warengruppen (delivery.wareGroup): field wie immer, farm (Stall und Garten, eigener Platz), factory (Praemie gedeckelt),
+-- wood (ganzjaehrig) und stone (Gemeinde). Was der Hof erzeugt, sagt AK.supply; ohne sie ist alles field.
+-- AK.delivery.makeOffer / addOffer legen Angebote fuer Geschichten, Pakete und Gelegenheiten an (delivery.special).
 
 local AK = Auftragsketten
 local trade = AK.trade
+AK.delivery = AK.delivery or {}
 
 AK.registerDefaults({
     offerDelivery = 2,              -- Angebote je Hof
-    maxActiveDeliveries = 2,        -- laufende Liefervertraege je Hof
+    maxActiveDeliveries = 3,        -- laufende Liefervertraege je Hof, besondere zaehlen nicht mit
+    offerFarm = 1,                  -- eigene Plaetze fuer Stall- und Gartenware, 0 = wie andere Ware
+    deliveryLockMonths = 1,         -- so viele Monate nach einem Abschluss kein neues Angebot derselben Ware, 0 = aus
+    factoryPremiumMax = 4000,       -- hoechste Praemie eines Vertrags mit Fabrikware in Euro, 0 = kein Deckel
+    farmMinLiters = 100,            -- kleinste Menge Stall-, Garten- und Fabrikware
+    farmMinPremium = 400,           -- Stallware: Zuschlag mindestens so viel ...
+    farmMinPremiumShare = 30,       -- ... aber hoechstens so viel Prozent des Warenwerts
+    woodLiters = 4000,              -- Holzlieferung Mai bis Oktober, 0 = keine
     deliveryOfferMonths = 1,        -- Angebot gilt bis Ende des naechsten Monats
     deliveryMonthsSmall = 1,        -- Frist nach dem Annehmen: kleine Vertraege, alle anderen
     deliveryMonths = 2,
@@ -30,6 +42,12 @@ AK.FLOAT_KEYS.deliveryScale4 = true
 
 local TOLERANCE = 1     -- Liter, die am Ende fehlen duerfen (Rundung beim Abladen)
 local WOOD = "WOOD"
+local FACTORY_LOCK = "group:factory"
+local STONE_WARES = {"STONE", "SAND", "CEMENT", "GRAVEL", "GRAVEL_FINE"}
+local WINTER_STONE_WARE = "ROADSALT"
+local STONE_MIN = 2000          -- so viel muss im Lager liegen, damit die Gemeinde fragt
+local FACTORY_SHARE = 0.5       -- Fabrikware: so viel einer Monatserzeugung
+local LOCK_KEEP = 3             -- aeltere Sperren fallen weg
 local NOT_FROM_STABLE = {STRAW = true, WATER = true}    -- liegt im Stall zum Verbrauch, nicht zum Abholen
 
 local progress = {}     -- id -> "changed" oder "half": seit der letzten Sekunde geliefert, dabei die Haelfte geschafft
@@ -39,14 +57,20 @@ local fillDue = false   -- in der naechsten Sekunde Angebote auffuellen
 -- Verkaeufe zaehlen
 ---------------------------------------------------------------------------------------------------
 
----Bucht die Liter beim Vertrag, hoechstens bis zur vereinbarten Menge
+---Verkaufsstelle gehoert dem Hof
+local function ownedBy(station, farmId)
+    local placeable = station ~= nil and station.owningPlaceable or nil
+    return placeable ~= nil and placeable:getOwnerFarmId() == farmId
+end
+
+---Bucht die Liter beim Vertrag, hoechstens bis zur vereinbarten Menge. Gibt die gebuchten Liter zurueck.
 local function count(c, farmId, liters)
     local party = nil
     if c.shared then
         party = trade.getParty(c, farmId)
     end
     if party == nil and c.farmId ~= farmId then
-        return
+        return 0
     end
     local d = c.delivery
     local before = d.delivered
@@ -54,11 +78,25 @@ local function count(c, farmId, liters)
     if party ~= nil then
         party.amount = party.amount + d.delivered - before
     end
-    if before < d.liters / 2 and d.delivered >= d.liters / 2 then
-        progress[c.id] = "half"
-    else
-        progress[c.id] = progress[c.id] or "changed"
+    if d.delivered > before then
+        if before < d.liters / 2 and d.delivered >= d.liters / 2 then
+            progress[c.id] = "half"
+        else
+            progress[c.id] = progress[c.id] or "changed"
+        end
     end
+    return d.delivered - before
+end
+
+---Zaehlt dieser Verkauf fuer den laufenden Vertrag?
+local function matches(c, station, stationId, farmId, fillType)
+    if c.kind ~= "delivery" or c.state ~= "active" or c.delivery.fillType ~= fillType or AK.cal.monthNo() < c.notBefore then
+        return false
+    end
+    if c.ownShop then
+        return c.farmId == farmId and ownedBy(station, farmId)
+    end
+    return c.delivery.stationId == stationId
 end
 
 ---Server, bei jedem Verkauf an einer Verkaufsstelle, beim Abladen also in jedem Bild
@@ -74,10 +112,23 @@ function AK.onSold(station, farmId, fillTypeIndex, liters, pricePerLiter)
 
     AK.lots.onSold(farmId, fillTypeIndex, liters, pricePerLiter)
     local stationId = trade.getStationId(station)
-    for _, c in pairs(AK.book.contracts) do
-        if c.kind == "delivery" and c.state == "active" and c.delivery.fillType == fillType and c.delivery.stationId == stationId then
-            count(c, farmId, liters)
+    -- gewoehnliche Vertraege zaehlen wie immer, besondere bekommen nur, was davon uebrig ist: nie zwei fuer denselben Liter
+    local rest, special = liters, {}
+    for _, id in ipairs(AK.book.order) do
+        local c = AK.getContract(id)
+        if matches(c, station, stationId, farmId, fillType) then
+            if c.delivery.special then
+                table.insert(special, c)
+            else
+                rest = math.min(rest, liters - count(c, farmId, liters))
+            end
         end
+    end
+    for _, c in ipairs(special) do
+        if rest <= 0 then
+            break
+        end
+        rest = rest - count(c, farmId, rest)
     end
 end
 
@@ -162,9 +213,64 @@ local function isWoodSeason()
     return period >= 9 or period <= 2
 end
 
----Waren, die der Hof liefern kann und verkaufen darf: Liste {name, index, liters, stock}, liters = Menge, die zu ihm passt,
----stock = mehr liegt nicht im Lager (nur bei Ware, die allein aus dem Lager kommt).
----forShared: fuer mehrere Hoefe; das Winterholz bekommt jeder Hof fuer sich
+---Ein Liefervertrag dieser Ware ist in den letzten Monaten zu Ende gegangen
+local function isLocked(farmId, key)
+    local lock = AK.cfg("deliveryLockMonths")
+    local month = (AK.book.done[farmId] or {})[key]
+    return lock > 0 and month ~= nil and AK.cal.monthNo() - month < lock
+end
+
+---auf 100 Liter, ab 5.000 auf 1.000
+local function roundWare(liters)
+    local step = liters < 5000 and 100 or 1000
+    return math.floor(liters / step + 0.5) * step
+end
+
+---Was der Hof erzeugt: Stallware, Fabrikware und Steine bekommen ihre Menge aus der eigenen Erzeugung
+local function addProduced(farmId, amounts, stocks, groups)
+    if AK.supply == nil then
+        return
+    end
+    local ok, producers = pcall(AK.supply.getProducers, farmId)
+    if not ok or producers == nil then
+        return
+    end
+    local factory = {}
+    for _, p in ipairs(producers) do
+        local sold = (AK.book.sold[farmId] or {})[p.name]
+        local lastMonth = sold ~= nil and sold.month1 or 0
+        local liters = nil
+        if p.group == "farm" and AK.cfg("offerFarm") > 0 then
+            liters = math.max(p.onHand, lastMonth) * (0.75 + 0.25 * math.random())
+        elseif p.group == "factory" then
+            factory[p.name] = true
+            liters = (p.perMonth > 0 and p.perMonth or lastMonth) * FACTORY_SHARE
+        end
+        if liters ~= nil then
+            liters = roundWare(liters)
+            stocks[p.name], amounts[p.name], groups[p.name] = nil, nil, nil
+            if liters >= AK.cfg("farmMinLiters") then
+                amounts[p.name], groups[p.name] = liters, p.group
+            end
+        end
+    end
+    local wares = {unpack(STONE_WARES)}
+    if AK.cal.isWinter(AK.cal.period()) then
+        table.insert(wares, WINTER_STONE_WARE)
+    end
+    for _, name in ipairs(wares) do
+        local level = AK.supply.onHand(farmId, name)
+        if level >= STONE_MIN and not factory[name] then
+            amounts[name] = math.floor(level * (0.5 + 0.5 * math.random()) / 1000) * 1000
+            amounts[name] = math.max(amounts[name], STONE_MIN)
+            stocks[name], groups[name] = math.floor(level / 1000) * 1000, "stone"
+        end
+    end
+end
+
+---Waren, die der Hof liefern kann und verkaufen darf: Liste {name, index, liters, stock, group}, liters = Menge, die zu ihm passt,
+---stock = mehr liegt nicht im Lager (nur bei Ware, die allein aus dem Lager kommt), group = Warengruppe.
+---forShared: fuer mehrere Hoefe, ohne Gruppen aus der Erzeugung; das Holz bekommt jeder Hof fuer sich
 function trade.getWares(farmId, forShared)
     local amounts = {}
     for _, field in pairs(g_fieldManager.fields) do
@@ -193,18 +299,24 @@ function trade.getWares(farmId, forShared)
             amounts[name] = math.min(stock, math.max(minLiters, level * (0.5 + 0.5 * math.random())))
         end
     end
-    if isWoodSeason() and AK.cfg("winterWoodLiters") > 0 then
-        stocks[WOOD] = nil
-        amounts[WOOD] = nil
+    local groups = {}
+    if not forShared then
+        addProduced(farmId, amounts, stocks, groups)
+    end
+    local woodLiters = AK.cfg(isWoodSeason() and "winterWoodLiters" or "woodLiters")
+    if woodLiters > 0 then
+        stocks[WOOD], amounts[WOOD], groups[WOOD] = nil, nil, nil
         if not forShared then
-            amounts[WOOD] = AK.cfg("winterWoodLiters")
+            amounts[WOOD], groups[WOOD] = woodLiters, "wood"
         end
     end
     local list = {}
     for name, liters in pairs(amounts) do
         local index = g_fillTypeManager:getFillTypeIndexByName(name)
-        if index ~= nil and trade.roleAllowsSale(farmId, index) then
-            table.insert(list, {name = name, index = index, liters = math.min(liters, AK.cfg("deliveryMaxLiters")), stock = stocks[name]})
+        local locked = isLocked(farmId, name) or (groups[name] == "factory" and isLocked(farmId, FACTORY_LOCK))
+        if index ~= nil and not locked and trade.roleAllowsSale(farmId, index) then
+            table.insert(list, {name = name, index = index, liters = math.min(liters, AK.cfg("deliveryMaxLiters")),
+                stock = stocks[name], group = groups[name] or (name == WOOD and "wood") or "field"})
         end
     end
     return list
@@ -278,10 +390,41 @@ end
 ---Praemie in % und Monate Frist, wenn jetzt angenommen wird
 local function getTerms(c)
     local months = AK.cfg(c.tier == "small" and "deliveryMonthsSmall" or "deliveryMonths")
+    if c.delivery.wareGroup == "farm" then
+        months = AK.cfg("deliveryMonths")
+    end
     if c.shared then
         return AK.cfg("sharedDeliveryPremium"), months
     end
-    return AK.cfg("deliveryPremium" .. trade.getLevel(c.forFarmId, c.customer)), months + AK.getRepExtraMonths(c.forFarmId, c.customer)
+    local percent = AK.cfg("deliveryPremium" .. trade.getLevel(c.forFarmId, c.customer))
+    if c.months > 0 then
+        return percent, c.months
+    end
+    return percent, months + AK.getRepExtraMonths(c.forFarmId, c.customer)
+end
+
+---Praemie in Euro und was davon in Prozent des Warenwerts herauskommt
+local function getPremium(c, percent)
+    local d = c.delivery
+    -- erst auf ganze Euro: der Preis hat nach Speichern und Laden winzige Abweichungen
+    local value = math.floor(d.liters * d.price + 0.5)
+    local base = AK.round100(math.floor(d.liters * d.price * percent / 100 + 0.5))
+    local premium = base
+    if c.bonusFix > 0 then
+        premium = c.bonusFix
+    elseif d.wareGroup == "farm" and not d.special then
+        premium = math.max(premium, AK.round100(math.min(AK.cfg("farmMinPremium"), value * AK.cfg("farmMinPremiumShare") / 100)))
+    end
+    if d.wareGroup == "factory" and c.bonusFix == 0 and AK.cfg("factoryPremiumMax") > 0 then
+        premium = math.min(premium, AK.cfg("factoryPremiumMax"))
+    end
+    if c.bonusCapShare > 0 then
+        premium = math.min(premium, AK.round100(value * c.bonusCapShare / 100))
+    end
+    if premium ~= base and value > 0 then
+        percent = math.min(255, math.floor(premium * 100 / value + 0.5))
+    end
+    return premium, percent
 end
 
 ---Solange der Vertrag nur ein Angebot ist, folgen Praemie und Frist dem Ruf und dem Monat. So gilt beim Annehmen genau, was da steht.
@@ -294,13 +437,12 @@ local function updateTerms(c)
     if d.fillType == WOOD then
         d.price = AK.cfg("woodPricePer1000") / 1000
     end
-    -- erst auf ganze Euro: der Preis hat nach Speichern und Laden winzige Abweichungen
-    local premium = AK.round100(math.floor(d.liters * d.price * percent / 100 + 0.5))
-    local dueMonth = AK.cal.monthNo() + months
-    if d.premiumPercent == percent and d.premium == premium and d.dueMonth == dueMonth then
+    local premium, shown = getPremium(c, percent)
+    local dueMonth = math.max(AK.cal.monthNo(), c.notBefore) + months
+    if d.premiumPercent == shown and d.premium == premium and d.dueMonth == dueMonth then
         return false
     end
-    d.premiumPercent, d.premium, d.dueMonth = percent, premium, dueMonth
+    d.premiumPercent, d.premium, d.dueMonth = shown, premium, dueMonth
     return true
 end
 
@@ -327,14 +469,24 @@ end
 
 local function buildOffer(stationInfo, price, ware, farmId)
     local customer = "station:" .. stationInfo.id
-    local liters = farmId ~= nil and getLitersForFarm(ware, farmId, customer) or ware.liters
-    liters = math.floor(liters / 1000 + 0.5) * 1000
+    local liters
+    if ware.group == "farm" or ware.group == "factory" then
+        liters = ware.liters        -- haengt an der Erzeugung, nicht am Ruf
+    else
+        liters = farmId ~= nil and getLitersForFarm(ware, farmId, customer) or ware.liters
+        liters = math.floor(liters / 1000 + 0.5) * 1000
+    end
     local c = {
         kind = "delivery", state = "offer", shared = farmId == nil, forFarmId = farmId or 0,
         customer = customer, customerName = stationInfo.name, tier = getTier(liters), payFactor = 1,
-        offerUntil = AK.cal.monthNo() + AK.cfg("deliveryOfferMonths"),
-        delivery = {stationId = stationInfo.id, x = stationInfo.x, z = stationInfo.z, fillType = ware.name, liters = liters, price = price}
+        offerUntil = AK.cal.monthNo() + AK.cfg("deliveryOfferMonths"), bonusFix = 0, bonusCapShare = 0, notBefore = 0, months = 0,
+        delivery = {stationId = stationInfo.id, x = stationInfo.x, z = stationInfo.z, fillType = ware.name, liters = liters, price = price,
+            wareGroup = ware.group or "field"}
     }
+    -- Steine fragt die Gemeinde an, nicht die Verkaufsstelle
+    if ware.group == "stone" and g_i18n:hasText("akb_hm_customer_road") then
+        c.customerName = AK.text("akb_hm_customer_road")
+    end
     updateTerms(c)
     return c
 end
@@ -356,7 +508,11 @@ function trade.addOffer(wares, farmId)
             local c = offer.c
             -- nur Stellen, bei denen der Hof mit der Praemie nicht schlechter faehrt als mit dem besten Preis der Karte
             local d = c.delivery
-            if d.premium > 0 and offer.price * (1 + d.premiumPercent / 100) >= bestPrice then
+            local enough = offer.price * (1 + d.premiumPercent / 100) >= bestPrice
+            if d.wareGroup == "farm" or d.wareGroup == "factory" then
+                enough = offer.price * d.liters + d.premium >= bestPrice * d.liters
+            end
+            if d.premium > 0 and enough then
                 AK.addContract(c)
                 if c.shared then
                     dropSameOffers(c)
@@ -381,14 +537,25 @@ local function getFarmIds()
     return list
 end
 
-local function countContracts(farmId, state)
+---Gewoehnliche Liefervertraege eines Hofs; filter(c) zaehlt nur die passenden
+local function countContracts(farmId, state, filter)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.kind == "delivery" and not c.shared and c.state == state and c.forFarmId == farmId then
+        if c.kind == "delivery" and not c.shared and not c.delivery.special and c.state == state and c.forFarmId == farmId
+            and (filter == nil or filter(c)) then
             n = n + 1
         end
     end
     return n
+end
+
+local function isFarmWare(c)
+    return c.delivery.wareGroup == "farm"
+end
+
+---Plaetze fuer Feld, Fabrik und Steine; Holz liegt zusaetzlich
+local function isNormalWare(c)
+    return c.delivery.wareGroup ~= "farm" and c.delivery.fillType ~= WOOD
 end
 
 ---Hat der Hof schon ein Holzangebot oder einen laufenden Holzvertrag?
@@ -401,17 +568,55 @@ local function hasWood(farmId)
     return false
 end
 
----Im Winterhalbjahr zuerst das Holz. Gibt zurueck, ob ein Angebot dazukam.
-local function addWoodOffer(farmId)
-    if not isWoodSeason() or hasWood(farmId) then
-        return false
-    end
-    for _, ware in ipairs(trade.getWares(farmId)) do
-        if ware.name == WOOD then
-            return trade.addOffer({ware}, farmId) ~= nil
+---Hoechstens ein Vertrag mit Fabrikware je Hof
+local function hasFactory(farmId)
+    return countContracts(farmId, "offer", function(c) return c.delivery.wareGroup == "factory" end)
+        + countContracts(farmId, "active", function(c) return c.delivery.wareGroup == "factory" end) > 0
+end
+
+local function waresOf(wares, filter)
+    local list = {}
+    for _, ware in ipairs(wares) do
+        if filter(ware) then
+            table.insert(list, ware)
         end
     end
-    return false
+    return list
+end
+
+---Holz extra, Stall- und Gartenware auf eigenem Platz, der Rest wie immer; hat der Hof Fabrikware, ist einer davon dafuer
+local function fillFarmOffers(farmId)
+    local wares = trade.getWares(farmId)
+    if AK.cfg("offerDelivery") > 0 and not hasWood(farmId) then
+        local wood = waresOf(wares, function(w) return w.name == WOOD end)
+        if #wood > 0 then
+            trade.addOffer(wood, farmId)
+        end
+    end
+    for _ = 1, AK.cfg("offerFarm") - countContracts(farmId, "offer", isFarmWare) do
+        if trade.addOffer(waresOf(trade.getWares(farmId), function(w) return w.group == "farm" end), farmId) == nil then
+            break
+        end
+    end
+    local wanted = AK.cfg("offerDelivery")
+    if wanted > 0 and AK.cal.isWinter(AK.cal.period()) then
+        wanted = wanted + AK.cfg("winterExtraOffers")
+    end
+    local free = wanted - countContracts(farmId, "offer", isNormalWare)
+    if free > 0 and not hasFactory(farmId) then
+        local factory = waresOf(wares, function(w) return w.group == "factory" end)
+        if #factory > 0 and trade.addOffer(factory, farmId) ~= nil then
+            free = free - 1
+        end
+    end
+    for _ = 1, free do
+        local rest = waresOf(trade.getWares(farmId), function(w)
+            return w.group ~= "farm" and w.group ~= "factory" and w.name ~= WOOD
+        end)
+        if trade.addOffer(rest, farmId) == nil then
+            break
+        end
+    end
 end
 
 local function fillOffers()
@@ -419,21 +624,113 @@ local function fillOffers()
         return
     end
     for _, farmId in ipairs(getFarmIds()) do
-        local wanted = AK.cfg("offerDelivery")
-        if wanted > 0 and AK.cal.isWinter(AK.cal.period()) then
-            wanted = wanted + AK.cfg("winterExtraOffers")
+        fillFarmOffers(farmId)
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Besondere Angebote (Geschichten, Pakete, Gelegenheiten, Hofladen)
+---------------------------------------------------------------------------------------------------
+
+---Eigene Verkaufsstelle des Hofs, die die Ware nimmt, sonst irgendeine eigene (farmId nil); want bevorzugt
+local function findShop(fillTypeIndex, farmId, want)
+    local found = nil
+    for _, s in ipairs(trade.getStations()) do
+        if s.owned and getPrice(s.station, fillTypeIndex) > 0 and (farmId == nil or ownedBy(s.station, farmId)) then
+            if s.id == want then
+                return s
+            end
+            found = found or s
         end
-        local free = wanted - countContracts(farmId, "offer")
-        -- auch wenn noch alle Plaetze mit Angeboten vom Vormonat belegt sind: sonst kaeme das Holz erst einen Monat spaeter
-        if wanted > 0 and addWoodOffer(farmId) then
-            free = free - 1
+    end
+    return found
+end
+
+---Verkaufsstelle, die die Ware nimmt: die gewuenschte, sonst die mit dem besten Preis
+local function findStation(fillTypeIndex, want)
+    local best, bestPrice = nil, 0
+    for _, s in ipairs(trade.getStations()) do
+        local price = s.owned and 0 or getPrice(s.station, fillTypeIndex)
+        if price > 0 and s.id == want then
+            return s
+        elseif price > bestPrice then
+            best, bestPrice = s, price
         end
-        for _ = 1, free do
-            if trade.addOffer(trade.getWares(farmId), farmId) == nil then
-                break
+    end
+    return best
+end
+
+local function setStation(c, s, fillTypeIndex)
+    local d = c.delivery
+    d.stationId, d.x, d.z, d.price = s.id, s.x, s.z, getPrice(s.station, fillTypeIndex)
+    c.customer = "station:" .. s.id
+    if c.customerName == "" then
+        c.customerName = s.name
+    end
+end
+
+---Angebot nach spec bauen, noch nicht im Buch (AK.delivery.addOffer). nil = Ware oder Verkaufsstelle fehlt.
+---spec = {fillType, liters, stationId, ownShop, bonus, customerName, months, group, chapter, revier, groupBonus, occasion,
+---bonusFix, bonusCapShare, notBefore, once}; bonus und bonusFix = feste Praemie, sonst nach Ruf
+function AK.delivery.makeOffer(spec)
+    local index = spec.fillType ~= nil and g_fillTypeManager:getFillTypeIndexByName(spec.fillType) or nil
+    local liters = math.floor((spec.liters or 0) + 0.5)
+    if index == nil or liters < 1 then
+        return nil
+    end
+    local s
+    if spec.ownShop then
+        s = findShop(index, nil, spec.stationId)
+    else
+        s = findStation(index, spec.stationId)
+    end
+    if s == nil then
+        return nil
+    end
+    local c = {
+        kind = "delivery", state = "offer", shared = false, forFarmId = 0, customerName = spec.customerName or "",
+        tier = getTier(liters), payFactor = 1, offerUntil = AK.cal.monthNo() + AK.cfg("deliveryOfferMonths"),
+        group = spec.group, chapter = spec.chapter, revier = spec.revier, groupBonus = spec.groupBonus, occasion = spec.occasion,
+        bonusFix = math.floor((spec.bonusFix or spec.bonus or 0) + 0.5), bonusCapShare = spec.bonusCapShare,
+        notBefore = spec.notBefore, once = spec.once and true or false, months = spec.months, ownShop = spec.ownShop and true or false,
+        delivery = {fillType = spec.fillType, liters = liters, special = true, wareGroup = spec.fillType == WOOD and "wood" or "field"}
+    }
+    setStation(c, s, index)
+    AK.fillFields(c, "contract")
+    c.id, c.createdMonth = nil, nil       -- vergibt erst das Buch
+    updateTerms(c)
+    return c
+end
+
+---Angebot aus makeOffer fuer den Hof ins Buch. Gibt den Vertrag zurueck, nil = geht fuer diesen Hof nicht
+function AK.delivery.addOffer(farmId, c)
+    if c == nil or not AK.cfg("enabled") or AK.book.broken or not AK.cfg("bookDelivery") or not trade.farmExists(farmId) then
+        return nil
+    end
+    local index = g_fillTypeManager:getFillTypeIndexByName(c.delivery.fillType)
+    if index == nil or not trade.roleAllowsSale(farmId, index) then
+        return nil
+    end
+    if c.ownShop then
+        local s = findShop(index, farmId, c.delivery.stationId)
+        if s == nil then
+            return nil
+        end
+        setStation(c, s, index)
+    end
+    c.forFarmId = farmId
+    if AK.supply ~= nil then
+        local ok, producers = pcall(AK.supply.getProducers, farmId)
+        for _, p in ipairs(ok and producers or {}) do
+            if p.name == c.delivery.fillType then
+                c.delivery.wareGroup = p.group
             end
         end
     end
+    updateTerms(c)
+    AK.addContract(c)
+    AK.setGroupPart(farmId, c, -1)
+    return c
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -450,7 +747,7 @@ end
 ---Ist die Menge erreicht? Dann mit Praemie abschliessen.
 local function finishIfFull(c)
     local d = c.delivery
-    if d.delivered < d.liters - TOLERANCE then
+    if d.liters <= 0 or d.delivered < d.liters - TOLERANCE then
         return false
     end
     d.delivered = d.liters
@@ -472,10 +769,18 @@ local function wasSomeoneOnline(c)
     return false
 end
 
+---Passt der Besitzer der Verkaufsstelle noch? Ein Hofladen gehoert dem Hof, jede andere Stelle keinem.
+local function isStationRight(c, stationInfo, farmId)
+    if c.ownShop then
+        return ownedBy(stationInfo.station, farmId)
+    end
+    return not stationInfo.owned
+end
+
 local function isOfferValid(c, stationInfo)
     if not AK.cfg("enabled") or not AK.cfg("bookDelivery") or (c.shared and not AK.cfg("bookShared")) then
         return false
-    elseif c.offerUntil < AK.cal.monthNo() or stationInfo == nil or stationInfo.owned then
+    elseif c.offerUntil < AK.cal.monthNo() or stationInfo == nil or not isStationRight(c, stationInfo, c.forFarmId) then
         return false
     end
     local index = g_fillTypeManager:getFillTypeIndexByName(c.delivery.fillType)
@@ -495,12 +800,16 @@ local function check(c)
     elseif c.state == "active" then
         if finishIfFull(c) then
             return
+        elseif g_fillTypeManager:getFillTypeIndexByName(d.fillType) == nil then
+            endEarly(c, "akb_hm_reason_ware")     -- die Ware gibt es nicht mehr (Mod entfernt)
         elseif stationInfo == nil then
             endEarly(c, "akb_reason_station")
-        elseif stationInfo.owned then
-            endEarly(c, "akb_reason_stationOwned")
+        elseif not isStationRight(c, stationInfo, c.farmId) then
+            endEarly(c, c.ownShop and "akb_reason_station" or "akb_reason_stationOwned")
         elseif d.dueMonth < AK.cal.monthNo() then
-            if wasSomeoneOnline(c) then
+            if d.special or d.wareGroup == "farm" then
+                endEarly(c, "akb_hm_reason_lapsed")   -- Liegenlassen kostet nichts
+            elseif wasSomeoneOnline(c) then
                 AK.closeContract(c, "missed", "")
             else
                 endEarly(c, "akb_reason_away")
@@ -552,6 +861,28 @@ function trade.notifyParties(c, textKey, ...)
     end
 end
 
+---Nach jedem Ende eines angenommenen Vertrags: diese Ware erst im naechsten Monat wieder
+local function lockWare(c)
+    local farms = {}
+    if c.shared then
+        for _, party in ipairs(c.parties) do
+            if party.amount > 0 then
+                table.insert(farms, party.farmId)
+            end
+        end
+    elseif c.farmId ~= FarmManager.SPECTATOR_FARM_ID then
+        table.insert(farms, c.farmId)
+    end
+    for _, farmId in ipairs(farms) do
+        local locks = AK.book.done[farmId] or {}
+        AK.book.done[farmId] = locks
+        locks[c.delivery.fillType] = AK.cal.monthNo()
+        if c.delivery.wareGroup == "factory" then
+            locks[FACTORY_LOCK] = AK.cal.monthNo()
+        end
+    end
+end
+
 AK.registerModule("lieferungen", {
     onLoaded = function()
         progress = {}
@@ -583,6 +914,13 @@ AK.registerModule("lieferungen", {
         end
     end,
     onMonth = function()
+        for _, locks in pairs(AK.book.done) do
+            for name, month in pairs(locks) do
+                if AK.cal.monthNo() - month >= LOCK_KEEP then
+                    locks[name] = nil
+                end
+            end
+        end
         for _, wares in pairs(AK.book.sold) do
             for name, s in pairs(wares) do
                 s.month0, s.month1, s.month2 = 0, s.month0, s.month1
@@ -593,6 +931,9 @@ AK.registerModule("lieferungen", {
         end
     end,
     onContractClosed = function(c, state)
+        if c.kind == "delivery" then
+            lockWare(c)
+        end
         if c.kind == "delivery" and not c.shared and state == "done" then
             AK.notifyFarm(c.farmId, "akb_farm_delivered", g_i18n:formatNumber(c.delivery.liters, 0), trade.getWareTitle(c),
                 c.customerName, "$" .. c.bonus)
@@ -610,6 +951,7 @@ AK.registerModule("lieferungen", {
                 end
             end
         end
+        AK.book.done[farmId] = nil
     end
 })
 
@@ -623,6 +965,8 @@ local function getAcceptButton(c, farmId)
     local allowed, missing = AK.canTakeTier(farmId, c.customer, c.tier)
     if index == nil or not trade.roleAllowsSale(farmId, index) then
         return {id = "accept", arg = 0, off = "akb_off_role"}
+    elseif c.delivery.special then
+        return {id = "accept", arg = 0}     -- eigene Plaetze, ohne Ruf-Grenze
     elseif not allowed then
         local off, offArgs = AK.getRepOff(c.customerName, missing)
         return {id = "accept", arg = 0, off = off, offArgs = offArgs}

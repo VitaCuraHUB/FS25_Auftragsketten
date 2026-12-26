@@ -23,6 +23,7 @@ local function shared(isDelivery)
 end
 local function clear()
     AK.book.contracts, AK.book.order, AK.book.sold, AK.book.rep, AK.book.history = {}, {}, {}, {}, {}
+    AK.book.done = {}   -- 0.13.0: Sperre je Ware und Monat (test_e_kunden)
     T.paid, T.farmNews, T.allNews, multiCalls = {}, {}, {}, {}
     multi = nil
 end

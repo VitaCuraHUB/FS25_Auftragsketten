@@ -32,6 +32,7 @@ local function clear(period)
     T.hour()
     T.hour()
     AK.book.contracts, AK.book.order, AK.book.sold, AK.book.rep, AK.book.history = {}, {}, {}, {}, {}
+    AK.book.done = {}   -- 0.13.0: Sperre je Ware und Monat (test_e_kunden)
     T.paid, T.farmNews = {}, {}
     for i = #placeables, 1, -1 do placeables[i] = nil end
 end
@@ -68,13 +69,18 @@ for period = 1, 12 do
         check(w ~= nil and w.liters == 8000, "Monat " .. period .. ": Holz, auch ohne Vorverkauf")
         check(ware(1, "WOOD", true) == nil, "Winterholz nicht fuer mehrere Hoefe")
     else
-        check(w == nil, "Monat " .. period .. ": kein Holz")
+        -- 0.13.0: Holz das ganze Jahr, im Sommer die kleinere Menge
+        check(w ~= nil and w.liters == 4000, "Monat " .. period .. ": Holz im Sommer")
     end
 end
 env.currentPeriod = 11
 AK.settings.winterWoodLiters = 0
 check(ware(1, "WOOD") == nil, "Menge 0: keine Holzlieferung")
 AK.settings.winterWoodLiters = 8000
+env.currentPeriod = 6
+AK.settings.woodLiters = 0
+check(ware(1, "WOOD") == nil, "Sommermenge 0: kein Holz im Sommer")
+AK.settings.woodLiters = 4000
 
 -- Lager
 local function stocked(build, name)
@@ -101,10 +107,10 @@ clear(6)
 silo(1, {WHEAT = 12000})
 AK.book.rep[1] = {["station:mill"] = 16}
 T.hour()
-local list = deliveries(1)
-check(#list == 1 and list[1].delivery.fillType == "WHEAT" and list[1].delivery.liters <= 12000 and list[1].delivery.liters >= 6000,
+local list = deliveries(1, "WHEAT")
+check(#list == 1 and #deliveries(1) == 2 and list[1].delivery.fillType == "WHEAT" and list[1].delivery.liters <= 12000 and list[1].delivery.liters >= 6000,
     "12.000 l im Silo: ein Angebot, hoechstens der Vorrat")
-check(#deliveries(2) == 0, "Hof ohne Lager bekommt nichts")
+check(#deliveries(2) == 1 and #deliveries(2, "WOOD") == 1, "Hof ohne Lager bekommt nur Holz")
 
 -- Anzahl je Monat
 local function full(period)
@@ -115,13 +121,14 @@ local function full(period)
 end
 for period = 1, 12 do
     local n, wood = full(period)
-    local winter, season = period >= 10, period >= 9 or period <= 2
-    check(n == (winter and 3 or 2), "Monat " .. period .. ": Anzahl " .. n)
-    check(season and wood == 1 or not season and wood == 0, "Monat " .. period .. ": Holz " .. wood)
+    local winter = period >= 10
+    -- 0.13.0: Holz liegt zusaetzlich, die Plaetze fuer andere Ware bleiben
+    check(n == (winter and 4 or 3), "Monat " .. period .. ": Anzahl " .. n)
+    check(wood == 1, "Monat " .. period .. ": Holz " .. wood)
 end
 full(11)
 T.hour()
-check(#deliveries(1) == 3 and #deliveries(1, "WOOD") == 1, "naechste Stunde: nichts doppelt")
+check(#deliveries(1) == 4 and #deliveries(1, "WOOD") == 1, "naechste Stunde: nichts doppelt")
 check(#deliveries(nil, "WOOD") >= 2 and #deliveries(2, "WOOD") == 1, "jeder Hof sein Holz")
 for _, c in ipairs(deliveries(nil, "WOOD")) do check(not c.shared, "kein gemeinsames Holz") end
 
@@ -201,6 +208,6 @@ T.hour()
 T.hour()
 check(vorher >= 2 and #deliveries(1, "WOOD", "offer") == 1, "November: Holz auch bei belegten Plaetzen (" .. vorher .. " Angebote vorher)")
 T.hour()
-check(#deliveries(1, "WOOD", "offer") == 1 and #deliveries(1, nil, "offer") <= 3, "bleibt bei einem Holzangebot")
+check(#deliveries(1, "WOOD", "offer") == 1 and #deliveries(1, nil, "offer") <= 4, "bleibt bei einem Holzangebot")
 
 return finish()
