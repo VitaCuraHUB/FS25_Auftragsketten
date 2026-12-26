@@ -6,6 +6,10 @@
 -- bekommt an jeder Verkaufsstelle den Festpreis. Zahlt der Handel mehr, bekommt er mehr. Strafen gibt es nicht.
 --
 -- Gezogen wird blind: Konto, Verkaeufe und Felder der Hoefe spielen keine Rolle. Bei den Losen zaehlt nur, welche Frucht zuletzt dran war.
+--
+-- Die Anbauzusage (Feld quality) ist eine Spielart des Loses fuer ein bestimmtes eigenes Feld: fester Preis, dazu ein Guetezuschlag, wenn
+-- das Feld bis zur Ernte so bestellt war wie verlangt. Der Winterkunde ist ein Liefervertrag, der erst ab Dezember zaehlt (ABDelivery.lua).
+-- Je Ernte gibt es nur eine Zusage.
 
 local AK = Auftragsketten
 local trade = AK.trade
@@ -25,7 +29,14 @@ AK.registerDefaults({
     lotPriceMin = 1.10,         -- Festpreis, gemessen am besten Monat des Jahres
     lotPriceMax = 1.2,
     lotMonthsAfter = 6,         -- so viele Monate nach der Erntezeit darf noch verkauft werden
-    lotSpecialWeight = 0.34     -- Kartoffeln, Rueben und Gemuese brauchen eigene Maschinen: seltener
+    lotSpecialWeight = 0.34,    -- Kartoffeln, Rueben und Gemuese brauchen eigene Maschinen: seltener
+    bookGrowing = true,         -- Anbauzusagen mit Guete
+    growingBonusMin = 8,        -- Guetezuschlag in %, wenn alle Bedingungen erfuellt sind
+    growingBonusMax = 12,
+    bookWinter = true,          -- Winterkunde
+    winterPremiumMin = 10,      -- Zuschlag des Winterkunden in %
+    winterPremiumMax = 15,
+    winterMaxLiters = 100000    -- hoechstens eine Silofuellung
 })
 for _, name in ipairs({"marketPeakMax", "lotOwnShare", "lotPriceMin", "lotPriceMax", "lotSpecialWeight"}) do
     AK.FLOAT_KEYS[name] = true
@@ -202,7 +213,7 @@ end
 local function dropLots()
     for _, id in ipairs({unpack(AK.book.order)}) do
         local c = AK.getContract(id)
-        if c.kind == "lot" and c.state == "offer" then
+        if c.kind == "lot" and c.state == "offer" and lots.getQuality(c) == nil then
             AK.dropOffer(c)
         end
     end
@@ -264,7 +275,7 @@ end
 
 ---So viel darf der Hof zum Festpreis verkaufen
 function lots.getLiters(c, farmId)
-    if c.state ~= "offer" then
+    if c.state ~= "offer" or c.lot.liters > 0 then      -- Anbauzusage: die Menge steht fest
         return c.lot.liters
     end
     local desc = g_fruitTypeManager:getFruitTypeByName(c.fruit)
@@ -283,12 +294,12 @@ end
 local function countTaken(farmId, drawMonth)
     local n = 0
     for _, c in pairs(AK.book.contracts) do
-        if c.kind == "lot" and c.state == "active" and c.farmId == farmId and c.lot.draw == drawMonth then
+        if c.kind == "lot" and c.state == "active" and c.farmId == farmId and c.lot.draw == drawMonth and lots.getQuality(c) == nil then
             n = n + 1
         end
     end
     for _, c in ipairs(AK.book.history[farmId] or {}) do
-        if c.kind == "lot" and c.lot.draw == drawMonth and c.lot.delivered > 0 then
+        if c.kind == "lot" and c.lot.draw == drawMonth and c.lot.delivered > 0 and lots.getQuality(c) == nil then
             n = n + 1
         end
     end
@@ -301,11 +312,370 @@ end
 
 function lots.has(farmId, offer)
     for _, c in pairs(AK.book.contracts) do
-        if c.kind == "lot" and c.state == "active" and c.farmId == farmId and c.lot.draw == offer.lot.draw and c.lot.fillType == offer.lot.fillType then
+        if c.kind == "lot" and c.state == "active" and c.farmId == farmId and c.lot.draw == offer.lot.draw and c.lot.fillType == offer.lot.fillType
+            and lots.getQuality(c) == nil then   -- die Anbauzusage hat in draw ihr Feld, keine Ziehung
             return true
         end
     end
     return false
+end
+
+---------------------------------------------------------------------------------------------------
+-- Anbauzusage mit Guete
+---------------------------------------------------------------------------------------------------
+
+local CONDITIONS = {"limed", "weedfree", "fertilized"}
+local FULL_SPRAY = 2            -- sprayLevel des Spiels bei voll geduengt
+
+---Guete einer Anbauzusage: {field, need = {..}, pct, ok = {name = true}, checked, seen}; nil = normales Los.
+---Im Vertrag steht sie als eine Zahl: quality = pct + 32 * Bedingungen + 256 * erfuellt + 2048 * gemessen + 4096 * gewachsen gesehen,
+---das Feld steht in lot.draw (eine Ziehung hat die Anbauzusage nicht).
+function lots.getQuality(c)
+    local code = math.floor(tonumber(c.quality) or 0)
+    if c.kind ~= "lot" or code <= 0 then
+        return nil
+    end
+    local q = {need = {}, ok = {}, checked = math.floor(code / 2048) % 2 == 1, seen = math.floor(code / 4096) % 2 == 1,
+        field = c.lot.draw, pct = code % 32}
+    for i, name in ipairs(CONDITIONS) do
+        local bit = 2 ^ (i - 1)
+        if math.floor(code / 32 / bit) % 2 == 1 then
+            table.insert(q.need, name)
+        end
+        if math.floor(code / 256 / bit) % 2 == 1 then
+            q.ok[name] = true
+        end
+    end
+    return q
+end
+
+---Bitmaske der genannten Bedingungen
+local function maskOf(names)
+    local mask = 0
+    for i, name in ipairs(CONDITIONS) do
+        for _, wanted in ipairs(names) do
+            if wanted == name then
+                mask = mask + 2 ^ (i - 1)
+                break
+            end
+        end
+    end
+    return mask
+end
+
+---Zustand eines Felds fuer die Guete: {limed, weedfree, fertilized}, alles false = nicht lesbar
+function lots.checkQuality(field)
+    local result = {limed = false, weedfree = false, fertilized = false}
+    local ok, state = pcall(AK.getFieldCrop, field)
+    if ok and state ~= nil then
+        result.limed = (tonumber(state.limeLevel) or 0) > 0
+        result.weedfree = tonumber(state.weedState) == 0
+        result.fertilized = (tonumber(state.sprayLevel) or 0) >= FULL_SPRAY
+    end
+    return result
+end
+
+local function isOwnField(field, farmId)
+    return field.farmland ~= nil and g_farmlandManager ~= nil and g_farmlandManager:getFarmlandOwner(field.farmland.id) == farmId
+end
+
+---Server: die Bedingungen einmal messen, sobald die Frucht reif ist. Abgeerntet zaehlt, wenn sie vorher wachsend gesehen wurde
+---(sonst koennten es die Stoppeln vom Vorjahr sein) oder die Erntezeit da ist.
+local function measure(c)
+    local q = lots.getQuality(c)
+    if q == nil or q.checked then
+        return q
+    end
+    local field = AK.getFieldById(q.field)
+    if field == nil or not isOwnField(field, c.farmId) then
+        return q
+    end
+    local state, desc = AK.getFieldCrop(field)
+    if desc == nil or desc.name ~= c.fruit then
+        return q
+    end
+    local isCut = desc:getIsCut(state.growthState)
+    if not AK.cal.isRipe(desc, state.growthState) and not (isCut and (q.seen or AK.cal.monthNo() >= c.lot.harvest)) then
+        if not q.seen and not isCut and (state.growthState or 0) > 0 then
+            c.quality = math.floor(c.quality) + 4096
+            AK.touch(c)
+        end
+        return lots.getQuality(c)
+    end
+    local found, met = lots.checkQuality(field), {}
+    for _, name in ipairs(q.need) do
+        if found[name] then
+            table.insert(met, name)
+        end
+    end
+    c.quality = math.floor(c.quality) + 256 * maskOf(met) + 2048
+    AK.touch(c)
+    return lots.getQuality(c)
+end
+
+---Zaehlt ein Verkauf jetzt? Die Anbauzusage gilt der Ernte dieses Felds: Lagerware davor zaehlt nicht (sonst waere der Zuschlag weg).
+---Ab der geschaetzten Erntezeit zaehlt sie auch ohne Messung, dann ohne Zuschlag.
+local function isHarvested(c)
+    local q = measure(c)
+    return q == nil or q.checked or AK.cal.monthNo() >= c.lot.harvest
+end
+
+---Guetezuschlag in Euro je Liter: jede erfuellte Bedingung zaehlt ihren Teil
+local function qualityPerLiter(c)
+    local q = lots.getQuality(c)
+    if q == nil or not q.checked or #q.need == 0 then
+        return 0
+    end
+    local met = 0
+    for _, name in ipairs(q.need) do
+        met = met + (q.ok[name] and 1 or 0)
+    end
+    return c.lot.price * q.pct / 100 * met / #q.need
+end
+
+---Los, Anbauzusage oder Winterkunde auf diese Ware
+local function isZusage(c, fillTypeName)
+    return c.kind == "lot" and c.lot.fillType == fillTypeName
+        or c.kind == "delivery" and c.delivery.fillType == fillTypeName and (tonumber(c.notBefore) or 0) > 0
+end
+
+---Hat der Hof fuer diese Ware schon eine Zusage? Je Ernte gibt es nur eine. activeOnly: nur angenommene, sonst auch offene Angebote
+function lots.hasZusage(farmId, fillTypeName, activeOnly)
+    for _, c in pairs(AK.book.contracts) do
+        local own = c.state == "active" and c.farmId == farmId or not activeOnly and c.state == "offer" and c.forFarmId == farmId
+        if own and isZusage(c, fillTypeName) then
+            return true
+        end
+    end
+    return false
+end
+
+---Eine Zusage ist angenommen: die anderen Angebote dieses Hofs auf dieselbe Ware fallen weg
+local function dropOtherZusagen(farmId, fillTypeName)
+    for _, id in ipairs({unpack(AK.book.order)}) do
+        local c = AK.getContract(id)
+        if c.state == "offer" and c.forFarmId == farmId and isZusage(c, fillTypeName) then
+            AK.dropOffer(c)
+        end
+    end
+end
+
+---laufende und angebotene Anbauzusagen eines Hofs
+local function countGrowing(farmId)
+    local n = 0
+    for _, c in pairs(AK.book.contracts) do
+        if c.kind == "lot" and lots.getQuality(c) ~= nil
+            and (c.state == "active" and c.farmId == farmId or c.state == "offer" and c.forFarmId == farmId) then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+---Frucht, die jung auf dem Feld steht; nil = keine
+local function getYoungFruit(field)
+    local state, desc = AK.getFieldCrop(field)
+    if desc == nil or (state.growthState or 0) <= 0 or desc:getIsHarvestReady(state.growthState) or desc:getIsCut(state.growthState)
+        or desc:getIsWithered(state.growthState) then
+        return nil, false
+    end
+    return desc, true
+end
+
+---Fruechte, die hier zugesagt werden koennen: die junge auf dem Feld, sonst alle, die bald gesaet werden
+local function getGrowingCrops(field)
+    local young = getYoungFruit(field)
+    local state, desc = AK.getFieldCrop(field)
+    if desc ~= nil and desc:getIsHarvestReady(state.growthState) then
+        return {}, false
+    end
+    local list, period = {}, AK.cal.period()
+    for _, crop in ipairs(lots.getCrops()) do
+        if young ~= nil then
+            if crop.desc == young then
+                table.insert(list, crop)
+            end
+        else
+            crop.first, crop.last = getSowSpan(crop.desc, period, 3)
+            if crop.first ~= nil then
+                table.insert(list, crop)
+            end
+        end
+    end
+    return list, young ~= nil
+end
+
+---Guete der Zusage: die verlangten Zustaende, sonst zwei zufaellige
+local function pickConditions(quality)
+    local need = {}
+    if type(quality) == "string" then
+        for name in quality:gmatch("%a+") do
+            table.insert(need, name)
+        end
+    elseif type(quality) == "table" then
+        need = quality
+    end
+    if #need == 0 then
+        need = AK.shuffle({unpack(CONDITIONS)})
+        need[3] = nil
+    end
+    return need
+end
+
+---Server: Anbauzusage fuer ein eigenes Feld anbieten. fruit = Name der Frucht oder nil; nil = geht gerade nicht
+function lots.makeGrowing(farmId, fieldId, fruit, quality)
+    if g_server == nil or not AK.cfg("bookGrowing") then
+        return nil
+    end
+    local field = AK.getFieldById(fieldId)
+    if field == nil or not isOwnField(field, farmId) then
+        return nil
+    end
+    local crops, young = getGrowingCrops(field)
+    local choice = nil
+    for _, crop in ipairs(crops) do
+        if (fruit == nil or crop.name == fruit) and not lots.hasZusage(farmId, crop.name) then
+            local used = AK.book.lotDrawn["akfeld.zf." .. crop.name] or 0
+            if choice == nil or used < choice.used or used == choice.used and math.random() < 0.5 then
+                choice = {crop = crop, used = used}
+            end
+        end
+    end
+    if choice == nil then
+        return nil
+    end
+    local crop, month, period = choice.crop, AK.cal.monthNo(), AK.cal.period()
+    local sowFrom, sowTo, after, open = month, month, nil, nil
+    if young then
+        local state = AK.getFieldCrop(field)
+        after, open = AK.cal.ripeWindow(crop.desc, period, state.growthState)
+    else
+        sowFrom, sowTo = month + crop.first, month + crop.last
+        after, open = AK.cal.ripeWindow(crop.desc, (period - 1 + crop.last) % 12 + 1)
+    end
+    local harvest = (young and month or sowTo) + (after or 6)
+    local price, percent = rollPrice(crop)
+    local liters = math.max(1, math.floor(AK.getAreaOfField(field) * 10000 * crop.desc.literPerSqm * CARE / 1000 + 0.5)) * 1000
+    local family = AK.getFamily(crop.name)
+    local customer = crop.name == "OAT" and "pferd" or family ~= nil and family.id or "korn"
+    local c = {
+        kind = "lot", state = "offer", forFarmId = farmId, customer = "", customerName = AK.getFamilyCustomerName(customer),
+        payFactor = 1, tier = "small", fruit = crop.desc.name, revier = "acker", offerUntil = math.max(sowTo, month + 1),
+        quality = math.random(AK.cfg("growingBonusMin"), AK.cfg("growingBonusMax")) + 32 * maskOf(pickConditions(quality)),
+        lot = {fillType = crop.name, price = price, percent = percent, draw = fieldId, sowFrom = sowFrom, sowTo = sowTo,
+            harvest = harvest, dueMonth = harvest + math.min(open or 1, 3) - 1 + AK.cfg("lotMonthsAfter"), liters = liters,
+            delivered = 0, topUp = 0}
+    }
+    if young then
+        c.quality = c.quality + 4096
+    end
+    AK.book.lotDrawn["akfeld.zf." .. crop.name] = choice.used + 1
+    AK.addContract(c)
+    return c
+end
+
+---jeden Monat je Hof hoechstens ein neues Angebot, mehr als eins (bei viel Acker zwei) gleichzeitig nie
+function lots.updateGrowing()
+    if not AK.cfg("bookGrowing") then
+        return
+    end
+    for _, farm in pairs(g_farmManager:getFarms()) do
+        local farmId = farm.farmId
+        local key = "akfeld.z." .. farmId
+        local limit = farmId ~= FarmManager.SPECTATOR_FARM_ID and AK.book.lotDrawn[key] ~= AK.cal.monthNo() + 1
+            and 1 + (lots.getOwnArea(farmId) >= AK.cfg("lotSecondHa") and 1 or 0) or 0
+        if countGrowing(farmId) < limit then
+            local own = {}
+            for _, field in pairs(g_fieldManager.fields) do
+                if isOwnField(field, farmId) then
+                    table.insert(own, field:getId())
+                end
+            end
+            table.sort(own)
+            for _, fieldId in ipairs(AK.shuffle(own)) do
+                if lots.makeGrowing(farmId, fieldId) ~= nil then
+                    AK.book.lotDrawn[key] = AK.cal.monthNo() + 1
+                    break
+                end
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Winterkunde: Ware erst im Winter liefern, mit Zuschlag (Liefervertrag aus ABDelivery.lua)
+---------------------------------------------------------------------------------------------------
+
+local DECEMBER = 10                 -- Monat des Spiels
+local WINTER_FROM, WINTER_TO = 5, 9 -- angeboten wird von Juli bis November
+
+local function getStationFor(fillTypeIndex)
+    local best, bestPrice = nil, 0
+    for _, s in ipairs(trade.getStations()) do
+        if not s.owned and s.station.acceptedFillTypes ~= nil and s.station.acceptedFillTypes[fillTypeIndex] then
+            local price = s.station:getEffectiveFillTypePrice(fillTypeIndex) or 0
+            if price > bestPrice then
+                best, bestPrice = s, price
+            end
+        end
+    end
+    return best, bestPrice
+end
+
+---Angebot bauen und ins Buch nehmen; false = geht fuer diese Ware nicht
+local function offerWinter(farmId, ware)
+    local station, price = getStationFor(ware.index)
+    local liters = math.floor(math.min(ware.liters, AK.cfg("winterMaxLiters")) / 1000) * 1000
+    if station == nil or liters <= 0 then
+        return false
+    end
+    local notBefore = AK.cal.monthNo() + 1
+    while AK.cal.periodOf(notBefore) ~= DECEMBER do
+        notBefore = notBefore + 1
+    end
+    local pct = math.random(AK.cfg("winterPremiumMin"), AK.cfg("winterPremiumMax"))
+    local family = AK.getFamily(ware.name)
+    local offer = AK.delivery.makeOffer({
+        fillType = ware.name, liters = liters, stationId = station.id, bonus = AK.round100(liters * price * pct / 100),
+        customerName = AK.getFamilyCustomerName(family ~= nil and family.id or "korn"), months = 1,
+        revier = "acker", notBefore = notBefore, farmId = farmId})
+    if offer == nil then
+        return false
+    end
+    return AK.delivery.addOffer(farmId, offer) ~= nil
+end
+
+---je Hof und Jahr ein Winterkunde, fuer eine Ware, die der Hof hat
+function lots.updateWinter()
+    local period = AK.cal.period()
+    if not AK.cfg("bookWinter") or period < WINTER_FROM or period > WINTER_TO or AK.delivery == nil or AK.delivery.makeOffer == nil
+        or AK.delivery.addOffer == nil then
+        return
+    end
+    local crops = {}
+    for _, crop in ipairs(lots.getCrops()) do
+        crops[crop.name] = true
+    end
+    for _, farm in pairs(g_farmManager:getFarms()) do
+        local farmId = farm.farmId
+        local key = "akfeld.w." .. farmId
+        local last = AK.book.lotDrawn[key]
+        if farmId ~= FarmManager.SPECTATOR_FARM_ID and (last == nil or AK.cal.monthNo() + 1 - last >= 8) then
+            local wares = trade.getWares(farmId)
+            table.sort(wares, function(a, b) return a.name < b.name end)
+            for _, ware in ipairs(AK.shuffle(wares)) do
+                if crops[ware.name] and not lots.hasZusage(farmId, ware.name) then
+                    local ok, done = pcall(offerWinter, farmId, ware)
+                    if not ok then
+                        AK.log("Fehler beim Winterkunden: %s", tostring(done))
+                    elseif done then
+                        AK.book.lotDrawn[key] = AK.cal.monthNo() + 1
+                        break
+                    end
+                end
+            end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -321,10 +691,10 @@ function lots.onSold(farmId, fillTypeIndex, liters, price)
         if c.kind == "lot" and c.state == "active" and c.farmId == farmId then
             name = name or g_fillTypeManager:getFillTypeNameByIndex(fillTypeIndex)
             local left = c.lot.liters - c.lot.delivered
-            if c.lot.fillType == name and left > 0 then
+            if c.lot.fillType == name and left > 0 and isHarvested(c) then
                 local counted = math.min(left, liters)
                 c.lot.delivered = c.lot.delivered + counted
-                topUps[c.id] = (topUps[c.id] or 0) + counted * math.max(0, c.lot.price - (price or 0))
+                topUps[c.id] = (topUps[c.id] or 0) + counted * (math.max(0, c.lot.price - (price or 0)) + qualityPerLiter(c))
                 liters = liters - counted
                 if liters <= 0 then
                     return
@@ -354,10 +724,14 @@ end
 local function check(c)
     local lot, now = c.lot, AK.cal.monthNo()
     if c.state == "offer" then
-        if not AK.cfg("enabled") or not AK.cfg("bookLots") or c.offerUntil < now then
+        local q = lots.getQuality(c)
+        local field = q ~= nil and AK.getFieldById(q.field) or nil
+        if not AK.cfg("enabled") or not AK.cfg(q ~= nil and "bookGrowing" or "bookLots") or c.offerUntil < now
+            or q ~= nil and (field == nil or not isOwnField(field, c.forFarmId)) then
             AK.dropOffer(c)
         end
     elseif c.state == "active" then
+        measure(c)
         if lot.delivered >= lot.liters - TOLERANCE then
             lot.delivered = lot.liters
             close(c, "done", "")
@@ -379,7 +753,12 @@ AK.registerKind("lot", {
             return {{id = "cancel", arg = 0}}
         elseif c.state ~= "offer" then
             return {}
-        elseif lots.has(farmId, c) then
+        elseif lots.getQuality(c) ~= nil then
+            if c.forFarmId ~= farmId then
+                return {}
+            end
+            return {{id = "accept", arg = 0, off = lots.hasZusage(farmId, c.lot.fillType, true) and "akb_off_lotHave" or nil}}
+        elseif lots.has(farmId, c) or lots.hasZusage(farmId, c.lot.fillType, true) then
             return {{id = "accept", arg = 0, off = "akb_off_lotHave"}}
         elseif countTaken(farmId, c.lot.draw) >= lots.getLimit(farmId) then
             return {{id = "accept", arg = 0, off = "akb_off_lotLimit", offArgs = {lots.getLimit(farmId)}}}
@@ -390,11 +769,21 @@ AK.registerKind("lot", {
     ---bonus ist der Aufschlag, den es schon gab. Gezahlt wird er beim Verkauf, nicht beim Schliessen.
     sums = function(c, farmId)
         local total = math.floor(lots.getLiters(c, farmId) * c.lot.price + 0.5)
-        return {fixed = 0, optional = 0, bonus = 0, bonusPercent = 0, total = total, lease = 0, paid = c.lot.topUp, open = 0}
+        local q = lots.getQuality(c)
+        return {fixed = 0, optional = 0, bonus = 0, bonusPercent = 0, total = total, lease = 0, paid = c.lot.topUp, open = 0,
+            quality = q ~= nil and math.floor(total * q.pct / 100 + 0.5) or 0}
     end,
 
     ---Das Angebot bleibt fuer die anderen Hoefe stehen, dieser Hof bekommt seinen eigenen Vertrag
     accept = function(c, farmId, playerName)
+        if lots.getQuality(c) ~= nil then
+            -- die Zusage gehoert schon diesem Hof: sie wird selbst zum Vertrag
+            c.state, c.farmId, c.acceptedMonth, c.acceptedBy = "active", farmId, AK.cal.monthNo(), playerName
+            AK.touch(c)
+            dropOtherZusagen(farmId, c.lot.fillType)
+            AK.notifyFarm(farmId, "akb_farm_lotTaken", playerName, lots.getTitle(c))
+            return true, "akb_ok_lotTaken", {lots.getTitle(c)}
+        end
         local lot = {}
         for k, v in pairs(c.lot) do
             lot[k] = v
@@ -402,6 +791,7 @@ AK.registerKind("lot", {
         lot.liters, lot.delivered, lot.topUp = lots.getLiters(c, farmId), 0, 0
         AK.addContract({kind = "lot", state = "active", farmId = farmId, forFarmId = farmId, customer = "", customerName = "", payFactor = 1,
             tier = "small", fruit = c.fruit, acceptedMonth = AK.cal.monthNo(), acceptedBy = playerName, lot = lot})
+        dropOtherZusagen(farmId, lot.fillType)
         AK.notifyFarm(farmId, "akb_farm_lotTaken", playerName, lots.getTitle(c))
         return true, "akb_ok_lotTaken", {lots.getTitle(c)}
     end,
@@ -550,9 +940,10 @@ AK.registerModule("Anbaujahr", {
         end
     end,
     onFarmDeleted = function(farmId)
+        AK.book.lotDrawn["akfeld.z." .. farmId], AK.book.lotDrawn["akfeld.w." .. farmId] = nil, nil
         for _, id in ipairs({unpack(AK.book.order)}) do
             local c = AK.getContract(id)
-            if c.kind == "lot" and c.farmId == farmId then
+            if c.kind == "lot" and (c.farmId == farmId or c.state == "offer" and c.forFarmId == farmId) then
                 topUps[id] = nil
                 AK.dropOffer(c)
             end

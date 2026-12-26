@@ -305,3 +305,48 @@ end
 function trade.roleAllowsSale(farmId, fillTypeIndex)
     return askRole(farmId, "canSell", fillTypeIndex)
 end
+
+---------------------------------------------------------------------------------------------------
+-- Kundenfamilien: dreizehn Kunden fuer alle Warenarten, keine bevorzugt. Geschichten, Zusagen und Bestellungen nehmen ihre Namen
+-- von hier. Eine Familie gibt es fuer einen Hof nur, wenn er eine ihrer Waren hat oder machen kann (AK.supply).
+---------------------------------------------------------------------------------------------------
+
+local function family(id, revier, goods)
+    local list = {}
+    for name in goods:gmatch("%S+") do
+        list[name] = true
+    end
+    return {id = id, revier = revier, goods = list}
+end
+
+AK.FAMILIES = {
+    family("korn", "acker", "WHEAT BARLEY OAT SORGHUM FLOUR BREAD WHOLEWHEATBREAD NOODLESOUP HM_FARMSNACK HM_MALT"),
+    family("oel", "acker", "CANOLA SUNFLOWER SOYBEAN MAIZE POTATO SUGARBEET CANOLA_OIL SUNFLOWER_OIL OLIVE_OIL POTATOCHIPS CORNTORTILLA"),
+    family("gemuese", "acker", "CARROT PARSNIP BEETROOT PEA GREENBEAN SPINACH ONION SOUPCANSMIXED SOUPCANSPARSNIP SOUPCANSBEETROOT JARRED_GREENBEAN PICKLES"),
+    family("garten", "stall", "LETTUCE TOMATO CUCUMBER GREENPEPPER CHILLI GARLIC SPRING_ONION NAPACABBAGE OYSTER ENOKI STRAWBERRY WATERMELON"),
+    family("obst", "acker", "GRAPE OLIVE APPLE PEAR PLUM GRAPEJUICE APPLEJUICE HM_WINE HM_SPIRIT RAISINS"),
+    family("milch", "stall", "MILK GOATMILK BUFFALOMILK CHEESE BUTTER GOATCHEESE AGEGOATCHEESE GORGONZOLA BUFFALOMOZZARELLA MOZZARELLA YOGHURT MILK_BOTTLED HM_CELLARCHEESE HM_FRESHWHEY"),
+    family("wolle", "stall", "WOOL FABRIC CLOTHES ROPE HM_WOOLBLANKET"),
+    family("eier", "stall", "EGG HONEY CAKE HM_HONEYCAKE HM_FARMBASKET"),
+    family("schwein", "stall", "PIGFOOD MINERAL_FEED FORAGE CANOLAMEAL CORNGLUTENMEAL SILAGE"),
+    family("pferd", "stall", "OAT DRYGRASS_WINDROW STRAW"),
+    family("fisch", "stall", "FISH HM_SMOKEDFISH"),
+    family("holz", "wald", "WOOD WOODCHIPS FIREWOOD PLANKS BOARDS CHARCOAL FURNITURE HM_CRATE HM_WOODTOY HM_PELLETS"),
+    family("stein", "wald", "STONE CEMENT CEMENTBRICKS ROOFPLATES GRAVEL_FINE SAND LIME COMPOST QUALITYCOMPOST POTSOIL ROADSALT")
+}
+
+---Familie einer Ware (Name der Sorte), bei zwei Familien die erste; nil = keine
+function AK.getFamily(fillTypeName)
+    for _, f in ipairs(AK.FAMILIES) do
+        if f.goods[fillTypeName] then
+            return f
+        end
+    end
+    return nil
+end
+
+---Kundenname einer Familie fuer customerName. Ohne Text (Sprache der Mod fehlt) der allgemeine "Kunde"
+function AK.getFamilyCustomerName(id)
+    local key = "ak_hm_customer_" .. id
+    return g_i18n:hasText(key) and AK.text(key) or AK.text("akb_customer_unknown")
+end

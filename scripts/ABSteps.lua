@@ -399,6 +399,8 @@ local function setPaid(c, st)
     st.state = "paid"
     if AK.isHeld(c, st) then
         c.heldMoney = c.heldMoney + st.pay
+    else
+        c.heldMoney = c.heldMoney + AK.getFinalPart(c, st)      -- Schlusszahlung, sonst 0
     end
 end
 
