@@ -478,11 +478,12 @@
         <text name="ak_hm_noCost" text="If it does not work out, it costs nothing."/>
         <text name="ak_hm_fund_pickup" text="After collecting, it is waiting at the dealer."/>
         <text name="ak_hm_after_rent" text="About %s is left after rent"/>
-        <text name="ak_hm_herd_line" text="Also for %s"/>
+        <text name="ak_hm_herd_line" text="Wanted: goods from %s"/>
         <text name="ak_hm_more" text="%s more"/>
         <text name="ak_hm_moreHint" text="The most important ones are on top. Missing one costs nothing."/>
         <text name="ak_hm_btn_more" text="Show more"/>
         <text name="ak_hm_btn_less" text="Show less"/>
+        <text name="ak_hm_choice_title" text="What would you like to do?"/>
         <text name="ak_hm_btn_choose" text="Choose"/>
         <text name="ak_hm_farm_news" text="Something new for you in the order book under &quot;Special&quot;."/>
         <text name="ak_hm_farm_event" text="Someone got in touch. See the order book under &quot;Special&quot;."/>

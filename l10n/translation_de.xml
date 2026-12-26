@@ -478,11 +478,12 @@
         <text name="ak_hm_noCost" text="Klappt es nicht, kostet das nichts."/>
         <text name="ak_hm_fund_pickup" text="Sie steht nach dem Abholen beim Händler."/>
         <text name="ak_hm_after_rent" text="Nach Miete bleiben etwa %s"/>
-        <text name="ak_hm_herd_line" text="Auch für %s"/>
+        <text name="ak_hm_herd_line" text="Gefragt ist Ware von: %s"/>
         <text name="ak_hm_more" text="Noch %s weitere"/>
         <text name="ak_hm_moreHint" text="Oben steht das Wichtigste. Verpasst ihr etwas, kostet das nichts."/>
         <text name="ak_hm_btn_more" text="Mehr zeigen"/>
         <text name="ak_hm_btn_less" text="Weniger zeigen"/>
+        <text name="ak_hm_choice_title" text="Was möchtet ihr tun?"/>
         <text name="ak_hm_btn_choose" text="Auswählen"/>
         <text name="ak_hm_farm_news" text="Neues für euch im Auftragsbuch unter „Besonderes“."/>
         <text name="ak_hm_farm_event" text="Jemand hat sich gemeldet. Schaut im Auftragsbuch unter „Besonderes“."/>

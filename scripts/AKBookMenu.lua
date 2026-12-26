@@ -479,7 +479,7 @@ local function createFrame()
             if i ~= nil and options[i] ~= nil then
                 self:akbGuard(function() take(options[i]) end)
             end
-        end, T("akb_choice_title"), a.text, texts)
+        end, T(a.id == "special" and "ak_hm_choice_title" or "akb_choice_title"), a.text, texts)
     end
 
     function cls:akbConfirm(e, a, option, farmId)
