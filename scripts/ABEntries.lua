@@ -416,6 +416,9 @@ local function addTotalRows(rows, c, farmId, sums)
         label = #ownSteps(c, farmId) > 0 and "akb_total_own" or "akb_total_free"
     end
     add(rows, "total", T(label), nil, AK.formatMoney(sums.total), "good")
+    if c.state == "offer" and (sums.lease or 0) > 0 and AK.cfg("bookStory") then
+        add(rows, "text", T("ak_hm_after_rent", AK.formatMoney(sums.total - sums.lease)), nil, nil, "white")
+    end
     if c.state == "offer" and not c.shared then
         local extra = AK.getRepBonus(farmId, c.customer)
         if extra > 0 and sums.bonus > 0 then
@@ -1248,8 +1251,18 @@ end
 
 ---Vertrag steht fuer diesen Hof unter Angebote
 local function isOfferFor(c, farmId)
-    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") or c.lot ~= nil and not AK.cfg("bookLots") then
+    if c.shared and not AK.cfg("bookShared") or c.delivery ~= nil and not AK.cfg("bookDelivery") then
         return false
+    end
+    -- eine Anbauzusage (mit Guete) hat ihren eigenen Schalter, ein Los den der Lose
+    if c.lot ~= nil then
+        if (c.quality or 0) > 0 then
+            if AK.cfg("bookGrowing") == false then
+                return false
+            end
+        elseif not AK.cfg("bookLots") then
+            return false
+        end
     end
     if c.state == "offer" then
         return c.forFarmId == 0 or c.forFarmId == farmId
@@ -1297,14 +1310,238 @@ local function tollSummary(folded)
         rows = rows, actions = {{id = "tollFold", arg = 0, text = T(AK.tollShowAll and "akb_btn_tollHide" or "akb_btn_tollShow")}}}
 end
 
+---------------------------------------------------------------------------------------------------
+-- "Besonderes": Geschichten, Bestellungen, Gelegenheiten und was die Anbieter (AK.special) melden
+---------------------------------------------------------------------------------------------------
+
+local SPECIAL_MAX = 3       -- so viele sind sofort zu sehen, der Rest steht hinter einer Zeile
+---AK.specialShowAll: nur fuer diese Sitzung an diesem PC
+AK.specialShowAll = false
+
+-- Reihenfolge: Fund zuerst, dann Gelegenheit, Geschichte, Bestellung, Paket, Hofladen, Vorhaben, alles andere
+local RANK = {fund = 0, events = 1, ev = 1, story = 2, order = 3, first = 3, wood = 3, pack = 4, shop = 5, project = 6, proj = 6,
+    mark = 6}
+local OTHER_RANK, PROVIDER_RANK = 3, 7
+
+---Angebot unter "Besonderes" statt in den gewoehnlichen Gruppen
+local function isSpecial(c, farmId)
+    if c.state ~= "offer" or c.shared or not (c.forFarmId == 0 or c.forFarmId == farmId) then
+        return false
+    end
+    return (c.group or "") ~= "" or (c.revier or "") ~= "" or (c.occasion or "") ~= "" or c.once == true or c.ownShop == true
+end
+
+local function markTitle(revier, title)
+    if revier == nil or revier == "" then
+        return title
+    end
+    return T("ak_hm_title", T("ak_hm_mark_" .. revier), title)
+end
+
+---der eine Satz des Kunden zu einem Angebot
+local function customerText(c, g)
+    if g == nil then
+        return nil
+    end
+    if g.kind == "story" then
+        return T("ak_hm_text_" .. g.id .. "_" .. g.chapter)
+    elseif g.kind == "ev" then
+        return T("ak_hm_ev_text_" .. g.id)
+    elseif g.kind == "order" then
+        return T("ak_hm_text_order_" .. g.chapter)
+    elseif g.kind == "shop" then
+        return T("ak_hm_text_shop", fillTitle(c.delivery.fillType))
+    end
+    return T("ak_hm_text_" .. g.kind)
+end
+
+---Name der Herde, die zur Ware passt (Stall-Texte nennen sie), sonst nil
+local function herdFor(farmId, contracts)
+    if AK.special == nil then
+        return nil
+    end
+    local kind = nil
+    for _, c in ipairs(contracts) do
+        local name = (c.delivery or c.lot or {}).fillType or ""
+        kind = kind or ({MILK = "COW", GOATMILK = "GOAT", BUFFALOMILK = "COW", WOOL = "SHEEP", EGG = "CHICKEN", HONEY = "BEE",
+            FISH = "FISH", PIGFOOD = "PIG"})[name]
+    end
+    for _, e in ipairs(kind ~= nil and AK.special.getEntries(farmId) or {}) do
+        for _, herd in ipairs(e.provider == "stall" and e.herds or {}) do
+            if herd.kind == kind then
+                return herd.name
+            end
+        end
+    end
+    return nil
+end
+
+---Zeilen eines Teils: Was, Wohin, Wie viel, Geld
+local function partRows(rows, c)
+    local d = c.delivery or c.lot
+    local value = math.floor(d.liters * d.price + 0.5)
+    local premium = c.delivery ~= nil and d.premium or c.groupBonus or 0
+    local station = c.ownShop and T("ak_hm_where_shop") or c.customerName
+    if c.delivery ~= nil and not c.ownShop then
+        local s = AK.trade.getStation(d.stationId)
+        station = s ~= nil and s.name or c.customerName
+    end
+    add(rows, "row", T("ak_hm_row_what"), fillTitle(d.fillType))
+    if c.delivery ~= nil then
+        add(rows, "row", T("ak_hm_row_where"), station)
+    end
+    add(rows, "row", T("ak_hm_row_amount"), T("ak_hm_liters", number(d.liters)))
+    add(rows, "row", T("ak_hm_row_money"), premium > 0 and T("ak_hm_money", AK.formatMoney(value), AK.formatMoney(premium))
+        or AK.formatMoney(value))
+    return value + premium, premium
+end
+
+---ein Eintrag fuer alle Lieferungen einer Gruppe
+local function groupEntry(g, group, contracts, farmId)
+    local first = contracts[1]
+    local rows, sum = {}, 0
+    local name = first.customerName
+    local text = customerText(first, g)
+    if text ~= nil then
+        add(rows, "text", text, nil, nil, "white")
+    end
+    local herd = herdFor(farmId, contracts)
+    if herd ~= nil then
+        add(rows, "text", T("ak_hm_herd_line", herd))
+    end
+    for i, c in ipairs(contracts) do
+        if i > 1 then
+            add(rows, "gap")
+        end
+        sum = sum + partRows(rows, c)
+    end
+    add(rows, "total", T("ak_hm_total"), nil, AK.formatMoney(sum), "good")
+    local due = first.delivery ~= nil and first.delivery.dueMonth or first.lot.dueMonth
+    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(due)))
+    if g ~= nil and g.kind == "order" then
+        add(rows, "text", T("ak_hm_or"))
+    end
+    local places = {}
+    for _, c in ipairs(contracts) do
+        if c.delivery ~= nil then
+            table.insert(places, deliveryPlace(c))
+        end
+    end
+    local off = playerOff(farmId)
+    local title = markTitle(first.revier, name)
+    local button = {id = "special", text = T("akb_btn_accept"), options = {{arg = 1, text = T("akb_btn_accept")}}}
+    if off ~= nil then
+        button.off, button.offKey = T(off), off
+    end
+    return {
+        key = "b:" .. group, title = title, listTitle = AKBookView.firstFit("title", title, name),
+        customer = AKBookView.firstFit("customer", name), image = contractImage(first), sum = AK.formatMoney(sum),
+        duration = T("akb_until", monthName(due)), status = T("akb_status_offer", monthName(first.offerUntil)),
+        statusColor = first.offerUntil <= AK.cal.monthNo() and "warn" or nil, rows = rows, actions = {button}, reasonsOnTop = true,
+        marks = {fields = {}, places = places}
+    }
+end
+
+---ein einzelnes besonderes Angebot (Feldarbeit, Anbauzusage) mit Marke und Kundensatz
+local function singleEntry(c, farmId)
+    local e = offerEntry(c, farmId)
+    e.title = markTitle(c.revier, e.title)
+    local g = AK.hm ~= nil and AK.hm.parseGroup(c.group) or nil
+    local text = customerText(c, g)
+    if text ~= nil then
+        table.insert(e.rows, 1, {kind = "text", c1 = text, color = "white"})
+    end
+    return e
+end
+
+---Eintrag eines Anbieters
+local function providerEntry(p)
+    local rows = {}
+    for _, line in ipairs(p.lines) do
+        add(rows, "text", AK.special.text(line))
+    end
+    local options, buttons = {}, {}
+    for _, b in ipairs(p.buttons) do
+        if b.options ~= nil and #b.options > 0 then
+            for _, o in ipairs(b.options) do
+                table.insert(options, {arg = #options + 1, text = AK.special.text(o.text), confirm = b.confirm})
+            end
+        else
+            table.insert(options, {arg = #options + 1, text = AK.special.text(b.text), confirm = b.confirm})
+        end
+        table.insert(buttons, b)
+    end
+    local actions = {}
+    if #options > 0 then
+        local label = #buttons == 1 and AK.special.text(buttons[1].text) or T("ak_hm_btn_choose")
+        actions[1] = {id = "special", text = label, options = options}
+        local off = playerOff(g_currentMission:getFarmId())
+        if off ~= nil then
+            actions[1].off, actions[1].offKey = T(off), off
+        end
+    end
+    local title = markTitle(p.revier, AK.special.text(p.title))
+    return {key = p.key, title = title, listTitle = AKBookView.firstFit("title", title, AK.special.text(p.title)),
+        customer = "", image = p.image ~= "" and p.image or nil, sum = "", duration = "", status = "", rows = rows,
+        actions = actions, marks = {fields = {}, places = {}}}
+end
+
+---alle Eintraege unter "Besonderes" in ihrer Reihenfolge
+local function specialEntries(farmId, contracts)
+    local list, bundles, order = {}, {}, {}
+    for _, c in ipairs(contracts) do
+        local g = AK.hm ~= nil and AK.hm.parseGroup(c.group) or nil
+        if g ~= nil and (c.delivery ~= nil or c.lot ~= nil) then
+            if bundles[c.group] == nil then
+                bundles[c.group] = {g = g, contracts = {}}
+                table.insert(order, c.group)
+            end
+            table.insert(bundles[c.group].contracts, c)
+        else
+            table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, entry = singleEntry(c, farmId)})
+        end
+    end
+    for _, group in ipairs(order) do
+        local b = bundles[group]
+        table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id,
+            entry = groupEntry(b.g, group, b.contracts, farmId)})
+    end
+    for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
+        table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, entry = providerEntry(p)})
+    end
+    table.sort(list, function(a, b)
+        if a.rank ~= b.rank then
+            return a.rank < b.rank
+        end
+        return a.n < b.n
+    end)
+    local entries = {}
+    for i, item in ipairs(list) do
+        if i <= SPECIAL_MAX or AK.specialShowAll then
+            table.insert(entries, item.entry)
+        end
+    end
+    if #list > SPECIAL_MAX then
+        local rest = #list - SPECIAL_MAX
+        local title = T("ak_hm_more", rest)
+        local label = T(AK.specialShowAll and "ak_hm_btn_less" or "ak_hm_btn_more")
+        table.insert(entries, {key = "s:ui:fold", title = title, listTitle = title, sum = "", customer = "", duration = "",
+            status = "", rows = {{kind = "text", c1 = T("ak_hm_moreHint")}},
+            actions = {{id = "special", text = label, options = {{arg = 1, text = label}}}}, marks = {fields = {}, places = {}}})
+    end
+    return entries
+end
+
 local tabs = {}
 
 function tabs.offers(farmId)
-    local groups = {}
+    local groups, specials = {}, {}
     local blocked, folded = {}, {}
     local running = runningStations(farmId)
     for _, c in ipairs(sortedContracts()) do
-        if c.toll ~= nil and isOfferFor(c, farmId) and not running[c.toll.stationId] then
+        if isSpecial(c, farmId) and isOfferFor(c, farmId) then
+            table.insert(specials, c)
+        elseif c.toll ~= nil and isOfferFor(c, farmId) and not running[c.toll.stationId] then
             table.insert(folded, {c, offerEntry(c, farmId)})
         elseif c.lot == nil and isOfferFor(c, farmId) then
             local e = offerEntry(c, farmId)
@@ -1332,7 +1569,11 @@ function tabs.offers(farmId)
             end
         end
     end
-    return flatten({"evening", "long", "multi", "delivery", "shared", "toll"}, groups)
+    local special = specialEntries(farmId, specials)
+    if #special > 0 then
+        groups.special = special
+    end
+    return flatten({"special", "evening", "long", "multi", "delivery", "shared", "toll"}, groups)
 end
 
 function tabs.active(farmId)
@@ -1368,7 +1609,7 @@ function tabs.market(farmId)
             if AK.isTakingPart(c, farmId) then
                 addTo(groups, "fixActive", (activeEntry(c, farmId)))
             -- schon angenommen: oben steht der eigene, das Angebot faellt weg (auch ohne Vertragsrecht)
-            elseif isOfferFor(c, farmId) and not AK.lots.has(farmId, c) then
+            elseif isOfferFor(c, farmId) and not AK.lots.has(farmId, c) and not isSpecial(c, farmId) then
                 addTo(groups, "fixOffer", offerEntry(c, farmId))
             end
         end

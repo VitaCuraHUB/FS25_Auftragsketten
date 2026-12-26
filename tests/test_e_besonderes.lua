@@ -1,0 +1,146 @@
+-- "Besonderes": hoechstens drei Eintraege, Reihenfolge, Knoepfe im Netz, alles aus = Buch wie vorher, Texte
+local AK = Auftragsketten
+local check, finish = T.suite()
+local W = dofileFn("hm_welt.lua")
+local H = AK.hm
+AK.settings.bookEvents = false
+AK.settings.bookStall = false
+AK.settings.bookProject = false
+W.has(1, "WHEAT", "MILK", "WOOD", "FLOUR", "EGG", "CHEESE", "HONEY", "BREAD")
+H.fill()
+
+local function entries()
+    local list, header = {}, false
+    for _, e in ipairs(AK.getBookEntries("offers", 1)) do
+        if e.header and e.key == "h_special" then
+            header = true
+        elseif e.header then
+            break
+        elseif header then
+            list[#list + 1] = e
+        end
+    end
+    return list, header
+end
+
+AK.special.register("probe2", {entries = function() return {{key = "x", revier = "wald", title = "@ak_hm_title_herds", lines = {},
+    buttons = {}}} end, action = function() return false end})
+local list, header = entries()
+check(header, "Ueberschrift Besonderes steht oben")
+check(AK.getBookEntries("offers", 1)[1].key == "h_special", "ganz oben")
+check(#list == 4 and list[4].key == "s:ui:fold", "drei Eintraege und eine Zeile fuer den Rest: " .. #list)
+AK.specialShowAll = true
+local all = entries()
+check(#all > #list, "Mehr zeigen")
+AK.specialShowAll = false
+
+local bundle
+for _, e in ipairs(all) do
+    if string.sub(e.key, 1, 2) == "b:" then bundle = bundle or e end
+end
+check(bundle ~= nil, "Liefer-Angebot als Buendel")
+local marks = {Acker = true, Stall = true, Wald = true, Zusammen = true}
+for _, e in ipairs(all) do
+    if e.key ~= "s:ui:fold" then
+        check(marks[string.match(e.title, "^(%a+): ")] == true, "Marke vorne: " .. e.title)
+        check(#e.actions <= 1, "eine Taste je Eintrag")
+    end
+end
+local text = ""
+for _, row in ipairs(bundle.rows) do text = text .. (row.c1 or "") .. "|" .. (row.c2 or "") .. "\n" end
+for _, label in ipairs({"Was", "Wohin", "Wie viel", "Geld"}) do
+    check(string.find(text, label .. "|", 1, true) ~= nil, "Zeile " .. label)
+end
+check(bundle.actions[1].id == "special" and bundle.duration ~= "", "annehmen und Frist")
+
+-- Knopf am Server: falsche Kennungen nichts, richtige nimmt an
+check(AK.special.run(1, "b:gibtsnicht", "accept") == false, "unbekannte Gruppe")
+check(AK.special.run(1, "s:nix:x", "y") == false, "unbekannter Anbieter")
+check(AK.special.run(2, bundle.key, "accept") == false, "anderer Hof")
+local group = string.sub(bundle.key, 3)
+local ok, key = AK.special.run(1, bundle.key, "accept", nil, "Anna")
+check(ok and key == "ak_hm_ok_accepted", "angenommen: " .. tostring(key))
+for _, c in ipairs(H.groupContracts(group)) do check(c.state == "active", "jede Lieferung angenommen") end
+
+-- ueber das Netz: Mitspieler sieht die Eintraege und drueckt den Knopf
+local anna = T.join("Anna", {farmId = 1, rights = true})
+local ben = T.join("Ben", {farmId = 2, rights = false})
+-- die Spielwelt dieser Tests kennt die Benutzer nicht selbst: Hof je Verbindung
+AK.getConnectionFarmId = function(connection) return connection == anna.toClient and 1 or 2 end
+W.reset()
+W.has(1, "WHEAT", "WOOD")
+H.fill()
+local provider = {entries = function() return {{key = "p", revier = "stall", title = "@ak_hm_title_herds", lines = {"@ak_hm_show_text"},
+    buttons = {{id = "go", text = "@ak_hm_btn_dealer"}}}} end, action = function() return true, "ak_hm_ok" end}
+AK.special.register("probe", provider)
+AK.special.sync()
+local packets = T.receive(anna)
+check(#packets > 0, "Stand kommt an")
+local seen
+T.at(anna, function() seen = AK.special.getEntries(1) end)
+local found = false
+for _, e in ipairs(seen or {}) do found = found or e.key == "s:probe:p" end
+check(found, "Mitspieler hat den Eintrag")
+local row
+T.at(anna, function() for _, e in ipairs(AK.getBookEntries("offers", 1)) do if e.key == "s:probe:p" then row = e end end end)
+check(row ~= nil and row.actions[1].text ~= nil and row.title == AK.text("ak_hm_title", "Stall", AK.text("ak_hm_title_herds")), "beim Mitspieler lesbar")
+T.sendRaw(anna, ABSpecialActionEvent.new("s:probe:p", "go"))
+T.seconds(1)
+local answers = T.receive(anna)
+check(table.concat(answers, " "):find("ABResultEvent", 1, true) ~= nil, "Antwort kommt")
+local before = #AK.book.order
+local offer
+for _, c in ipairs(W.list(1)) do offer = offer or (c.delivery ~= nil and c) or nil end
+T.sendRaw(ben, ABSpecialActionEvent.new("b:" .. offer.group, "accept"))
+check(offer.state == "offer" and #AK.book.order == before, "ohne Recht und fremd: nichts")
+T.receive(ben)
+T.sendRaw(anna, ABSpecialActionEvent.new("b:" .. offer.group, "accept"))
+check(offer.state == "active", "mit Recht angenommen")
+T.receive(anna)
+AK.special.providers.probe = nil
+table.removeElement(AK.special.order, "probe")
+
+AK.special.providers.probe2 = nil
+table.removeElement(AK.special.order, "probe2")
+
+-- alle Bausteine aus: Buch ohne "Besonderes"
+W.reset()
+W.has(1, "WHEAT", "MILK", "WOOD")
+for _, name in ipairs({"bookStory", "bookEvents", "bookStall", "bookProject"}) do AK.settings[name] = false end
+H.fill()
+T.hour()
+check(#AK.book.order == 0 and #AK.getBookEntries("offers", 1) == 0, "aus: wie vorher")
+
+-- "Nach Miete bleiben etwa" nur bei Angeboten mit Miete
+AK.settings.bookStory = true
+W.reset()
+AK.addContract({kind = "prep", state = "offer", forFarmId = 1, farmId = 0, shared = false, customer = "", customerName = "Otto",
+    fruit = "", areaHa = 1, tier = "small", payFactor = 1, bonus = 0, bonusPercent = 0, bonusPaid = false, parties = {},
+    offerUntil = AK.cal.monthNo() + 1, createdMonth = 0, acceptedMonth = 0, closedMonth = 0, closeReason = "", acceptedBy = "",
+    steps = {{type = "plowMission", fieldId = 1, pay = 5000, leaseCost = 1200, state = "pending", group = 1, optional = false,
+        readyMonth = 0, dueMonth = 0, leaseGroup = 0, leaseCount = 0, note = ""}}})
+local rent
+for _, e in ipairs(AK.getBookEntries("offers", 1)) do
+    for _, r in ipairs(e.rows or {}) do
+        if r.c1 ~= nil and string.find(r.c1, "Nach Miete", 1, true) then rent = r.c1 end
+    end
+end
+check(rent ~= nil, "Zeile nach Miete")
+
+-- Texte: jedes Kapitel, jede Gelegenheit, Laengen
+local function exists(k) return g_i18n:hasText(k) end
+for _, s in ipairs(H.STORIES) do
+    check(exists("ak_hm_who_" .. s.id), "Name " .. s.id)
+    for n = 1, #s.chapters do
+        local k = "ak_hm_text_" .. s.id .. "_" .. n
+        check(exists(k) and utf8Len ~= "" and #AK.text(k) <= 130, "Text " .. k)
+    end
+end
+for _, id in ipairs({"lkw", "harvest", "baker", "inn", "testdrive", "wool", "wedding", "beekeeper", "fish", "storm", "garden", "site",
+    "cold", "big"}) do
+    check(exists("ak_hm_ev_text_" .. id) and exists("ak_hm_ev_title_" .. id), "Gelegenheit " .. id)
+end
+for i = 1, 4 do check(exists("ak_hm_text_order_" .. i) and exists("ak_hm_who_order_" .. i) and exists("ak_hm_proj_" .. i), "Anlass " .. i) end
+for i = 1, 16 do check(exists("ak_hm_herd_name_" .. i), "Herdenname " .. i) end
+
+return finish()

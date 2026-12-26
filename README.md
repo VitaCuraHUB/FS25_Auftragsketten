@@ -3,9 +3,8 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.12.0 is a test version. The contract book is new. Whole contracts were played and checked in the real game,
-> on a dedicated server with simulated players and at screen sizes from 1280x720 to 3440x1440. A test with several
-> real players is still to come. Back up your savegame.
+> Status: 0.13.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
+> are checked by automated tests only, not yet in the running game. Back up your savegame.
 
 ## The contract book
 
@@ -38,6 +37,22 @@ A button that does not work right now is grey, and the page says why.
 | Big contract | the same work on 2–4 fields; several players can work at the same time |
 | Delivery | sell an amount of your own goods at one selling point by a certain month; the premium comes on top of the normal price |
 | Together | with two or more farms online: each farm takes fields of one harvest and is paid for them, or all deliver to one place and share the premium by liters |
+
+### Special
+
+At the top of "Offers", at most three entries at once (the rest behind "Show more"). Nothing is mandatory, nothing is lost.
+Each one is marked Fields, Barn, Woods or Together.
+
+- **Customer stories:** sixteen customers ask for your own goods, chapter by chapter. A chapter only appears when your farm
+  has or can make the goods; the next one comes two months after you accepted the last. Grandpa retires asks for field work
+  and hands over one of his machines at the end.
+- **Farm orders:** a first order and a first load (once per farm), then one big order a month (party, inn, wedding, market),
+  sometimes two to choose from. A customer box and a wish of your own farm shop come along.
+- **Chances:** at most one open, then at least two quiet months. A broken truck, storm wood, a neighbor's harvest, dealer weeks.
+- **Village fair:** four stages with two halves each, every half pays on its own; afterwards a wholesaler takes a lot every month.
+- **Herds:** name your barns, ponds and hives, a full barn can win a prize at the turn of the month, and there is an autumn show.
+
+Server settings: `bookStory`, `bookEvents`, `bookStall`, `bookProject` (all on by default, off = as in 0.12.0).
 
 ### The farming year
 
@@ -207,6 +222,11 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.13.0
+
+- New under "Special": customer stories, farm orders, small chances, the village fair and your herds.
+- Offers with rented machines show what is left after the rent.
 
 ### 0.12.0
 

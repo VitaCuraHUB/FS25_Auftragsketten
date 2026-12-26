@@ -456,5 +456,241 @@
         <text name="akb_offen_ort_active" text="Contract book, Running"/>
         <text name="akb_offen_ort_market" text="Contract book, Market"/>
         <text name="akb_offen_ort_hofMarket" text="Our farm, Market"/>
+
+        <text name="akb_group_special" text="Special"/>
+        <text name="ak_hm_title" text="%s: %s"/>
+        <text name="ak_hm_mark_acker" text="Fields"/>
+        <text name="ak_hm_mark_stall" text="Barn"/>
+        <text name="ak_hm_mark_wald" text="Woods"/>
+        <text name="ak_hm_mark_zusammen" text="Together"/>
+        <text name="ak_hm_row_what" text="What"/>
+        <text name="ak_hm_row_where" text="Where"/>
+        <text name="ak_hm_row_amount" text="How much"/>
+        <text name="ak_hm_row_money" text="Money"/>
+        <text name="ak_hm_liters" text="%s liters"/>
+        <text name="ak_hm_money" text="%s sales plus %s extra"/>
+        <text name="ak_hm_total" text="Your total"/>
+        <text name="ak_hm_where_shop" text="Your farm shop"/>
+        <text name="ak_hm_or" text="If two orders are waiting, you take one of them."/>
+        <text name="ak_hm_after_rent" text="About %s is left after rent"/>
+        <text name="ak_hm_herd_line" text="Also for %s"/>
+        <text name="ak_hm_more" text="%s more"/>
+        <text name="ak_hm_moreHint" text="Only three entries are shown at the top. Nothing here expires with a penalty."/>
+        <text name="ak_hm_btn_more" text="Show more"/>
+        <text name="ak_hm_btn_less" text="Show less"/>
+        <text name="ak_hm_btn_choose" text="Choose"/>
+        <text name="ak_hm_farm_news" text="Something new is waiting under Special."/>
+        <text name="ak_hm_farm_event" text="Someone got in touch today. Look under Special."/>
+        <text name="ak_hm_farm_done" text="Done: %s. Altogether you earned %s with it."/>
+        <text name="ak_hm_done_total" text="Done: %s. Altogether you earned %s with it."/>
+        <text name="ak_hm_farm_stage" text="Village fair: stage %s is done, plus %s."/>
+        <text name="ak_hm_farm_show" text="Fine barn: %s earns you %s."/>
+        <text name="ak_hm_farm_autumn" text="Autumn show: %s prizes, %s altogether."/>
+        <text name="ak_hm_farm_dealer" text="Dealer weeks: you get %s back."/>
+        <text name="ak_hm_ok" text="Done."/>
+        <text name="ak_hm_ok_accepted" text="Accepted. The deliveries are listed under Active."/>
+        <text name="ak_hm_ok_dealer" text="You are in! Your next machine purchase pays some back."/>
+        <text name="ak_hm_ok_gift" text="Good choice. The machine is on its way to your farm."/>
+        <text name="ak_hm_ok_named" text="Everyone likes the new name."/>
+        <text name="ak_hm_err_name" text="That name is too long."/>
+        <text name="ak_hm_who_baker" text="The new baker"/>
+        <text name="ak_hm_who_inn" text="The snack bar owner"/>
+        <text name="ak_hm_who_school" text="The school kitchen cook"/>
+        <text name="ak_hm_who_market" text="The market stall"/>
+        <text name="ak_hm_who_vintner" text="The winemaker"/>
+        <text name="ak_hm_who_dairy" text="The cheese maker"/>
+        <text name="ak_hm_who_weaver" text="The weaver"/>
+        <text name="ak_hm_who_confect" text="The pastry chef"/>
+        <text name="ak_hm_who_pigman" text="The neighbor with the pig barn"/>
+        <text name="ak_hm_who_horses" text="The riding stable"/>
+        <text name="ak_hm_who_fisher" text="The fishmonger"/>
+        <text name="ak_hm_who_joiner" text="The joiner"/>
+        <text name="ak_hm_who_mason" text="The mason"/>
+        <text name="ak_hm_who_barn" text="The barn party"/>
+        <text name="ak_hm_who_grandpa" text="Grandpa retires"/>
+        <text name="ak_hm_who_brewer" text="The brewmaster"/>
+        <text name="ak_hm_who_first" text="First farm order"/>
+        <text name="ak_hm_who_wood" text="First load"/>
+        <text name="ak_hm_who_order_1" text="The party"/>
+        <text name="ak_hm_who_order_2" text="The inn"/>
+        <text name="ak_hm_who_order_3" text="The wedding"/>
+        <text name="ak_hm_who_order_4" text="The market"/>
+        <text name="ak_hm_who_pack" text="Customer box"/>
+        <text name="ak_hm_who_shop" text="Shop request"/>
+        <text name="ak_hm_who_proj" text="The village fair"/>
+        <text name="ak_hm_who_mark" text="Our farm brand"/>
+        <text name="ak_hm_customer_korn" text="The new baker"/>
+        <text name="ak_hm_customer_oel" text="The snack bar owner"/>
+        <text name="ak_hm_customer_gemuese" text="The school kitchen cook"/>
+        <text name="ak_hm_customer_garten" text="The market stall"/>
+        <text name="ak_hm_customer_obst" text="The winemaker"/>
+        <text name="ak_hm_customer_milch" text="The cheese maker"/>
+        <text name="ak_hm_customer_wolle" text="The weaver"/>
+        <text name="ak_hm_customer_eier" text="The pastry chef"/>
+        <text name="ak_hm_customer_schwein" text="The neighbor with the pig barn"/>
+        <text name="ak_hm_customer_pferd" text="The riding stable"/>
+        <text name="ak_hm_customer_fisch" text="The fishmonger"/>
+        <text name="ak_hm_customer_holz" text="The joiner"/>
+        <text name="ak_hm_customer_stein" text="The mason"/>
+        <text name="ak_hm_text_baker_1" text="I took over the old bakery. Do you have grain for my first loaves?"/>
+        <text name="ak_hm_text_baker_2" text="People like the bread. Now I need flour, do you have some?"/>
+        <text name="ak_hm_text_baker_3" text="The queue is getting longer. Can you bring bread or noodles?"/>
+        <text name="ak_hm_text_baker_4" text="We are celebrating one year. A bit of everything would be wonderful."/>
+        <text name="ak_hm_text_inn_1" text="My guests want fries. Do you have potatoes or corn?"/>
+        <text name="ak_hm_text_inn_2" text="No good oil, no cooking. Can you deliver?"/>
+        <text name="ak_hm_text_inn_3" text="In the evening everyone wants a snack. Chips or flatbread, please."/>
+        <text name="ak_hm_text_inn_4" text="Sunday is the big platter. I need your very best."/>
+        <text name="ak_hm_text_school_1" text="The children should eat good vegetables. Do you have root vegetables?"/>
+        <text name="ak_hm_text_school_2" text="It is getting cold. Some canned soup would help us."/>
+        <text name="ak_hm_text_school_3" text="The parents want to join in. Can you bring us some vegetable boxes?"/>
+        <text name="ak_hm_text_market_1" text="My stall needs something fresh from the garden. Got anything?"/>
+        <text name="ak_hm_text_market_2" text="People want it ready to take away. A salad or a dish, please."/>
+        <text name="ak_hm_text_market_3" text="Everyone wants a full box for the summer fair. Are you in?"/>
+        <text name="ak_hm_text_vintner_1" text="My press is idle. Do you have grapes or fruit?"/>
+        <text name="ak_hm_text_vintner_2" text="The first juice is gone. Can you bring more?"/>
+        <text name="ak_hm_text_vintner_3" text="I am planning a tasting evening. Any farm wine or brandy?"/>
+        <text name="ak_hm_text_dairy_1" text="I am looking for good milk, from any animal. Can you bring a load?"/>
+        <text name="ak_hm_text_dairy_2" text="My cellar is empty. Do you have fresh cheese for me?"/>
+        <text name="ak_hm_text_dairy_3" text="Something aged would be the best. Any cheese that had its time?"/>
+        <text name="ak_hm_text_weaver_1" text="They say you have wool. I will gladly take the first load."/>
+        <text name="ak_hm_text_weaver_2" text="Wool becomes fabric, they say. Do you have some for me?"/>
+        <text name="ak_hm_text_weaver_3" text="Winter is coming. A load of warm blankets would be a dream."/>
+        <text name="ak_hm_text_confect_1" text="I am baking for an anniversary. Eggs or honey, please?"/>
+        <text name="ak_hm_text_confect_2" text="Now for the fine things. Honey cake or mayonnaise, please."/>
+        <text name="ak_hm_text_confect_3" text="The whole town is talking. A farm basket would crown it."/>
+        <text name="ak_hm_text_pigman_1" text="My pigs are hungry. Do you have feed grain?"/>
+        <text name="ak_hm_text_pigman_2" text="Mixing it myself is too much. Can you bring pig feed?"/>
+        <text name="ak_hm_text_pigman_3" text="I am planning a whole month. Who else could bring that much?"/>
+        <text name="ak_hm_text_horses_1" text="The horses want oats. Can you bring some?"/>
+        <text name="ak_hm_text_horses_2" text="The stable needs bedding and good hay. Do you have it?"/>
+        <text name="ak_hm_text_horses_3" text="Oats again next year. Will you promise me a field?"/>
+        <text name="ak_hm_text_fisher_1" text="I am looking for local fresh fish. Do you have any?"/>
+        <text name="ak_hm_text_fisher_2" text="Smoked sells even better. Can you bring some?"/>
+        <text name="ak_hm_text_fisher_3" text="For the fish market I need something from the pond. Are you in?"/>
+        <text name="ak_hm_text_joiner_1" text="I am running out of wood. A few good logs would help."/>
+        <text name="ak_hm_text_joiner_2" text="Logs become boards. Do you have some, or crates?"/>
+        <text name="ak_hm_text_joiner_3" text="The big job is here: a roof frame or toys. Will you supply it?"/>
+        <text name="ak_hm_text_mason_1" text="I am building a small wall. Do you have stones?"/>
+        <text name="ak_hm_text_mason_2" text="Now we build properly. Cement or bricks, please."/>
+        <text name="ak_hm_text_mason_3" text="For the shell I need wall parts or roof tiles. Got them?"/>
+        <text name="ak_hm_text_barn_1" text="We are partying in the old barn. First we need hay or grass."/>
+        <text name="ak_hm_text_barn_2" text="Now straw for the benches. Got some to spare?"/>
+        <text name="ak_hm_text_barn_3" text="Something from the barn belongs to it: eggs, milk or cheese."/>
+        <text name="ak_hm_text_barn_4" text="And grain for the party bread. Will you bring some?"/>
+        <text name="ak_hm_text_barn_5" text="Today is the day. Bring whatever fills the barn!"/>
+        <text name="ak_hm_text_grandpa_1" text="My back has had enough. Will you do this job for me?"/>
+        <text name="ak_hm_text_grandpa_2" text="You are doing well. I have more for you out in the field."/>
+        <text name="ak_hm_text_grandpa_3" text="Slowly I am handing over. Will you see to this too?"/>
+        <text name="ak_hm_text_grandpa_4" text="I am nearly done. This job is still waiting."/>
+        <text name="ak_hm_text_grandpa_5" text="Last round! After that you shall have my old machine."/>
+        <text name="ak_hm_text_brewer_1" text="I want to brew myself. Will you promise good brewing barley?"/>
+        <text name="ak_hm_text_brewer_2" text="The malt makes the difference. Will you bring yours?"/>
+        <text name="ak_hm_text_brewer_3" text="The first keg is due. Will you bring the beer?"/>
+        <text name="ak_hm_text_first" text="We are partying this weekend. Can you bring something from your kitchen and barn?"/>
+        <text name="ak_hm_text_wood" text="I need wood or stones in three loads. The first one soon, please."/>
+        <text name="ak_hm_text_order_1" text="Our party will be big. Can you bring us these things?"/>
+        <text name="ak_hm_text_order_2" text="The menu needs supplies. Will you deliver these?"/>
+        <text name="ak_hm_text_order_3" text="We are getting married and want it all local. Are you in?"/>
+        <text name="ak_hm_text_order_4" text="The stall should be full on market day. Can you help?"/>
+        <text name="ak_hm_text_pack" text="I am putting a box together. Can you bring the things over?"/>
+        <text name="ak_hm_text_shop" text="This month people in the shop are asking for %s."/>
+        <text name="ak_hm_text_proj" text="The village counts on you."/>
+        <text name="ak_hm_text_mark" text="A wholesaler would gladly take your goods."/>
+        <text name="ak_hm_ev_title_lkw" text="Broken truck"/>
+        <text name="ak_hm_ev_text_lkw" text="My truck broke down and customers wait. Can your store help out?"/>
+        <text name="ak_hm_ev_title_harvest" text="Neighbor's harvest"/>
+        <text name="ak_hm_ev_text_harvest" text="I am laid up and the field needs harvesting. I pay double."/>
+        <text name="ak_hm_ev_title_baker" text="Baker out of flour"/>
+        <text name="ak_hm_ev_text_baker" text="I ran out of flour. Do you have flour or bread?"/>
+        <text name="ak_hm_ev_title_inn" text="Sold out inn"/>
+        <text name="ak_hm_ev_text_inn" text="Everything is eaten! Can you quickly bring something for the kitchen?"/>
+        <text name="ak_hm_ev_title_testdrive" text="Test drive"/>
+        <text name="ak_hm_ev_text_testdrive" text="Take this machine for a month without rent and try it out."/>
+        <text name="ak_hm_ev_title_wool" text="Wool market"/>
+        <text name="ak_hm_ev_text_wool" text="It is wool market day. Your wool earns extra."/>
+        <text name="ak_hm_ev_title_wedding" text="Wedding"/>
+        <text name="ak_hm_ev_text_wedding" text="We are celebrating a wedding. Could you send something from the barn?"/>
+        <text name="ak_hm_ev_title_beekeeper" text="The beekeeper trades"/>
+        <text name="ak_hm_ev_text_beekeeper" text="My bees are resting. Can you give me honey?"/>
+        <text name="ak_hm_ev_title_fish" text="Fish supper"/>
+        <text name="ak_hm_ev_text_fish" text="Tonight we have fish. Do you have some?"/>
+        <text name="ak_hm_ev_title_storm" text="Storm wood"/>
+        <text name="ak_hm_ev_text_storm" text="The storm knocked a lot down. We need wood from you."/>
+        <text name="ak_hm_ev_title_garden" text="Nursery needs soil"/>
+        <text name="ak_hm_ev_text_garden" text="Our beds are waiting. Do you have compost or soil?"/>
+        <text name="ak_hm_ev_title_site" text="Building site stalled"/>
+        <text name="ak_hm_ev_text_site" text="The site has stopped. Stones, cement or boards would help."/>
+        <text name="ak_hm_ev_title_cold" text="Cold snap"/>
+        <text name="ak_hm_ev_text_cold" text="It is turning icy. Can you bring firewood or fuel?"/>
+        <text name="ak_hm_ev_title_big" text="Special customer"/>
+        <text name="ak_hm_ev_text_big" text="I will buy from your store, several things. It pays for you."/>
+        <text name="ak_hm_ev_title_dealer" text="Dealer weeks"/>
+        <text name="ak_hm_ev_dealer" text="The dealer pays some back when you buy a machine."/>
+        <text name="ak_hm_ev_dealer_until" text="Valid until the end of %s, once. Up to 20,000."/>
+        <text name="ak_hm_ev_dealer_on" text="You are in until the end of %s."/>
+        <text name="ak_hm_btn_dealer" text="Join"/>
+        <text name="ak_hm_title_herds" text="Your herds"/>
+        <text name="ak_hm_show_text" text="I will drop by at the turn of the month to see how your animals are."/>
+        <text name="ak_hm_btn_rename" text="Rename"/>
+        <text name="ak_hm_name_prompt" text="What should it be called?"/>
+        <text name="ak_hm_name_ok" text="Apply"/>
+        <text name="ak_hm_herd_kind_stall" text="Herd %s"/>
+        <text name="ak_hm_herd_kind_bee" text="Apiary %s"/>
+        <text name="ak_hm_herd_kind_pond" text="Pond %s"/>
+        <text name="ak_hm_herd_name_1" text="Sunny Slope"/>
+        <text name="ak_hm_herd_name_2" text="Meadow Ground"/>
+        <text name="ak_hm_herd_name_3" text="Linden Yard"/>
+        <text name="ak_hm_herd_name_4" text="Brook Valley"/>
+        <text name="ak_hm_herd_name_5" text="Clover"/>
+        <text name="ak_hm_herd_name_6" text="Hay Corner"/>
+        <text name="ak_hm_herd_name_7" text="Morning Dew"/>
+        <text name="ak_hm_herd_name_8" text="Orchard"/>
+        <text name="ak_hm_herd_name_9" text="Birch Lane"/>
+        <text name="ak_hm_herd_name_10" text="Mill Field"/>
+        <text name="ak_hm_herd_name_11" text="Rose Meadow"/>
+        <text name="ak_hm_herd_name_12" text="Elder Bush"/>
+        <text name="ak_hm_herd_name_13" text="Sunset"/>
+        <text name="ak_hm_herd_name_14" text="Foxhole"/>
+        <text name="ak_hm_herd_name_15" text="Star Hill"/>
+        <text name="ak_hm_herd_name_16" text="Cornflower"/>
+        <text name="ak_hm_proj_title" text="Village fair at the old granary, stage %s"/>
+        <text name="ak_hm_proj_1" text="The floor: first the granary needs solid ground."/>
+        <text name="ak_hm_proj_2" text="The roof: now it has to keep the rain out."/>
+        <text name="ak_hm_proj_3" text="The kitchen: we are cooking for the whole village."/>
+        <text name="ak_hm_proj_4" text="The fair: all is ready, only the best is missing."/>
+        <text name="ak_hm_proj_half_a" text="Left half"/>
+        <text name="ak_hm_proj_half_b" text="Right half"/>
+        <text name="ak_hm_proj_done" text="%s: done"/>
+        <text name="ak_hm_proj_running" text="%s: on the way, worth %s"/>
+        <text name="ak_hm_proj_want_1" text="%s: %s for %s"/>
+        <text name="ak_hm_proj_want_pair" text="%s: %s or two things from the kitchen for %s"/>
+        <text name="ak_hm_proj_want_3" text="%s: %s, %s or %s for %s"/>
+        <text name="ak_hm_proj_joint" text="Both halves full: %s on top."/>
+        <text name="ak_hm_proj_bring" text="%s, %s liters"/>
+        <text name="ak_hm_proj_pair" text="%s and %s"/>
+        <text name="ak_hm_btn_proj" text="Join in"/>
+        <text name="ak_hm_gift_title" text="Thanks from the village"/>
+        <text name="ak_hm_gift_text" text="Pick one of the two machines."/>
+        <text name="ak_hm_btn_gift" text="Pick a machine"/>
+        <text name="akb_hm_reason_lapsed" text="Time ran out, which costs nothing."/>
+        <text name="akb_hm_reason_ware" text="That product no longer exists."/>
+        <text name="ak_hm_fund_claim" text="Collect"/>
+        <text name="ak_hm_fund_cashOut" text="Cash out (%s)"/>
+        <text name="ak_hm_fund_gift" text="A gift: selling it in the first year only pays %s."/>
+        <text name="ak_hm_fund_neighbor" text="A neighbor"/>
+        <text name="ak_hm_fund_title" text="Thank you: %s"/>
+        <text name="ak_hm_fund_text" text="%s says thanks and offers you %s."/>
+        <text name="ak_hm_fund_textLegend" text="%s says thanks with something very special."/>
+        <text name="ak_hm_fund_used" text="Used, %s months, %s operating hours."/>
+        <text name="ak_hm_fund_new" text="New."/>
+        <text name="ak_hm_fund_upkeep" text="Upkeep costs the same as for any machine."/>
+        <text name="ak_hm_fund_waiting" text="The machine is being delivered."/>
+        <text name="ak_hm_fund_err_blocked" text="No room at the shop. Clear some space and try again."/>
+        <text name="ak_hm_fund_err_load" text="The machine could not be delivered. Try again later."/>
+        <text name="ak_hm_fund_err_missing" text="This machine is no longer in the shop."/>
+        <text name="ak_hm_fund_err_role" text="Your role may not take this machine."/>
+        <text name="ak_hm_notify_fund" text="A thank-you is waiting: %s. Look under Special."/>
+        <text name="ak_hm_notify_fundCash" text="%s cashed out: %s."/>
+        <text name="akb_hm_customer_road" text="The town council"/>
     </texts>
 </l10n>

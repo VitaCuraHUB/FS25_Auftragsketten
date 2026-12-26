@@ -34,6 +34,9 @@ def run_test(name, out):
         run_file(os.path.join(tests, "lohn_bis_0_9_0.lua"))
     if not name.startswith("test_e_"):
         run_file(os.path.join(tests, "feld_aus.lua"))
+    # die neuen Bausteine legen eigene Angebote an: aeltere Tests zaehlen ohne sie (ihre Tests schalten sie selbst an)
+    if name not in ("test_e_story", "test_e_events", "test_e_stall", "test_e_projekt", "test_e_besonderes", "test_e_angriff"):
+        run_file(os.path.join(tests, "geschichten_aus.lua"))
     fails = run_file(os.path.join(tests, name + ".lua"))
     if not isinstance(fails, (int, float)):
         raise RuntimeError("Testdatei gibt keine Fehlerzahl zurueck")
