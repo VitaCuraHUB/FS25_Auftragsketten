@@ -492,7 +492,7 @@
         <text name="ak_hm_farm_autumn" text="Herbstschau: %s Preise, zusammen %s."/>
         <text name="ak_hm_farm_dealer" text="Händlerwochen: ihr bekommt %s zurück."/>
         <text name="ak_hm_ok" text="Erledigt."/>
-        <text name="ak_hm_ok_accepted" text="Angenommen! Verkauft die Ware am genannten Ort, sie zählt von selbst. Der Stand steht unter Laufende."/>
+        <text name="ak_hm_ok_accepted" text="Angenommen! Verkauft die Ware am genannten Ort, sie zählt selbst. Stand: Laufende."/>
         <text name="ak_hm_ok_dealer" text="Dabei! Beim nächsten Maschinenkauf gibt es Geld zurück."/>
         <text name="ak_hm_ok_gift" text="Gute Wahl. Das Gerät kommt auf euren Hof."/>
         <text name="ak_hm_ok_named" text="Der neue Name gefällt allen."/>

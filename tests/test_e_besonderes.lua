@@ -149,5 +149,8 @@ for _, id in ipairs({"lkw", "harvest", "baker", "inn", "testdrive", "wool", "wed
 end
 for i = 1, 4 do check(exists("ak_hm_text_order_" .. i) and exists("ak_hm_who_order_" .. i) and exists("ak_hm_proj_" .. i), "Anlass " .. i) end
 for i = 1, 16 do check(exists("ak_hm_herd_name_" .. i), "Herdenname " .. i) end
+for _, k in ipairs({"ok", "ok_accepted", "ok_dealer", "ok_gift", "ok_named", "ok_invited", "ok_registered"}) do
+    check(AKBookView.fits(AK.text("ak_hm_" .. k), "status"), "Antwort passt in die Statuszeile: " .. k)
+end
 
 return finish()

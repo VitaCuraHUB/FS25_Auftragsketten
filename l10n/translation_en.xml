@@ -492,7 +492,7 @@
         <text name="ak_hm_farm_autumn" text="Autumn show: %s prizes, %s altogether."/>
         <text name="ak_hm_farm_dealer" text="Dealer weeks: you get %s back."/>
         <text name="ak_hm_ok" text="Done."/>
-        <text name="ak_hm_ok_accepted" text="Accepted! Sell the goods at the named place, they count automatically. Progress is shown under Active."/>
+        <text name="ak_hm_ok_accepted" text="Accepted! Sell the goods at the named place, they count automatically. See Active."/>
         <text name="ak_hm_ok_dealer" text="You are in! Your next machine purchase pays some back."/>
         <text name="ak_hm_ok_gift" text="Good choice. The machine is on its way to your farm."/>
         <text name="ak_hm_ok_named" text="Everyone likes the new name."/>
