@@ -322,8 +322,8 @@
         <text name="akb_farm_rep" text="%s zählt euch jetzt als %s."/>
         <text name="akb_farm_delivered" text="Lieferung erfüllt: %s Liter %s an %s. Prämie %s."/>
         <text name="akb_farm_deliveryHalf" text="Lieferung an %s: Die Hälfte ist geschafft."/>
-        <text name="akb_farm_login" text="Auftragsbuch: %s laufende Verträge, %s Arbeiten bereit. Nächste Frist: Ende %s, %s."/>
-        <text name="akb_farm_loginNoDue" text="Auftragsbuch: %s laufende Verträge. Im Moment ist nichts zu tun."/>
+        <text name="akb_farm_login" text="Auftragsbuch: Laufende Verträge: %s, Arbeiten bereit: %s. Nächste Frist: Ende %s, %s."/>
+        <text name="akb_farm_loginNoDue" text="Auftragsbuch: Laufende Verträge: %s. Im Moment ist nichts zu tun."/>
         <text name="akb_all_shared" text="Neuer Auftrag für mehrere Höfe im Auftragsbuch: %s."/>
         <text name="akb_farm_sharedDone" text="Gemeinsam geschafft: %s. Euer Anteil: %s."/>
         <text name="akb_reason_owned" text="das Feld wurde gekauft"/>

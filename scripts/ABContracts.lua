@@ -490,8 +490,22 @@ end
 
 local settling = {}     -- id -> Sekunden seit dem Abrechnen: dann kommt der naechste Schritt nicht erst zur vollen Stunde
 
+AK.startedAt = {}       -- "Vertrag/Schritt" -> Startzeit in Sekunden, nur fuers Protokoll, nicht im Spielstand
+
+---Protokollzeile zum Auswerten: Lohn, Miete und Dauer eines abgerechneten Schritts
+local function logStep(c, index)
+    local st = c.steps[index]
+    local key = c.id .. "/" .. index
+    local from = AK.startedAt[key]
+    AK.startedAt[key] = nil
+    local duration = from ~= nil and getTimeSec ~= nil and string.format("%d min", math.floor((getTimeSec() - from) / 60 + 0.5)) or "unbekannt"
+    AK.log("Vertrag %d: %s auf Feld %d abgerechnet (Hof %d): Lohn %d, Miete %d, gebucht %d, Dauer %s", c.id, st.type, st.fieldId, st.farmId,
+        st.pay or 0, st.useLease and st.leaseCost or 0, AK.getBooked(c, st), duration)
+end
+
 ---ein Schritt ist bezahlt
 function AK.onStepPaid(c, index)
+    pcall(logStep, c, index)
     AK.touch(c)
     settling[c.id] = 0
     closeIfOver(c)

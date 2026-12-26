@@ -260,6 +260,7 @@ end
 local function onStarted(c, index)
     local st = c.steps[index]
     AK.touch(c)
+    AK.startedAt[c.id .. "/" .. index] = getTimeSec ~= nil and getTimeSec() or nil
     AK.log("Vertrag %d: %s auf Feld %d gestartet (Hof %d)", c.id, st.type, st.fieldId, st.farmId)
     AK.notifyFarm(st.farmId, "akb_farm_started", st.by, AK.getWorkArg(st), st.fieldId)
     if st.dueMonth <= AK.cal.monthNo() then
