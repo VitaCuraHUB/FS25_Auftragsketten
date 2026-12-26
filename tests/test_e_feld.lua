@@ -28,7 +28,7 @@ local PRICES = {}
 for name, g in pairs(GOODS) do PRICES[name] = g[2] end
 
 -- schon beim Aufsetzen der Welt da (stubs_b setzt es erst in T.tradeWares)
-g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return g_fillTypeManager:getFillTypeByName(T.fruits[i].name) end
+g_fruitTypeManager.getFillTypeByFruitTypeIndex = function(_, i) return g_fillTypeManager.getFillTypeByName ~= nil and g_fillTypeManager:getFillTypeByName(T.fruits[i].name) or nil end
 
 local mill
 local function world(period, offers, fields, online)
