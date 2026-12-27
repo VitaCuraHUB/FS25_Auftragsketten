@@ -10,6 +10,7 @@ local M = AKBookMenu
 
 M.TABS = {"offers", "active", "customers", "market"}     -- Erledigtes steht als Gruppe unter Kunden
 M.TAB_MARKET = 4
+M.HOF_TAB_MARKET = 5        -- Reiter des Markts auf der Seite "Hof" (FS25_ServerRules)
 M.TAB_ACTIVE = 2
 M.REFRESH_MS = 1000     -- der Fortschritt laufender Auftraege kommt vom Spiel, ohne neuen Stand vom Server
 M.WAIT_MS = 3000        -- so lange sind die Knoepfe nach einem Wunsch hoechstens grau, sonst bis zur Antwort
@@ -663,7 +664,14 @@ end
 function M.show(tab, key)
     local frame = M.frame
     if tab == M.TAB_MARKET and AKMarket.hasHofPage() then
-        g_inGameMenu:goToPage(g_inGameMenu.srBoardFrame)
+        -- "Heute" liegt auf derselben Seite: ohne Reiterwechsel taete der Knopf nichts
+        local page = g_inGameMenu.srBoardFrame
+        if g_inGameMenu.currentPage ~= page then
+            g_inGameMenu:goToPage(page)
+        end
+        if page.srSetTab ~= nil then
+            page:srSetTab(M.HOF_TAB_MARKET)
+        end
         return
     end
     if frame == nil then

@@ -125,6 +125,24 @@ g_inGameMenu.goToPage = function(_, page) went = page end
 g_currentMission.hofMenu.ziel[l.ziel]()
 check(went == frame and frame.akbTab == M.TAB_ACTIVE and frame.akbSelectedKey == "c" .. later.id, "Dorthin")
 
+-- Festpreis: "Dorthin" landet auf der Seite "Hof" im Reiter Markt, auch wenn die Seite schon offen ist
+local lot = AK.getContract(AK.addContract({kind = "lot", state = "active", farmId = 1,
+    lot = {fillType = "WHEAT", liters = 1000, delivered = 0, price = 1, dueMonth = now}}))
+local oldBoard, opened, tabs = g_inGameMenu.srBoardFrame, 0, {}
+local board = {srExtraApi = 1, srSetTab = function(_, tab) table.insert(tabs, tab) end}
+g_inGameMenu.srBoardFrame = board
+local fix = find(heute(1), "hof:ak:c" .. lot.id)
+check(fix ~= nil and fix.block == "muss", "Festpreis laeuft ab: muss")
+g_inGameMenu.goToPage = function(menu_, page) opened = opened + 1; menu_.currentPage = page end
+g_inGameMenu.currentPage = board
+g_currentMission.hofMenu.ziel[fix.ziel]()
+check(opened == 0 and #tabs == 1 and tabs[1] == 5, "schon auf der Seite: Reiter Markt, " .. tostring(tabs[1]))
+g_inGameMenu.currentPage = frame
+g_currentMission.hofMenu.ziel[fix.ziel]()
+check(opened == 1 and g_inGameMenu.currentPage == board and tabs[2] == 5, "von woanders: Seite und Reiter")
+g_inGameMenu.srBoardFrame = oldBoard
+AK.getContract(lot.id).state = "done"
+
 -- Anbieter mit Knopf (Stallbesuch) unter lohnt, Umbenennen allein zaehlt nicht
 local realEntries = AK.special.getEntries
 AK.special.getEntries = function()
