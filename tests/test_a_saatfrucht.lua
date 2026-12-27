@@ -5,6 +5,8 @@ local check, finish = T.suite()
 sim.neutral(); sim.listen(); sim.planRates()
 T.npcWork, T.fieldDelay = true, 3000
 
+g_npcManager = g_npcManager or {getNPCByName = function() return nil end}
+g_fillTypeManager.getFillTypeByName = g_fillTypeManager.getFillTypeByName or function() return nil end
 local pick = AK.pickSowFruit
 local function wish(name)
     AK.pickSowFruit = function() return g_fruitTypeManager:getFruitTypeByName(name) end
@@ -55,6 +57,18 @@ for i = 1, #c.steps - 1 do
 end
 st = c.steps[#c.steps]
 check(st.state == "ready" and st.fruit == "CANOLA" and AK.getStepDue(st) == AK.cal.monthNo() and st.dueMonth == AK.cal.monthNo() + 1, "bereit: angezeigt wird Ende September")
+local function shownNow()
+    local list = {}
+    for _, e in ipairs(AK.getBookEntries("active", 1)) do
+        for _, r in ipairs(e.rows or {}) do
+            for _, v in pairs(r) do
+                if type(v) == "string" and string.find(v, "bis Ende", 1, true) ~= nil then table.insert(list, v) end
+            end
+        end
+    end
+    return table.concat(list, " / ")
+end
+check(string.find(shownNow(), "jetzt, bis Ende September", 1, true) ~= nil and string.find(shownNow(), "Oktober", 1, true) == nil, "Schrittzeile im Auftragsbuch: " .. shownNow())
 wish("WHEAT")
 sim.month(); sim.settle()
 check(st.state == "ready" and st.fruit == "WHEAT" and sim.noted(1, "akb_farm_newFruit") == 1, "Oktober: jetzt Weizen, mit Meldung: " .. st.state .. " " .. st.fruit)

@@ -273,7 +273,7 @@ local function stepState(c, st, farmId)
     if st.state == "pending" then
         text = st.readyMonth > now and T("akb_state_pendingMonth", monthName(st.readyMonth)) or T("akb_state_pending")
     elseif st.state == "ready" then
-        text, color = T("akb_state_ready", monthName(st.dueMonth)), "warn"
+        text, color = T("akb_state_ready", monthName(AK.getStepDue(st))), "warn"
     elseif st.state == "running" then
         local progress = progressOf(st)
         text = progress ~= nil and T("akb_state_running", progress) or T("akb_state_runningPlain")
