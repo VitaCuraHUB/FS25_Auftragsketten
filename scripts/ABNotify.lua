@@ -90,6 +90,8 @@ AK.registerModule("Meldungen", {
             end
             -- Dorfbrett (Hofwirtschaft): zaehlt diese Fuhre schon fuer einen Vertrag des Buchs? Nur lesen.
             g_currentMission.hofBuchLiefert = AK.isDeliveryLoad
+            -- Dorfbrett: Namen der Nachbarn als Absender der Zettel. Nur lesen.
+            g_currentMission.hofNachbarn = AK.getNeighbours
         end
         if g_dedicatedServer == nil then
             secondsLeft = REMIND_AFTER

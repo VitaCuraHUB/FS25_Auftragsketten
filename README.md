@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.14.1 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
+> Status: 0.15.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
 > are checked by automated tests only, not yet in the running game. Back up your savegame.
 
 ## The contract book
@@ -229,6 +229,10 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.15.0
+
+- Read-only list of the neighbouring farmers for other mods (`g_currentMission.hofNachbarn()`, server: `{ name, title }`).
 
 ### 0.14.1
 

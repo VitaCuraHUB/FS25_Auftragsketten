@@ -186,6 +186,15 @@ check(liefert(1, milk, "mill1") == true and liefert(1, wheat, "mill1") == true, 
 check(liefert(1, milk, "anderswo") == false and liefert(2, milk, "mill1") == false, "andere Stelle, anderer Hof")
 check(liefert(1, milk, nil) == true, "ohne Stelle")
 
+check(type(g_currentMission.hofNachbarn) == "function", "Nachbarn angemeldet")
+local realLands = g_farmlandManager
+g_farmlandManager = {}
+local function land(name, title) return {getNPC = function() return name ~= nil and {name = name, title = title} or nil end} end
+g_farmlandManager.farmlands = {land("NPC_B", "Walter"), land("NPC_A", "Katie"), land("NPC_B", "Walter"), land(nil), {}}
+local n = g_currentMission.hofNachbarn()
+check(#n == 2 and n[1].name == "NPC_A" and n[1].title == "Katie" and n[2].title == "Walter", "Nachbarn einmal, fest sortiert")
+g_farmlandManager = realLands
+
 local posts = {}
 g_currentMission.hofPost = function(farmId, entry) table.insert(posts, {farmId, entry}) end
 local sent = 0

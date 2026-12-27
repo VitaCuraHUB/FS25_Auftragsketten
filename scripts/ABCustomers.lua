@@ -118,6 +118,21 @@ function AK.customerOfField(field)
     return "npc:" .. npc.name, getNpcTitle(npc)
 end
 
+---Server, nur lesen (g_currentMission.hofNachbarn, fuer das Dorfbrett): die Bauern der Karte, die auch Kunden sind,
+---als Liste { name = Schluessel, title = Anzeigename }, fest nach Schluessel sortiert
+function AK.getNeighbours()
+    local out, seen = {}, {}
+    for _, farmland in pairs(g_farmlandManager ~= nil and g_farmlandManager.farmlands or {}) do
+        local npc = farmland.getNPC ~= nil and farmland:getNPC() or nil
+        if npc ~= nil and npc.name ~= nil and not seen[npc.name] then
+            seen[npc.name] = true
+            out[#out + 1] = {name = npc.name, title = getNpcTitle(npc)}
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
 ---Name, den der Server in einem Vertrag mit diesem Kunden festgehalten hat
 local function getNameFromBook(key)
     for _, c in pairs(AK.book.contracts) do
