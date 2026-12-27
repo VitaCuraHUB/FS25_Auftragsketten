@@ -30,6 +30,8 @@ def run_test(name, out):
         for src in re.findall(r'<sourceFile filename="([^"]+)"', f.read()):
             run_file(os.path.join(root, src.replace("/", os.sep)))
     g.dofileFn = lambda file: run_file(os.path.join(tests, file))
+    with open(os.path.join(root, "modDesc.xml"), encoding="utf-8") as f:
+        g.MOD_VERSION = re.search(r"<version>([0-9.]+)</version>", f.read()).group(1)
     if name not in ("test_a_lohnkurve", "br163", "test_b_lose", "test_d_angebote"):
         run_file(os.path.join(tests, "lohn_bis_0_9_0.lua"))
     if not name.startswith("test_e_"):
