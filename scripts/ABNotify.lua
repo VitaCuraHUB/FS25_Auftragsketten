@@ -69,6 +69,10 @@ local function remind(farmId)
         AK.showNotification(farmId, "akb_err_broken", {})
         return
     end
+    -- mit der Seite "Heute" gibt es beim Beitritt nur ihre eine Meldung
+    if g_currentMission.hofMenu ~= nil and g_currentMission.hofMenu.wirt ~= nil then
+        return
+    end
     local contracts, ready, due, first = countOpen(farmId)
     if due ~= nil then
         AK.showNotification(farmId, "akb_farm_login", {contracts, ready, "@akb_month_" .. AK.cal.periodOf(due), nameOf(first)})
@@ -84,11 +88,20 @@ AK.registerModule("Meldungen", {
             g_currentMission.akIsContractMission = function(mission)
                 return AK.getEntry(mission) ~= nil
             end
+            -- Dorfbrett (Hofwirtschaft): zaehlt diese Fuhre schon fuer einen Vertrag des Buchs? Nur lesen.
+            g_currentMission.hofBuchLiefert = AK.isDeliveryLoad
         end
         if g_dedicatedServer == nil then
             secondsLeft = REMIND_AFTER
             g_currentMission.hofOffen = g_currentMission.hofOffen or {}
             g_currentMission.hofOffen.auftragsketten = AK.getMonthOpen
+            local hofMenu = g_currentMission.hofMenu or {api = 1}
+            g_currentMission.hofMenu = hofMenu
+            hofMenu.heute, hofMenu.ziel = hofMenu.heute or {}, hofMenu.ziel or {}
+            hofMenu.feld, hofMenu.hoerer = hofMenu.feld or {}, hofMenu.hoerer or {}
+            hofMenu.heute.ak = AK.getHeute
+            hofMenu.ziel.akAngebote = function() AKBookMenu.show(1) end
+            hofMenu.ziel.akLaufende = function() AKBookMenu.show(AKBookMenu.TAB_ACTIVE) end
         end
     end,
     onSecond = function()

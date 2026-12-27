@@ -8,8 +8,8 @@ local V = AKBookView
 AKBookMenu = {}
 local M = AKBookMenu
 
-M.TABS = {"offers", "active", "customers", "done", "market"}
-M.TAB_MARKET = 5
+M.TABS = {"offers", "active", "customers", "market"}     -- Erledigtes steht als Gruppe unter Kunden
+M.TAB_MARKET = 4
 M.TAB_ACTIVE = 2
 M.REFRESH_MS = 1000     -- der Fortschritt laufender Auftraege kommt vom Spiel, ohne neuen Stand vom Server
 M.WAIT_MS = 3000        -- so lange sind die Knoepfe nach einem Wunsch hoechstens grau, sonst bis zur Antwort
@@ -223,7 +223,10 @@ local function createFrame()
             return V.cellOf(self.akbLines[index])
         end
         local e = self.akbEntries[index]
-        return e ~= nil and e.header and "group" or "entry"
+        if e ~= nil and e.header then
+            return "group"
+        end
+        return e ~= nil and e.moneyLine ~= nil and "money" or "entry"
     end
 
     -- Zellen werden fuer andere Zeilen wieder benutzt: immer jeden Text, jede Farbe und jedes Bild setzen
@@ -241,6 +244,15 @@ local function createFrame()
             return
         end
         setText(cell:getAttribute("title"), e.listTitle)
+        if e.moneyLine ~= nil then      -- Lieferung: Ware und Extra; rechts oben nur, warum es nicht geht
+            setText(cell:getAttribute("money"), e.moneyLine)
+            setText(cell:getAttribute("duration"), e.blocked and e.duration or "")
+            paint(cell:getAttribute("title"), COLORS.white)
+            paint(cell:getAttribute("money"), COLORS.good)
+            paint(cell:getAttribute("duration"), COLORS[e.durationColor or "grey"])
+            setImage(cell:getAttribute("image"), e.image)
+            return
+        end
         setText(cell:getAttribute("sum"), e.sum)
         setText(cell:getAttribute("customer"), e.customer)
         setText(cell:getAttribute("duration"), e.duration)
@@ -367,7 +379,11 @@ local function createFrame()
     function cls:akbShowDetail()
         local e = self.akbEntries[self.akbSelected]
         if e == nil then
-            local text = AK.book.broken and "akb_err_broken" or "akb_empty_" .. M.TABS[self.akbTab]
+            local name = M.TABS[self.akbTab]
+            if name == "customers" and not AK.cfg("bookCustomers") then
+                name = "done"
+            end
+            local text = AK.book.broken and "akb_err_broken" or "akb_empty_" .. name
             e = {title = T("akb_empty_title"), rows = {{kind = "text", c1 = T(text)}}}
         end
         local message = self:akbMessageText()
@@ -449,6 +465,10 @@ local function createFrame()
             AK.tollShowAll = not AK.tollShowAll
             self:akbReload()
             return
+        elseif a.id == "smallFold" then
+            AK.smallShowAll = not AK.smallShowAll
+            self:akbReload()
+            return
         end
         local farmId = g_currentMission:getFarmId()
         if NO_CHOICE[a.id] then
@@ -522,22 +542,23 @@ local function createFrame()
     function cls:onClickAkbTab1() self:akbSetTab(1) end
     function cls:onClickAkbTab2() self:akbSetTab(2) end
     function cls:onClickAkbTab3() self:akbSetTab(3) end
-    function cls:onClickAkbTab4() self:akbSetTab(4) end
-    function cls:onClickAkbTab5() self:akbSetTab(M.TAB_MARKET) end
+    function cls:onClickAkbTab4() self:akbSetTab(M.TAB_MARKET) end
 
     -- Pfeile links und rechts der Reiter
     function cls:onAkbPaging()
         self:akbSetTab(self.akbVisibleTabs[self.akbPaging:getState()] or 1)
     end
 
-    ---der Reiter Kunden fehlt, wenn Kunden und Ruf abgeschaltet sind
+    ---ohne Kunden und Ruf heisst der dritte Reiter "Erledigt"
     function cls:akbSetupTabs()
         local texts = {}
         self.akbVisibleTabs = {}
         for i, name in ipairs(M.TABS) do
             local tab = self.akbTabs[i]
-            local visible = name ~= "customers" or AK.cfg("bookCustomers")
-            if name == "market" then
+            local visible = true
+            if name == "customers" then
+                tab:setText(T(AK.cfg("bookCustomers") and "akb_tab_customers" or "akb_tab_done"))
+            elseif name == "market" then
                 visible = M.needsMarketTab()
             end
             local function isSelected()
@@ -638,9 +659,34 @@ function M.needsMarketTab()
     return ok and #entries > 0
 end
 
+---Sprung aus "Heute": Seite oeffnen, Reiter tab, wenn moeglich beim Eintrag key
+function M.show(tab, key)
+    local frame = M.frame
+    if tab == M.TAB_MARKET and AKMarket.hasHofPage() then
+        g_inGameMenu:goToPage(g_inGameMenu.srBoardFrame)
+        return
+    end
+    if frame == nil then
+        return
+    end
+    frame.akbTab, frame.akbSelected, frame.akbSelectedKey = tab, 1, key
+    g_inGameMenu:goToPage(frame)
+    if frame.akbOpen then
+        frame:akbGuard(frame.akbSetupTabs)
+        frame:akbGuard(frame.akbReload, true)
+    end
+end
+
 ---ein neuer Stand ist da
 function M.onDataChanged()
     AKMarket.onDataChanged()
+    local hofMenu = g_currentMission ~= nil and g_currentMission.hofMenu or nil
+    if hofMenu ~= nil and hofMenu.neu ~= nil and g_dedicatedServer == nil then
+        local ok, err = pcall(hofMenu.neu, "ak")
+        if not ok then
+            AK.log("Heute: %s", tostring(err))
+        end
+    end
     local frame = openFrame()
     if frame ~= nil then
         frame:akbGuard(frame.akbReload)
@@ -753,6 +799,6 @@ AK.registerModule("menueseite", {
     onDeleteMap = function()
         M.removeMark()
         M.frame = nil
-        AK.tollShowAll = false
+        AK.tollShowAll, AK.smallShowAll = false, false
     end
 })

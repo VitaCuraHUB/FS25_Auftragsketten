@@ -55,7 +55,7 @@
         <text name="ak_details_payAsVehicle" text="as vehicle"/>
 
         <!-- ==================== contract book: page, tabs, groups, names ==================== -->
-        <text name="akb_title" text="Contract Book"/>
+        <text name="akb_title" text="CONTRACTS – How do we earn money?"/>
         <text name="akb_tab_offers" text="Offers"/>
         <text name="akb_tab_active" text="Running"/>
         <text name="akb_tab_customers" text="Customers"/>
@@ -325,7 +325,7 @@
         <!-- messages to the whole farm -->
         <text name="akb_farm_accepted" text="%s accepted: %s (%s)."/>
         <text name="akb_farm_started" text="%s starts: %s on field %s."/>
-        <text name="akb_farm_stepDone" text="%s on field %s is done. Collect the pay in the contract book."/>
+        <text name="akb_farm_stepDone" text="%s on field %s is done. Collect the pay: Contracts, Running."/>
         <text name="akb_farm_settled" text="Collected: %s on field %s, %s."/>
         <text name="akb_farm_autoSettled" text="Collected at the end of the month: %s on field %s, %s."/>
         <text name="akb_farm_ready" text="%s: %s is possible now (field %s), until the end of %s."/>
@@ -341,9 +341,9 @@
         <text name="akb_farm_rep" text="%s now sees you as %s."/>
         <text name="akb_farm_delivered" text="Delivery completed: %s litres of %s to %s. Premium %s."/>
         <text name="akb_farm_deliveryHalf" text="Delivery to %s: half of it is done."/>
-        <text name="akb_farm_login" text="Contract book: %s running contracts, %s jobs ready. Next deadline: end of %s, %s."/>
-        <text name="akb_farm_loginNoDue" text="Contract book: %s running contracts. There is nothing to do right now."/>
-        <text name="akb_all_shared" text="New contract for several farms in the contract book: %s."/>
+        <text name="akb_farm_login" text="Contracts, Running: %s contracts, %s jobs ready. Next deadline: end of %s, %s."/>
+        <text name="akb_farm_loginNoDue" text="Contracts, Running: %s contracts. There is nothing to do right now."/>
+        <text name="akb_all_shared" text="New contract for several farms: %s. (Contracts, Offers)"/>
         <text name="akb_farm_sharedDone" text="Done together: %s. Your share: %s."/>
         <text name="akb_reason_owned" text="the field was bought"/>
         <text name="akb_reason_calendar" text="it is too late in the year for the next step"/>
@@ -379,14 +379,14 @@
         <text name="akb_confirm_cancelLot" text="Give back the fixed price? What you have sold stays paid."/>
         <text name="akb_off_lotHave" text="You already have this fixed price."/>
         <text name="akb_off_lotLimit" text="No more fixed prices for you this time. Maximum: %s."/>
-        <text name="akb_ok_lotTaken" text="Fixed price accepted: %s. You find it under Market."/>
+        <text name="akb_ok_lotTaken" text="Fixed price accepted: %s. It is now at the top of Market."/>
         <text name="akb_farm_lotTaken" text="%s accepted the fixed price for %s."/>
         <text name="akb_farm_lotDone" text="Fixed price for %s fulfilled. It earned you %s extra."/>
         <text name="akb_farm_lotOver" text="The fixed price for %s has expired. It earned you %s extra."/>
         <text name="akb_nothing" text="nothing"/>
-        <text name="akb_farm_market" text="Market report: in demand %s, weak %s. New fixed prices under Market: %s."/>
+        <text name="akb_farm_market" text="Market report: in demand %s, weak %s. New fixed prices (Farm, Market): %s."/>
         <text name="akb_farm_marketNext" text="Outlook for next year: in demand %s, weak %s. Fixed prices for autumn sowing: %s."/>
-        <text name="akb_farm_lots" text="New fixed prices under Market: %s."/>
+        <text name="akb_farm_lots" text="New fixed prices (Farm, Market): %s."/>
         <text name="akb_reason_lotOver" text="the time for the fixed price is over"/>
         <text name="akb_tab_market" text="Market"/>
         <text name="akb_empty_market" text="There is no market report and no fixed price right now."/>
@@ -411,7 +411,7 @@
         <text name="akb_tag_contract" text="[Contract]"/>
         <text name="akb_details_contract" text="Contract"/>
         <text name="akb_details_settle" text="Collect"/>
-        <text name="akb_details_settleValue" text="in the contract book"/>
+        <text name="akb_details_settleValue" text="Contracts, Running"/>
         <text name="akb_group_toll" text="Factories of the map"/>
         <text name="akb_toll_more" text="Factories of the map (%d)"/>
         <text name="akb_toll_moreShort" text="Factories (%d)"/>
@@ -471,9 +471,9 @@
         <text name="akb_offen_premium" text="otherwise the bonus of %s is lost"/>
         <text name="akb_offen_lot" text="Fixed price %s, %s l left"/>
         <text name="akb_offen_lotLost" text="otherwise the fixed price for the rest ends"/>
-        <text name="akb_offen_ort_active" text="Contract book, Running"/>
-        <text name="akb_offen_ort_market" text="Contract book, Market"/>
-        <text name="akb_offen_ort_hofMarket" text="Our farm, Market"/>
+        <text name="akb_offen_ort_active" text="Contracts, Running"/>
+        <text name="akb_offen_ort_market" text="Contracts, Market"/>
+        <text name="akb_offen_ort_hofMarket" text="Farm, Market"/>
 
         <text name="akb_group_special" text="Special"/>
         <text name="ak_hm_title" text="%s: %s"/>
@@ -502,8 +502,8 @@
         <text name="ak_hm_btn_less" text="Show less"/>
         <text name="ak_hm_choice_title" text="What would you like to do?"/>
         <text name="ak_hm_btn_choose" text="Choose"/>
-        <text name="ak_hm_farm_news" text="Something new for you in the order book under &quot;Special&quot;."/>
-        <text name="ak_hm_farm_event" text="Someone got in touch. See the order book under &quot;Special&quot;."/>
+        <text name="ak_hm_farm_news" text="Something new for you: Contracts, Offers, at the top."/>
+        <text name="ak_hm_farm_event" text="Someone got in touch. (Contracts, Offers)"/>
         <text name="ak_hm_farm_done" text="Done: %s. Altogether you earned %s with it."/>
         <text name="ak_hm_done_total" text="Done: %s. Altogether you earned %s with it."/>
         <text name="ak_hm_farm_stage" text="Village fair: stage %s is done, plus %s."/>
@@ -736,8 +736,52 @@
         <text name="ak_hm_fund_err_load" text="Fetching it did not work. Please try again."/>
         <text name="ak_hm_fund_err_missing" text="This machine is no longer available. Take the money instead."/>
         <text name="ak_hm_fund_err_role" text="Your farm may not use this machine. Take the money instead."/>
-        <text name="ak_hm_notify_fund" text="A thank-you for you: %s. See the order book under &quot;Special&quot;."/>
+        <text name="ak_hm_notify_fund" text="A thank-you for you: %s. (Contracts, Offers)"/>
         <text name="ak_hm_notify_fundCash" text="Money instead of the machine: %s. You received %s."/>
         <text name="akb_hm_customer_road" text="The town council"/>
+        <text name="akb_farm_marketOwn" text="Market report: in demand %s, weak %s. New fixed prices (Contracts, Market): %s."/>
+        <text name="akb_farm_lotsOwn" text="New fixed prices (Contracts, Market): %s."/>
+        <text name="akb_offen_ort_offers" text="Contracts, Offers"/>
+        <text name="akb_card_get" text="You get"/>
+        <text name="akb_card_do" text="You do"/>
+        <text name="akb_card_until" text="By"/>
+        <text name="akb_card_end" text="In the end"/>
+        <text name="akb_money_ware" text="Goods approx. %s + %s extra"/>
+        <text name="akb_card_getLot" text="Fixed price %s per 1,000 l"/>
+        <text name="akb_card_getToll" text="Pay for your processed goods"/>
+        <text name="akb_card_getBonus" text="%s, with %s bonus"/>
+        <text name="akb_card_doDelivery" text="Sell %s l %s to %s"/>
+        <text name="akb_card_doLot" text="Grow %s and deliver by the end of %s"/>
+        <text name="akb_card_doToll" text="Drop off your own goods: %s"/>
+        <text name="akb_card_doField" text="%s on field %s"/>
+        <text name="akb_card_doFields" text="%s on fields %s"/>
+        <text name="akb_card_doPart" text="Deliver %s"/>
+        <text name="akb_card_doParts" text="Deliver %s (%d parts)"/>
+        <text name="akb_card_endDelivery" text="Full amount: the extra is added. Otherwise you keep the normal sales price."/>
+        <text name="akb_card_endLot" text="The fixed price applies to the amount delivered."/>
+        <text name="akb_card_endToll" text="The pay comes at the change of month."/>
+        <text name="akb_card_endVehicle" text="The vehicle is yours."/>
+        <text name="akb_card_endBonus" text="The bonus comes with the last step."/>
+        <text name="akb_card_endPay" text="Each step is paid when you settle it."/>
+        <text name="akb_list_delivery" text="%s, %s"/>
+        <text name="akb_parts" text="%s (%d parts)"/>
+        <text name="akb_group_small" text="If you are going there anyway (%d)"/>
+        <text name="akb_group_done" text="Finished"/>
+        <text name="akb_small_short" text="%d small deliveries"/>
+        <text name="akb_small_hint" text="Less than €1,000 extra. Worth it if you are going there anyway."/>
+        <text name="akb_btn_smallShow" text="Show"/>
+        <text name="akb_btn_smallHide" text="Hide"/>
+        <text name="akb_heute_what" text="What"/>
+        <text name="akb_heute_state" text="Status"/>
+        <text name="akb_heute_else" text="Otherwise"/>
+        <text name="akb_heute_who" text="Who"/>
+        <text name="akb_heute_where" text="Where"/>
+        <text name="akb_heute_monthEnd" text="by end of month"/>
+        <text name="akb_heute_lotLost" text="otherwise the fixed price is gone, %s still open"/>
+        <text name="akb_heute_settle" text="just settle it, %s are waiting for you"/>
+        <text name="akb_heute_vehicleLost" text="otherwise the contract is lost and you do not get %s (%s)"/>
+        <text name="akb_heute_provider" text="%s: %s"/>
+        <text name="akb_heute_offer1" text="1 offer among the contracts, it pays %s"/>
+        <text name="akb_heute_offers" text="%d offers among the contracts, the best pays %s"/>
     </texts>
 </l10n>

@@ -215,7 +215,7 @@ function V.signature(entries)
         table.insert(parts, tostring(v))
     end
     for _, e in ipairs(entries) do
-        for _, name in ipairs({"key", "header", "title", "listTitle", "sum", "customer", "duration", "durationColor", "image", "status",
+        for _, name in ipairs({"key", "header", "title", "listTitle", "sum", "moneyLine", "customer", "duration", "durationColor", "image", "status",
             "statusColor"}) do
             add(e[name])
         end

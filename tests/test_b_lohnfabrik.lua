@@ -369,7 +369,7 @@ sim.month(); sim.settle()
 e = entry("done", first.id)
 check(e ~= nil and e.sum == wheat(10000, 4, 20) .. " EUR", "unter Erledigte mit dem Lohn")
 for _, x in ipairs(AK.getBookEntries("customers", 1)) do
-    check(x.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
+    check(x.key == nil or string.sub(x.key, 1, 1) ~= "k" or x.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
 end
 
 -- teure Ernte (z. B. FS25_R3_HarvestProfit): die Muehle bietet trotzdem Mehl an, mit mindestens 8 % Vorteil

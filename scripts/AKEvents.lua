@@ -170,9 +170,51 @@ end
 
 ---------------------------------------------------------------------------------------------------
 
+-- Nachrichten ohne eigenes Tun: mit Hofpost stehen sie nur dort. Wert = Textschluessel des Orts
+local POSTED = {
+    akb_all_shared = "akb_offen_ort_offers", ak_hm_farm_news = "akb_offen_ort_offers", ak_hm_farm_event = "akb_offen_ort_offers",
+    ak_hm_notify_fund = "akb_offen_ort_offers", akb_farm_market = "akb_offen_ort_hofMarket",
+    akb_farm_marketNext = "akb_offen_ort_hofMarket", akb_farm_lots = "akb_offen_ort_hofMarket",
+    akb_farm_ripe = "akb_offen_ort_active", akb_farm_ready = "akb_offen_ort_active"
+}
+
+---Server: in die Post des Hofs (g_currentMission.hofPost der Hofwirtschaft). false = keine Post, wie bisher melden.
+---Die Post nimmt fertigen Text, darum in der Sprache des Servers.
+function AK.postToFarm(farmId, key, a, b, c, d)
+    local post = g_currentMission.hofPost
+    if post == nil or POSTED[key] == nil then
+        return false
+    end
+    local args = {a or "", b or "", c or "", d or ""}
+    for i = 1, 4 do
+        args[i] = AK.argText(args[i])
+    end
+    local entry = {text = AK.text(key, args[1], args[2], args[3], args[4]), art = "info", ort = AK.text(POSTED[key])}
+    local farms = {farmId}
+    if farmId == nil or farmId == 0 then
+        farms = {}
+        for _, farm in ipairs(g_farmManager:getFarms()) do
+            if farm.farmId ~= FarmManager.SPECTATOR_FARM_ID then
+                table.insert(farms, farm.farmId)
+            end
+        end
+    end
+    for _, id in ipairs(farms) do
+        local ok, err = pcall(post, id, entry)
+        if not ok then
+            AK.log("Hofpost: %s", tostring(err))
+            return false
+        end
+    end
+    return true
+end
+
 ---Server: Meldung an alle Spieler eines Hofs (Hof 0 = alle), auch auf dem Bildschirm des Gastgebers
 function AK.notify(farmId, key, a, b, c, d)
     if g_server == nil then
+        return
+    end
+    if AK.postToFarm(farmId, key, a, b, c, d) then
         return
     end
     AK.broadcast(AKNotifyEvent.new(farmId, key, a, b, c, d))

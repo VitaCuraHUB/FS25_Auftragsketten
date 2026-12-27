@@ -120,7 +120,7 @@ local function press(p)
     for _, tab in ipairs({"offers", "active"}) do
         for _, e in ipairs(getEntries(p, tab)) do
             for _, a in ipairs(e.actions or {}) do
-                if a.off == nil then
+                if a.off == nil and a.id ~= "smallFold" then
                     sum = sum + getWeight(p, tab, e, a.id)
                     table.insert(list, {upTo = sum, a.id, e.key, a.options[math.random(#a.options)].arg})
                 end

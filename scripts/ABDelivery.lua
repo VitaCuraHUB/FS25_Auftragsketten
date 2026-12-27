@@ -132,6 +132,36 @@ function AK.onSold(station, farmId, fillTypeIndex, liters, pricePerLiter)
     end
 end
 
+---Server, nur lesen (g_currentMission.hofBuchLiefert): zaehlt ein Verkauf dieser Ware an dieser Stelle fuer einen laufenden
+---Liefervertrag, Festpreis oder Verarbeitungsauftrag des Hofs? stelle = Verkaufsstelle, ihre Gebaeude-Kennung oder nil (= irgendwo)
+function AK.isDeliveryLoad(farmId, fillTypeIndex, stelle)
+    local fillType = g_fillTypeManager:getFillTypeNameByIndex(fillTypeIndex)
+    if not AK.isInitialized or AK.book.broken or fillType == nil then
+        return false
+    end
+    local station = type(stelle) == "table" and stelle or nil
+    local stationId = station ~= nil and trade.getStationId(station) or type(stelle) == "string" and stelle or nil
+    for _, id in ipairs(AK.book.order) do
+        local c = AK.getContract(id)
+        if c ~= nil and c.state == "active" and AK.isTakingPart(c, farmId) then
+            if c.delivery ~= nil and c.delivery.fillType == fillType and AK.cal.monthNo() >= c.notBefore then
+                if stelle == nil or (c.ownShop and ownedBy(station, farmId)) or (not c.ownShop and c.delivery.stationId == stationId) then
+                    return true
+                end
+            elseif c.lot ~= nil and c.lot.fillType == fillType and c.lot.delivered < c.lot.liters then
+                return true
+            elseif c.toll ~= nil and (stationId == nil or c.toll.stationId == stationId) then
+                for _, product in ipairs(c.toll.products) do
+                    if product.input == fillType then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
 local hookFailed = false
 
 ---Alles nach dem Verkauf des Spiels. "..." ist, was das Spiel zurueckgegeben hat, und geht unveraendert weiter.

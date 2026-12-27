@@ -86,11 +86,15 @@ check(current().key == "c3", "Gruppenzeile beim Hochgehen: der vorige Eintrag")
 frame:onClickAkbTab2()
 check(frame.akbTab == 2 and frame.akbPaging:getState() == 2 and current().key == "c11", "Reiter Laufende")
 check(frame.akbTabs[2]:getIsSelected() and not frame.akbTabs[1]:getIsSelected(), "der offene Reiter ist markiert")
-frame.akbPaging:setState(4)
-frame:onAkbPaging(4)
-check(frame.akbTab == 4 and current().key == "c20", "Pfeil auf Erledigt")
-frame:onClickAkbTab3()
+frame.akbPaging:setState(3)
+frame:onAkbPaging(3)
 check(frame.akbTab == 3 and frame.akbDetailTitle.text == "Noah" and #frame:getMenuButtonInfo() == 1, "Kunden: nur Zurueck")
+local doneGroup, doneAfter = false, false
+for _, e in ipairs(frame.akbEntries) do
+    doneGroup = doneGroup or e.header and e.title == "Erledigt"
+    doneAfter = doneAfter or doneGroup and e.key == "c20"
+end
+check(doneGroup and doneAfter, "Erledigtes als Gruppe unter den Kunden")
 
 -- alle Beispiele in allen Reitern: nichts ist breiter als seine Zelle, nichts endet mit Punkten
 local overflow, dots, cells, tooDeep = {}, 0, 0, {}
@@ -104,7 +108,7 @@ end
 local HEIGHTS = {}
 for _, node in ipairs(detail.node.children) do HEIGHTS[node.attrs.name] = W.heightOf(node.attrs.profile) end
 local listHeight = tonumber(string.match(detail.node.attrs.size, "(%d+)px$"))
-for tab = 1, 4 do
+for tab = 1, 3 do
     frame:akbSetTab(tab)
     for _, cell in ipairs(list.cells) do measure(cell) end
     for i, e in ipairs(frame.akbEntries) do
@@ -348,13 +352,13 @@ AK.getBookEntries = real
 AK.settings.bookCustomers = false
 frame:akbSetTab(3)
 frame:onFrameOpen()
-check(frame.akbTab == 1 and not frame.akbTabs[3].visible and #frame.akbPaging.texts == 3, "Kunden abgeschaltet: Reiter weg")
+check(frame.akbTabs[3].text == "Erledigt" and #frame.akbPaging.texts == 3, "Kunden abgeschaltet: der Reiter heisst Erledigt")
 frame.akbPaging:setState(3)
 frame:onAkbPaging(3)
-check(frame.akbTab == 4, "dritte Stelle ist dann Erledigt")
+check(frame.akbTab == 3 and frame.akbEntries[1].header and frame.akbEntries[1].title == "Erledigt", "nur das Erledigte")
 AK.settings.bookCustomers = true
 frame:onFrameOpen()
-check(frame.akbTabs[3].visible and frame.akbPaging:getState() == 4, "wieder da, offener Reiter bleibt")
+check(frame.akbTabs[3].text == "Kunden" and frame.akbPaging:getState() == 3, "wieder da, offener Reiter bleibt")
 
 -- Antwort bei geschlossener Seite
 frame:onFrameClose()

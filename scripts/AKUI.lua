@@ -82,7 +82,12 @@ function AK.showNotification(farmId, key, args)
     for i = 1, 4 do
         a[i] = AK.argText(args[i] or "")
     end
-    local text = AK.text(key, a[1], a[2], a[3], a[4])
+    -- ohne "Unser Hof" steht der Markt im Auftragsbuch
+    local textKey = key
+    if (key == "akb_farm_market" or key == "akb_farm_lots") and AKMarket ~= nil and not AKMarket.hasHofPage() then
+        textKey = key .. "Own"
+    end
+    local text = AK.text(textKey, a[1], a[2], a[3], a[4])
     local kind = AK.getNotificationKind(key)
     g_currentMission:addIngameNotification(kind, text)
     AKBookMenu.showMessage(text, kind == FSBaseMission.INGAME_NOTIFICATION_CRITICAL)

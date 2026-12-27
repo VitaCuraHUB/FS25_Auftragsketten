@@ -664,7 +664,9 @@ local function deliveryRows(c)
         add(rows, "row", T("akb_delivery_progress"), T("akb_delivery_progressValue", number(d.delivered), number(d.liters)),
             nil, d.delivered >= d.liters and "good" or nil)
     end
-    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(d.dueMonth)))
+    if c.state ~= "offer" then      -- beim Angebot steht die Frist oben in den vier Zeilen
+        add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(d.dueMonth)))
+    end
     if (c.notBefore or 0) > AK.cal.monthNo() and (c.state == "offer" or c.state == "active") then
         add(rows, "text", T("ak_hm_not_before", monthName(c.notBefore)), nil, nil, "warn")
     end
@@ -746,19 +748,17 @@ end
 
 local function fieldRows(c, farmId, sums)
     local rows = {}
-    local months, last = contractSpan(c)
+    local _, last = contractSpan(c)
     addNoteRows(rows, c, farmId)
     add(rows, "row", T("akb_row_customer"), AK.customerName(c))
     addFieldRows(rows, c)
-    add(rows, "row", T(#(c.steps or {}) > 1 and "akb_row_untilAll" or "akb_row_until"), T("akb_monthEnd", monthName(last)))
     if c.state == "offer" then
-        if months > 0 then      -- "diesen Monat" widerspraeche der Frist darueber
-            add(rows, "row", T("akb_row_duration"), durationText(months))
-        end
         local class = AK.getFactorClass(c.payFactor)
         if class == "good" or class == "top" then
             add(rows, "row", T("akb_row_rating"), T("akb_rating_" .. class), nil, "good")
         end
+    else
+        add(rows, "row", T(#(c.steps or {}) > 1 and "akb_row_untilAll" or "akb_row_until"), T("akb_monthEnd", monthName(last)))
     end
     addStepRows(rows, c, farmId)
     addTotalRows(rows, c, farmId, sums)
@@ -1025,8 +1025,76 @@ local function openEntry(c, farmId)
     return e
 end
 
+---Vier Zeilen wie auf den Foerderkarten, ganz oben im Blatt jedes Angebots
+local function addCard(rows, get, todo, due, atEnd)
+    local card = {{"akb_card_get", get}, {"akb_card_do", todo}, {"akb_card_until", due}, {"akb_card_end", atEnd}}
+    for i, line in ipairs(card) do
+        table.insert(rows, i, {kind = "row", c1 = T(line[1]), c2 = line[2]})
+    end
+    table.insert(rows, #card + 1, {kind = "gap"})
+end
+
+---Ware (wie beim Verkauf) und Extra, nie eine Summe
+local function wareAndExtra(value, extra)
+    return T("akb_money_ware", AK.formatMoney(value), AK.formatMoney(extra))
+end
+
+local function wareValue(d)
+    return math.floor(d.liters * d.price + 0.5)
+end
+
+local function offerCard(e, c, farmId)
+    if c.delivery ~= nil then
+        local d = c.delivery
+        e.extra = d.premium
+        addCard(e.rows, wareAndExtra(wareValue(d), d.premium),
+            T("akb_card_doDelivery", number(d.liters), fillTitle(d.fillType), AK.customerName(c)),
+            T("akb_monthEnd", monthName(d.dueMonth)), T("akb_card_endDelivery"))
+    elseif c.lot ~= nil then
+        addCard(e.rows, T("akb_card_getLot", pricePer1000(c.lot.price)),
+            T("akb_card_doLot", fillTitle(c.lot.fillType), monthName(c.lot.dueMonth)),
+            T("akb_monthEnd", monthName(c.lot.dueMonth)), T("akb_card_endLot"))
+    elseif c.toll ~= nil then
+        addCard(e.rows, T("akb_card_getToll"), T("akb_card_doToll", tollGoods(c.toll)),
+            T("akb_monthEnd", monthName(AK.cal.monthNo() + 1)), T("akb_card_endToll"))
+    else
+        local sums = sumsOf(c, farmId)
+        local get = AK.formatMoney(sums.total)
+        if c.vehicle ~= nil then
+            get = c.vehicle.name
+        elseif sums.bonus > 0 then
+            get = T("akb_card_getBonus", get, AK.formatMoney(sums.bonus))
+        end
+        local work, seen = {}, {}
+        for _, st in ipairs(c.steps) do
+            local name = not st.optional and stepTitle(st) or nil
+            if name ~= nil and not seen[name] then
+                seen[name] = true
+                table.insert(work, name)
+            end
+        end
+        local fields = contractFields(c)
+        local _, last = contractSpan(c)
+        addCard(e.rows, get, T(#fields > 1 and "akb_card_doFields" or "akb_card_doField", table.concat(work, ", "),
+            table.concat(fields, ", ")), T("akb_monthEnd", monthName(last)),
+            T(c.vehicle ~= nil and "akb_card_endVehicle" or sums.bonus > 0 and "akb_card_endBonus" or "akb_card_endPay"))
+    end
+end
+
+---Eine Lieferung in der Liste: Ware und Extra in einer eigenen Zeile (Zellenart "money")
+local function moneyEntry(e, value, extra, title, short)
+    e.extra, e.moneyLine = extra, wareAndExtra(value, extra)
+    e.listTitle = AKBookView.firstFit("title", title, short)
+    e.short = short
+end
+
 local function plainOfferEntry(c, farmId)
     local e = openEntry(c, farmId)
+    offerCard(e, c, farmId)
+    if c.delivery ~= nil then
+        local goods, name = fillTitle(c.delivery.fillType), AK.customerName(c)
+        moneyEntry(e, wareValue(c.delivery), c.delivery.premium, T("akb_list_delivery", goods, name), goods)
+    end
     if c.toll ~= nil then
         local free = number(AK.toll.getFree(c.toll.stationId))
         e.customer = AKBookView.firstFit("customer", tollGoods(c.toll))
@@ -1273,11 +1341,11 @@ end
 ---------------------------------------------------------------------------------------------------
 
 ---Gruppen mit ihren Eintraegen zu einer flachen Liste, leere Gruppen fallen weg
-local function flatten(order, groups)
+local function flatten(order, groups, titles)
     local list = {}
     for _, name in ipairs(order) do
         if groups[name] ~= nil then
-            table.insert(list, {header = true, key = "h_" .. name, title = T("akb_group_" .. name)})
+            table.insert(list, {header = true, key = "h_" .. name, title = titles ~= nil and titles[name] or T("akb_group_" .. name)})
             for _, e in ipairs(groups[name]) do
                 table.insert(list, e)
             end
@@ -1364,6 +1432,33 @@ end
 ---------------------------------------------------------------------------------------------------
 -- "Besonderes": Geschichten, Bestellungen, Gelegenheiten und was die Anbieter (AK.special) melden
 ---------------------------------------------------------------------------------------------------
+
+---Lieferungen mit weniger Extra stehen eingeklappt ganz unten ("Wenn ihr sowieso hinfahrt"), erzeugt werden sie weiter
+local SMALL_EXTRA = 1000
+---AK.smallShowAll: nur fuer diese Sitzung an diesem PC
+AK.smallShowAll = false
+
+local function isSmall(e)
+    return e.moneyLine ~= nil and e.extra < SMALL_EXTRA
+end
+
+---Sammelzeile der kleinen Lieferungen
+local function smallSummary(small)
+    local names, seen = {}, {}
+    for _, e in ipairs(small) do
+        if not seen[e.short] then
+            seen[e.short] = true
+            table.insert(names, e.short)
+        end
+    end
+    local all = table.concat(names, ", ")
+    local label = T(AK.smallShowAll and "akb_btn_smallHide" or "akb_btn_smallShow")
+    return {key = "smallMore", title = T("akb_group_small", #small), sum = "", customer = "", duration = "",
+        listTitle = AKBookView.firstFit("title", all, T("akb_small_short", #small)),
+        status = T(AK.smallShowAll and "akb_toll_moreOpen" or "akb_toll_moreClosed"),
+        rows = {{kind = "text", c1 = T("akb_small_hint")}, {kind = "text", c1 = all}},
+        actions = {{id = "smallFold", arg = 0, text = label}}, marks = {fields = {}, places = {}}}
+end
 
 local SPECIAL_MAX = 3       -- so viele sind sofort zu sehen (dazu eine grosse Hofbestellung), der Rest steht hinter einer Zeile
 ---AK.specialShowAll: nur fuer diese Sitzung an diesem PC
@@ -1454,6 +1549,7 @@ end
 local function groupEntry(g, group, contracts, farmId, choice)
     local first = contracts[1]
     local rows, sum, extra, onlyDeliveries = {}, 0, 0, true
+    local goods = {}
     local name = AK.customerName(first)
     local text = customerText(first, g)
     if text ~= nil then
@@ -1472,11 +1568,15 @@ local function groupEntry(g, group, contracts, farmId, choice)
         end
         local all, premium = partRows(rows, c)
         sum, extra = sum + all, extra + premium
+        table.insert(goods, fillTitle((c.delivery or c.lot).fillType))
         onlyDeliveries = onlyDeliveries and c.delivery ~= nil
     end
     add(rows, "total", T("ak_hm_total"), nil, AK.formatMoney(sum), "good")
     local due = first.delivery ~= nil and first.delivery.dueMonth or first.lot.dueMonth
-    add(rows, "row", T("akb_row_until"), T("akb_monthEnd", monthName(due)))
+    local n = #contracts
+    addCard(rows, extra > 0 and wareAndExtra(sum - extra, extra) or AK.formatMoney(sum),
+        T(n > 1 and "akb_card_doParts" or "akb_card_doPart", table.concat(goods, ", "), n),
+        T("akb_monthEnd", monthName(due)), T(onlyDeliveries and "akb_card_endDelivery" or "akb_card_endLot"))
     if choice then
         add(rows, "text", T("ak_hm_or"))
     end
@@ -1491,18 +1591,28 @@ local function groupEntry(g, group, contracts, farmId, choice)
     end
     local off = playerOff(farmId)
     local title = markTitle(first.revier, name)
+    local shortName = name
+    if n > 1 then
+        title, shortName = T("akb_parts", title, n), T("akb_parts", name, n)
+    end
     local button = {id = "special", text = T("akb_btn_accept"), options = {{arg = 1, id = "accept", text = T("akb_btn_accept")}}}
     if off ~= nil then
         button.off, button.offKey = T(off), off
     end
-    return {
-        key = "b:" .. group, title = title, listTitle = AKBookView.firstFit("title", title, name),
+    local e = {
+        key = "b:" .. group, title = title, listTitle = AKBookView.firstFit("title", title, shortName, name),
         customer = AKBookView.firstFit("customer", name), image = contractImage(first),
         sum = onlyDeliveries and extra > 0 and extraMoney(extra) or AK.formatMoney(sum),      -- Anbauzusage: Gesamtbetrag
         duration = T("akb_until", monthName(due)), status = T("akb_status_offer", monthName(first.offerUntil)),
         statusColor = first.offerUntil <= AK.cal.monthNo() and "warn" or nil, rows = rows, actions = {button}, reasonsOnTop = true,
         marks = {fields = {}, places = places}
     }
+    if onlyDeliveries and extra > 0 then
+        moneyEntry(e, sum - extra, extra, title, shortName)
+        e.listTitle = AKBookView.firstFit("title", title, shortName, name)
+        e.short = table.concat(goods, ", ")
+    end
+    return e
 end
 
 ---ein einzelnes besonderes Angebot (Feldarbeit, Anbauzusage) mit Marke und Kundensatz
@@ -1615,8 +1725,8 @@ local function arrange(list)
     return result, visible
 end
 
----alle Eintraege unter "Besonderes" in ihrer Reihenfolge
-local function specialEntries(farmId, contracts)
+---alle Eintraege unter "Besonderes" in ihrer Reihenfolge; kleine Lieferungen landen in small
+local function specialEntries(farmId, contracts, small)
     local list, bundles, order = {}, {}, {}
     for _, c in ipairs(contracts) do
         local g = AK.hm ~= nil and AK.hm.parseGroup(c.group) or nil
@@ -1627,8 +1737,13 @@ local function specialEntries(farmId, contracts)
             end
             table.insert(bundles[c.group].contracts, c)
         else
-            table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, revier = c.revier,
-                once = c.once == true or g ~= nil and ONCE_KINDS[g.kind], entry = singleEntry(c, farmId)})
+            local entry = singleEntry(c, farmId)
+            if isSmall(entry) then
+                table.insert(small, entry)
+            else
+                table.insert(list, {rank = g ~= nil and RANK[g.kind] or OTHER_RANK, n = c.id, revier = c.revier,
+                    once = c.once == true or g ~= nil and ONCE_KINDS[g.kind], entry = entry})
+            end
         end
     end
     local orders = 0
@@ -1637,9 +1752,13 @@ local function specialEntries(farmId, contracts)
     end
     for _, group in ipairs(order) do
         local b = bundles[group]
-        table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id, isOrder = b.g.kind == "order",
-            revier = b.contracts[1].revier, once = ONCE_KINDS[b.g.kind],
-            entry = groupEntry(b.g, group, b.contracts, farmId, orders > 1 and b.g.kind == "order")})
+        local entry = groupEntry(b.g, group, b.contracts, farmId, orders > 1 and b.g.kind == "order")
+        if isSmall(entry) then
+            table.insert(small, entry)
+        else
+            table.insert(list, {rank = RANK[b.g.kind] or OTHER_RANK, n = b.contracts[1].id, isOrder = b.g.kind == "order",
+                revier = b.contracts[1].revier, once = ONCE_KINDS[b.g.kind], entry = entry})
+        end
     end
     for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
         table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, revier = p.revier, herds = p.provider == "stall",
@@ -1672,7 +1791,7 @@ local tabs = {}
 
 function tabs.offers(farmId)
     local groups, specials = {}, {}
-    local blocked, folded = {}, {}
+    local blocked, folded, small = {}, {}, {}
     local running = runningStations(farmId)
     for _, c in ipairs(sortedContracts()) do
         if isSpecial(c, farmId) and isOfferFor(c, farmId) then
@@ -1681,7 +1800,9 @@ function tabs.offers(farmId)
             table.insert(folded, {c, offerEntry(c, farmId)})
         elseif c.lot == nil and isOfferFor(c, farmId) then
             local e = offerEntry(c, farmId)
-            if e.blocked then
+            if isSmall(e) then
+                table.insert(small, e)
+            elseif e.blocked then
                 table.insert(blocked, {offerGroup(c), e})
             else
                 addTo(groups, offerGroup(c), e)
@@ -1705,11 +1826,19 @@ function tabs.offers(farmId)
             end
         end
     end
-    local special = specialEntries(farmId, specials)
+    local special = specialEntries(farmId, specials, small)
     if #special > 0 then
         groups.special = special
     end
-    return flatten({"special", "evening", "long", "multi", "delivery", "shared", "toll"}, groups)
+    local titles = {}
+    if #small > 0 then
+        titles.small = T("akb_group_small", #small)
+        addTo(groups, "small", smallSummary(small))
+        for _, e in ipairs(AK.smallShowAll and small or {}) do
+            addTo(groups, "small", e)
+        end
+    end
+    return flatten({"special", "evening", "long", "multi", "delivery", "shared", "toll", "small"}, groups, titles)
 end
 
 function tabs.active(farmId)
@@ -1908,10 +2037,18 @@ local function customerEntry(k, farmId)
     }
 end
 
+---Reiter "Kunden": die Kunden, darunter die Gruppe "Erledigt". Ohne Kunden-Ruf nur das Erledigte.
 function tabs.customers(farmId)
     local list = {}
-    for _, k in ipairs(collectCustomers(farmId)) do
+    for _, k in ipairs(AK.cfg("bookCustomers") and collectCustomers(farmId) or {}) do
         table.insert(list, customerEntry(k, farmId))
+    end
+    local done = tabs.done(farmId)
+    if #done > 0 then
+        table.insert(list, {header = true, key = "h_done", title = T("akb_group_done")})
+        for _, e in ipairs(done) do
+            table.insert(list, e)
+        end
     end
     return list
 end
@@ -1949,12 +2086,13 @@ local function stepLine(c, st, farmId)
     return {text = T("akb_offen_step", stepTitle(st), st.fieldId, name), folge = folge, ort = T("akb_offen_ort_active")}
 end
 
----Zeilen {text, folge, ort} eines Hofs: Schritte, Lieferungen und Festpreise mit Frist in diesem Monat
-function AK.getMonthOpen(farmId)
+local function isStandReady()
+    return AK.book ~= nil and not AK.book.broken and (g_server ~= nil or AK.bookReceived)
+end
+
+---Alles mit Frist in diesem Monat: {c, st, text, folge, ort, money, optional}
+local function collectDue(farmId)
     local list = {}
-    if AK.book == nil or AK.book.broken or not (g_server ~= nil or AK.bookReceived) then
-        return list
-    end
     local now = AK.cal.monthNo()
     for _, id in ipairs(AK.book.order) do
         local c = AK.getContract(id)
@@ -1963,24 +2101,247 @@ function AK.getMonthOpen(farmId)
                 local open = c.lot.liters - c.lot.delivered
                 if c.lot.dueMonth == now and open >= 1 then
                     local market = AKMarket ~= nil and AKMarket.hasHofPage()
-                    table.insert(list, {text = T("akb_offen_lot", fillTitle(c.lot.fillType), number(open)),
-                        folge = T("akb_offen_lotLost"), ort = T(market and "akb_offen_ort_hofMarket" or "akb_offen_ort_market")})
+                    table.insert(list, {c = c, text = T("akb_offen_lot", fillTitle(c.lot.fillType), number(open)),
+                        folge = T("akb_offen_lotLost"), ort = T(market and "akb_offen_ort_hofMarket" or "akb_offen_ort_market"),
+                        money = math.floor(open * c.lot.price + 0.5)})
                 end
             elseif c.delivery ~= nil then
                 local d = c.delivery
                 local open = d.liters - d.delivered
                 if d.dueMonth == now and open >= 1 then
-                    table.insert(list, {text = T("akb_offen_delivery", fillTitle(d.fillType), AK.customerName(c), number(open)),
+                    table.insert(list, {c = c, text = T("akb_offen_delivery", fillTitle(d.fillType), AK.customerName(c), number(open)),
                         folge = T("akb_offen_premium", AK.formatMoney(d.premium)), ort = T("akb_offen_ort_active")})
                 end
             elseif c.toll == nil then
                 for _, st in ipairs(c.steps) do
                     if DUE_STEP[st.state] and st.dueMonth == now and isOwn(c, st, farmId) then
-                        table.insert(list, stepLine(c, st, farmId))
+                        local line = stepLine(c, st, farmId)
+                        line.c, line.st = c, st
+                        table.insert(list, line)
                     end
                 end
             end
         end
+    end
+    return list
+end
+
+---Zeilen {text, folge, ort} eines Hofs: Schritte, Lieferungen und Festpreise mit Frist in diesem Monat
+function AK.getMonthOpen(farmId)
+    local list = {}
+    if isStandReady() then
+        for _, line in ipairs(collectDue(farmId)) do
+            table.insert(list, {text = line.text, folge = line.folge, ort = line.ort})
+        end
+    end
+    return list
+end
+
+---------------------------------------------------------------------------------------------------
+-- "Heute" auf der Seite "Hof" (g_currentMission.hofMenu.heute.ak), Spruenge ins Auftragsbuch
+---------------------------------------------------------------------------------------------------
+
+local HEUTE_REVIER = {acker = "feld", stall = "tiere", zusammen = "beide", wald = "beide"}
+local ANIMAL_WARE = {MILK = true, GOATMILK = true, BUFFALOMILK = true, WOOL = true, EGG = true, HONEY = true, PIGFOOD = true}
+
+local function revierOf(c)
+    if c.revier ~= nil and HEUTE_REVIER[c.revier] ~= nil then
+        return HEUTE_REVIER[c.revier]
+    end
+    local goods = c.delivery or c.lot
+    if goods ~= nil then
+        return ANIMAL_WARE[goods.fillType] and "tiere" or "beide"
+    end
+    return c.toll ~= nil and "beide" or "feld"
+end
+
+---Name des Sprungziels; die Funktion dazu wird gleich mit angemeldet
+local function jumpTo(name, tab, key)
+    local hofMenu = g_currentMission.hofMenu
+    if hofMenu ~= nil and hofMenu.ziel ~= nil then
+        hofMenu.ziel[name] = function()
+            AKBookMenu.show(tab, key)
+        end
+    end
+    return name
+end
+
+---Stelle fuer "Karte"
+local function positionOf(c, st)
+    local place = c.delivery or c.toll
+    if place ~= nil then
+        if (place.x or 0) ~= 0 or (place.z or 0) ~= 0 then
+            return place.x, place.z
+        end
+        return nil
+    end
+    local field = st ~= nil and AK.getFieldById(st.fieldId) or nil
+    if field ~= nil then
+        return field.posX, field.posZ
+    end
+    return nil
+end
+
+---Folge in Euro, falls die Zeile liegen bleibt
+local function heuteFolge(line, farmId)
+    local c, st = line.c, line.st
+    if c.lot ~= nil then
+        return T("akb_heute_lotLost", AK.formatMoney(line.money))
+    elseif st ~= nil and st.state == "finished" then
+        return T("akb_heute_settle", AK.formatMoney(st.pay))
+    elseif st ~= nil and c.vehicle ~= nil and not st.optional and st.note ~= "akb_err_field" then
+        return T("akb_heute_vehicleLost", c.vehicle.name, AK.formatMoney(c.vehicle.price))
+    end
+    return line.folge
+end
+
+local function dueLine(line, farmId)
+    local c, st = line.c, line.st
+    local x, z = positionOf(c, st)
+    local until_ = T("akb_monthEnd", monthName(AK.cal.monthNo()))
+    local folge = heuteFolge(line, farmId)
+    -- freiwillig oder ohne eigene Schuld unmoeglich: kein Muss
+    local block = st ~= nil and (st.optional or st.note == "akb_err_field") and "lohnt" or "muss"
+    local market = c.lot ~= nil and AKMarket ~= nil and AKMarket.hasHofPage()
+    local wer = st ~= nil and st.state == "running" and (st.by or "") ~= "" and st.by or nil
+    local key = "c" .. c.id
+    local blatt = {{T("akb_heute_what"), line.text}, {T("akb_card_until"), until_}, {T("akb_heute_else"), folge}}
+    if wer ~= nil then
+        table.insert(blatt, {T("akb_heute_who"), wer})
+    end
+    table.insert(blatt, {T("akb_heute_where"), line.ort})
+    return {
+        key = "hof:ak:" .. key .. (st ~= nil and ":" .. st.fieldId .. ":" .. st.type or ""),
+        block = block, revier = revierOf(c), text = line.text, rechts = T("akb_heute_monthEnd"), blatt = blatt,
+        ort = line.ort, ziel = jumpTo("ak:" .. key, market and AKBookMenu.TAB_MARKET or AKBookMenu.TAB_ACTIVE, key),
+        x = x, z = z, wer = wer
+    }
+end
+
+---laufender Vertrag ohne Frist in diesem Monat
+local function runningLine(c, farmId)
+    local e, _, due = activeEntry(c, farmId)
+    local sums = sumsOf(c, farmId)
+    local money
+    if c.delivery ~= nil then
+        money = c.delivery.premium
+    elseif c.toll == nil and c.lot == nil then
+        money = c.vehicle ~= nil and c.vehicle.price or sums.open
+    end
+    local until_ = due ~= nil and due ~= math.huge and T("akb_monthEnd", monthName(due)) or nil
+    local x, z = positionOf(c, currentStep(c, farmId))
+    local market = c.lot ~= nil and AKMarket ~= nil and AKMarket.hasHofPage()
+    local ort = T(c.lot == nil and "akb_offen_ort_active" or market and "akb_offen_ort_hofMarket" or "akb_offen_ort_market")
+    local blatt = {{T("akb_heute_what"), e.title}, {T("akb_heute_state"), e.status}}
+    if until_ ~= nil then
+        table.insert(blatt, {T("akb_card_until"), until_})
+    end
+    table.insert(blatt, {T("akb_heute_where"), ort})
+    local key = "c" .. c.id
+    return {
+        key = "hof:ak:" .. key, block = "lohnt", revier = revierOf(c), text = e.title,
+        rechts = money ~= nil and money > 0 and AK.formatMoney(money) or until_ or "", blatt = blatt, ort = ort,
+        ziel = jumpTo("ak:" .. key, market and AKBookMenu.TAB_MARKET or AKBookMenu.TAB_ACTIVE, key), x = x, z = z
+    }, due or math.huge
+end
+
+---Stallbesuch, Herbstschau, Dorffest, Geschichten: was gerade einen Knopf hat (Umbenennen zaehlt nicht)
+local function providerLines(list, farmId)
+    for _, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
+        local names = {}
+        for _, b in ipairs(p.buttons or {}) do
+            if b.id ~= "rename" then
+                table.insert(names, AK.special.text(b.text))
+            end
+        end
+        if #names > 0 then
+            local title = AK.special.text(p.title)
+            if p.provider == "stall" then
+                title = T("akb_heute_provider", title, table.concat(names, ", "))
+            end
+            table.insert(list, {
+                key = "hof:ak:" .. p.key, block = "lohnt", revier = HEUTE_REVIER[p.revier] or "beide", text = title, rechts = "",
+                blatt = {{T("akb_heute_what"), title}, {T("akb_heute_where"), T("akb_offen_ort_offers")}},
+                ort = T("akb_offen_ort_offers"), ziel = jumpTo("ak:" .. p.key, 1, p.key)
+            })
+        end
+    end
+end
+
+---Anzahl der annehmbaren Angebote und der beste Betrag (Lieferungen: nur das Extra)
+local function countOffers(farmId)
+    local n, best, groups = 0, 0, {}
+    for _, c in ipairs(sortedContracts()) do
+        if c.lot == nil and c.toll == nil and isOfferFor(c, farmId) then
+            local open = false
+            for _, a in ipairs(AK.getActions(c, farmId)) do
+                open = open or a.off == nil
+            end
+            if open then
+                local value
+                if c.delivery ~= nil then
+                    value = c.delivery.premium
+                elseif c.vehicle ~= nil then
+                    value = c.vehicle.price
+                else
+                    value = sumsOf(c, farmId).total
+                end
+                if (c.group or "") ~= "" and c.delivery ~= nil then
+                    if groups[c.group] == nil then
+                        groups[c.group], n = 0, n + 1
+                    end
+                    groups[c.group] = groups[c.group] + value
+                    value = groups[c.group]
+                else
+                    n = n + 1
+                end
+                best = math.max(best, value)
+            end
+        end
+    end
+    return n, best
+end
+
+---Zeilen fuer "Heute". nil = der Stand des Servers fehlt noch, {} = nichts zu melden
+function AK.getHeute(farmId)
+    if not isStandReady() then
+        return nil
+    end
+    local list = {}
+    if farmId == nil or farmId == FarmManager.SPECTATOR_FARM_ID then
+        return list
+    end
+    local listed = {}
+    for _, line in ipairs(collectDue(farmId)) do
+        listed[line.c.id] = true
+        table.insert(list, dueLine(line, farmId))
+    end
+    local running = {}
+    for _, c in ipairs(sortedContracts()) do
+        if not listed[c.id] and AK.isTakingPart(c, farmId) then
+            local row, due = runningLine(c, farmId)
+            table.insert(running, {row = row, due = due, id = c.id})
+        end
+    end
+    table.sort(running, function(a, b)
+        if a.due ~= b.due then
+            return a.due < b.due
+        end
+        return a.id < b.id
+    end)
+    for _, item in ipairs(running) do
+        table.insert(list, item.row)
+    end
+    providerLines(list, farmId)
+    local n, best = countOffers(farmId)
+    if n > 0 then
+        local money = AK.formatMoney(best)
+        local text = n == 1 and T("akb_heute_offer1", money) or T("akb_heute_offers", n, money)
+        table.insert(list, {
+            key = "hof:ak:angebote", block = "lohnt", revier = "beide", text = text, rechts = "",
+            blatt = {{T("akb_heute_what"), text}, {T("akb_heute_where"), T("akb_offen_ort_offers")}},
+            ort = T("akb_offen_ort_offers"), ziel = jumpTo("akAngebote", 1)
+        })
     end
     return list
 end

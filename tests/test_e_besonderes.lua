@@ -247,6 +247,7 @@ check(string.find(AK.text("ak_hm_needAll"), "je Lieferung", 1, true) ~= nil, "Ge
 local single = AK.delivery.makeOffer({fillType = "WHEAT", liters = 1000, stationId = "ps1", bonusFix = 400, months = 2,
     customerName = "Otto"})
 AK.delivery.addOffer(1, single)
+AK.smallShowAll = true      -- unter 1.000 EUR extra steht es sonst eingeklappt
 local function row(tab, id)
     for _, e in ipairs(AK.getBookEntries(tab, 1)) do
         if e.key == id then return e end

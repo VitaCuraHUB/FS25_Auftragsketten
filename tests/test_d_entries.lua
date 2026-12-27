@@ -190,7 +190,10 @@ check(done[2].duration == "verpasst" and done[2].durationColor == "bad" and done
 check(has(done[3], AK.text("akb_reason_calendar")) and has(done[3], "entfallen"), "beendet: Grund steht da")
 check(done[5].sum == "48500 EUR" and has(done[5], "Statt Geld gab es"), "Fahrzeug-Vertrag")
 check(done[7].sum == "44760 EUR" and has(done[7], "13900 EUR") and has(done[7], "Hof Mitte: bezahlt"), "gemeinsam: eigener Anteil")
-local customers = AK.getBookEntries("customers", 1)
+local customers = {}
+for _, e in ipairs(AK.getBookEntries("customers", 1)) do
+    if string.sub(e.key, 1, 1) == "k" then table.insert(customers, e) end
+end
 check(#customers == 6 and customers[1].title == "Noah" and customers[1].sum == "Vertrauter" and customers[1].status == AK.text("akb_rep_max"), "Kunden nach Ruf")
 check(find("customers", "knpc:FORESTER").status == "noch 2 Vertr\195\164ge bis Bekannt", "noch so viele Vertraege")
 check(has(find("customers", "knpc:FARMER"), "einen Monat mehr Zeit") and has(find("customers", "kstation:mill1"), "10 % Lieferpr\195\164mie"), "was der Ruf bringt")
@@ -330,6 +333,8 @@ AK.book.history[1] = {AK.fillFields({id = running, kind = "toll", state = "done"
 e = find("done", running)
 check(e ~= nil and e.sum == "3974 EUR" and has(e, "10000"), "erledigter Auftrag mit Lohn")
 AKBookView.displayRows(e)
-for _, customer in ipairs(AK.getBookEntries("customers", 1)) do check(customer.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden") end
+for _, customer in ipairs(AK.getBookEntries("customers", 1)) do
+    check(string.sub(customer.key, 1, 1) ~= "k" or customer.title ~= "Getreidem\195\188hle", "Betriebe sind keine Kunden")
+end
 
 return finish()

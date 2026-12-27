@@ -16,10 +16,7 @@
                 <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[3]" text="$l10n_akb_tab_customers" onClick="onClickAkbTab3">
                     <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
                 </Button>
-                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[4]" text="$l10n_akb_tab_done" onClick="onClickAkbTab4">
-                    <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
-                </Button>
-                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[5]" text="$l10n_akb_tab_market" onClick="onClickAkbTab5">
+                <Button profile="fs25_subCategorySelectorTabbedTab" id="akbTabs[4]" text="$l10n_akb_tab_market" onClick="onClickAkbTab4">
                     <ThreePartBitmap profile="fs25_subCategorySelectorTabbedTabBg" name="background"/>
                 </Button>
             </BoxLayout>
@@ -38,6 +35,12 @@
                         <Text profile="akbListSum" position="322px -5px" size="128px 30px" name="sum"/>
                         <Text profile="akbListSmall" position="70px -34px" size="186px 26px" name="customer"/>
                         <Text profile="akbListSmallRight" position="260px -34px" size="190px 26px" name="duration"/>
+                    </ListItem>
+                    <ListItem profile="akbListItem" name="money">
+                        <Bitmap profile="akbImage" position="7px -7px" size="52px 52px" name="image"/>
+                        <Text profile="akbListTitle" position="70px -5px" size="246px 30px" name="title"/>
+                        <Text profile="akbListSmallRight" position="322px -5px" size="128px 26px" name="duration"/>
+                        <Text profile="akbListSmall" position="70px -34px" size="380px 26px" name="money"/>
                     </ListItem>
                 </SmoothList>
                 <ThreePartBitmap profile="akbSliderBox" position="488px -16px" size="6px 730px">

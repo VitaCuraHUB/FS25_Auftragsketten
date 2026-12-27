@@ -3,19 +3,22 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.13.2 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
+> Status: 0.14.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
 > are checked by automated tests only, not yet in the running game. Back up your savegame.
 
 ## The contract book
 
-Open the menu, page "Contract book" (book icon). Four tabs:
+Open the menu, page "Contracts" (book icon). Three tabs:
 
 | Tab | What it shows |
 |---|---|
 | Offers | what you can accept: today, over several months, several fields, deliveries, together with other farms |
 | Running | your contracts; what needs to be done now is at the top |
-| Customers | who knows your farm, what that brings you, and all contracts with this customer |
-| Finished | finished contracts with the pay you got |
+| Customers | who knows your farm, what that brings you, all contracts with this customer, and below the group "Finished" with the pay you got |
+
+A delivery is shown with two numbers, never one sum: the goods (about what a normal sale pays) and the extra. Deliveries with
+less than €1,000 extra are folded at the bottom ("If you are going there anyway"). Every offer starts with the same four lines:
+You get / You do / By / In the end.
 
 | Key | Does |
 |---|---|
@@ -227,6 +230,15 @@ profile folder. Values are read at server start; the players get them from the s
 
 ## Versions
 
+### 0.14.0
+
+- Deliveries show goods and extra separately; small ones are folded at the bottom; parts of one order are counted in the title.
+- Every offer starts with You get / You do / By / In the end.
+- "Finished" moved below "Customers". New page title, corrected directions in all texts.
+- Feeds the "Today" list of the farm page (FS25_ServerRules) with contracts that are due, running ones and offers, with jumps
+  into the book. With that page there is no own reminder after joining.
+- With the farm mailbox (FS25_Hofwirtschaft) new offers, fixed prices and "ready" notices go there instead of popping up.
+- Read-only check for other mods: does a load already count for a contract of the book?
 ### 0.13.2
 
 - The step list shows the same deadline as the notices: canola in September says "until end of September", not October.

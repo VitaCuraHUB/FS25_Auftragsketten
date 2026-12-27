@@ -25,7 +25,7 @@ M.install()
 local lot = fill()
 local frame = menu.akbBookFrame
 frame:onFrameOpen()
-check(frame.akbTabs[5].visible ~= false and #frame.akbVisibleTabs == 5, "Reiter Markt im Auftragsbuch")
+check(frame.akbTabs[4].visible ~= false and #frame.akbVisibleTabs == 4, "Reiter Markt im Auftragsbuch")
 frame:akbSetTab(M.TAB_MARKET)
 local keys = {}
 for _, e in ipairs(frame.akbEntries) do keys[e.key] = e end
@@ -40,7 +40,7 @@ M.onResult(true, "ok", lot)
 check(frame.akbTab == M.TAB_MARKET, "annehmen: man bleibt im Markt")
 AK.settings.marketReport, AK.settings.bookLots = false, false
 frame:onFrameOpen()
-check(#frame.akbVisibleTabs == 4 and frame.akbTab == 1, "nichts zu zeigen: kein Reiter")
+check(#frame.akbVisibleTabs == 3 and frame.akbTab == 1, "nichts zu zeigen: kein Reiter")
 AK.settings.marketReport, AK.settings.bookLots = true, true
 
 ---------------------------------------------------------------- mit "Unser Hof"
@@ -57,7 +57,7 @@ M.install()
 lot = fill()
 frame = menu.akbBookFrame
 frame:onFrameOpen()
-check(#frame.akbVisibleTabs == 4, "mit Unser Hof: kein Reiter Markt im Buch")
+check(#frame.akbVisibleTabs == 3, "mit Unser Hof: kein Reiter Markt im Buch")
 local provider = g_currentMission.srBoardTabs.auftragsMarkt
 check(provider.title == "Markt", "Reiter fuer Unser Hof angemeldet")
 
