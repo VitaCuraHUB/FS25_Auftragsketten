@@ -153,6 +153,9 @@ sim.act(1, "settle", c, 1)
 check(c.heldMoney == 15430 and sim.money(1) == 0, "noch kein Geld")
 sim.settle()
 playThrough(c)
+check(c.state == "done" and c.vehicle.choice == AK.CHOICE_OPEN and #T.spawned == 0 and sim.money(1) == 0, "erst waehlen")
+check(T.choose("vehicle") == 1, "Fahrzeug gewaehlt")
+sim.run(3000)
 check(c.state == "done" and #T.spawned == 1 and T.spawned[1].farmId == 1 and sim.money(1) == 0, "Fahrzeug geliefert, kein Geld")
 check(sim.noted(1, "akb_farm_doneVehicle") == 1 and c.heldMoney == 61720 and c.heldPaid, "Meldung mit Fahrzeug")
 sim.run(5000)
@@ -161,7 +164,7 @@ check(#T.spawned == 1, "genau eins")
 -- kann es nicht kommen, gibt es die ganze Summe
 c = vehicleContract()
 T.loadFails = true
-playThrough(c); sim.run(3000)
+playThrough(c); T.choose("vehicle"); sim.run(3000)
 T.loadFails = false
 check(sim.money(1) == 92620, "Fahrzeug laedt nicht: Gesamtsumme in Geld, " .. sim.money(1))
 

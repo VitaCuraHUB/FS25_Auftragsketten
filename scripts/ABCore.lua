@@ -294,7 +294,8 @@ AK.SCHEMA = {
         F("xml", "str", S, N),
         F("name", "str", S, N),
         F("price", "i32", S, N),
-        F("kind", "str", S, N)
+        F("kind", "str", S, N),
+        F("choice", "u8", S, N)                 -- am Ende: 0 Maschine (auch alte Staende), 1 Wahl offen, 2 Geld
     },
     sold = {                                    -- verkaufte Liter: dieser Monat, letzter, vorletzter
         F("month0", "f32", S, NO),
@@ -432,8 +433,35 @@ AK.registerModule("gruppen", {
 -- Werte in Meldungen
 ---------------------------------------------------------------------------------------------------
 
+---Nur "!<Vorsatz>_..." ist ein Schluessel: ein Herden- oder Spielername wie "!Rudi" bleibt, wie er ist
+function AK.isModText(v)
+    return string.match(v, "^!%a+_[%w_]") ~= nil
+end
+
+---"!schluessel|Wert|Wert": Text einer anderen Mod, g_currentMission.hofText[<Teil vor dem ersten _>](schluessel, ...).
+---translate uebersetzt die Werte wie bei "@". Fehlt die Funktion, bleibt der Schluessel stehen.
+function AK.modText(rest, translate)
+    local key, values = nil, {}
+    for part in string.gmatch(rest, "[^|]+") do
+        if key == nil then
+            key = part
+        else
+            table.insert(values, translate(part))
+        end
+    end
+    key = key or ""
+    local ok, text = pcall(function()
+        return g_currentMission.hofText[string.match(key, "^([^_]+)_")](key, unpack(values))
+    end)
+    if ok and type(text) == "string" then
+        return text
+    end
+    return key
+end
+
 ---Der Server verschickt Werte sprachneutral (args von Aktionen, offArgs, AK.notifyFarm), uebersetzt wird beim Spieler:
----"@schluessel" = Text der Mod, "@schluessel|Wert|Wert" = Text mit Werten, "$12000" = Geldbetrag, sonst wie es ist.
+---"@schluessel" = Text der Mod, "@schluessel|Wert|Wert" = Text mit Werten, "!schluessel|Wert" = Text einer anderen Mod
+---(AK.modText), "$12000" = Geldbetrag, sonst wie es ist.
 function AK.argText(v)
     v = tostring(v)
     local rest = string.sub(v, 2)
@@ -449,6 +477,8 @@ function AK.argText(v)
             end
         end
         return AK.text(key or "", unpack(values))
+    elseif AK.isModText(v) then
+        return AK.modText(rest, AK.argText)
     elseif string.sub(v, 1, 1) == "^" then
         -- vorgegebener Herdenname: "^<Schluessel der Art>:<Nummer>"
         local kind, number = string.match(rest, "^([%w_]+):(%d+)$")

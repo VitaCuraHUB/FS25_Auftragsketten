@@ -697,8 +697,9 @@ local function offerField(farmId, s, number, group)
         return false
     end
     c.chapter = number
-    if number == #s.chapters then
-        local vehicle = H.pickGift(farmId, 1, 60000, group)
+    if number == #s.chapters and AK.getVehiclePay ~= nil then
+        local lo, hi = AK.getVehicleRange(AK.getVehiclePay(c))
+        local vehicle = H.pickGift(farmId, 1, hi, group, lo)
         if vehicle[1] ~= nil then
             c.vehicle = vehicle[1]
         end
@@ -707,20 +708,23 @@ local function offerField(farmId, s, number, group)
     return true
 end
 
----count verschiedene Maschinen aus dem Shop, hoechstens maxPrice, mindestens 10.000 (fest je Anlass)
-function H.pickGift(farmId, count, maxPrice, salt)
+---count verschiedene nuetzliche Maschinen aus dem Shop, hoechstens maxPrice, mindestens minPrice (Vorgabe 10.000), fest je Anlass
+function H.pickGift(farmId, count, maxPrice, salt, minPrice)
     if AK.getVehiclePool == nil then
         return {}
     end
     local list = {}
     for _, v in ipairs(AK.getVehiclePool()) do
-        if v.price >= 10000 and v.price <= maxPrice then
+        local price = math.floor(v.price)
+        if price >= (minPrice or 10000) and price <= maxPrice then
             table.insert(list, v)
         end
     end
     local out = {}
     for _, v in ipairs(H.order(list, farmId, salt)) do
-        table.insert(out, {xml = v.item.xmlFilename, name = AK.getVehicleName(v.item), price = math.floor(v.price), kind = ""})
+        if AK.isUseful == nil or AK.isUseful(farmId, v.item) then
+            table.insert(out, {xml = v.item.xmlFilename, name = AK.getVehicleName(v.item), price = math.floor(v.price), kind = ""})
+        end
         if #out == count then
             break
         end

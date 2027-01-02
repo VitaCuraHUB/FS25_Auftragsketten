@@ -3,6 +3,9 @@ local AK = Auftragsketten
 local check, finish = T.suite()
 local W = dofileFn("hm_welt.lua")
 local H = AK.hm
+check(AK.SPECIAL_MAX == 5, "fuenf Plaetze")
+-- die Regeln der Plaetze werden mit drei geprueft, dann passt weniger Aufbau in jeden Fall; fuenf weiter unten
+AK.SPECIAL_MAX = 3
 AK.settings.bookEvents = false
 AK.settings.bookStall = false
 AK.settings.bookProject = false
@@ -271,6 +274,24 @@ check(e ~= nil and e.sum == "+ " .. AK.formatMoney(400), "erledigte Lieferung: "
 local plow = field("", nil)
 e = row("offers", plow)
 check(e ~= nil and e.sum == AK.formatMoney(5000), "Feldauftrag zeigt den Lohn: " .. tostring(e and e.sum))
+AK.special.getEntries = realSpecial
+
+-- Fuenf Plaetze: Fund, drei Maschinen zur Wahl und die "Doch nicht"-Zeile zusammen, auch wenn Kunden warten
+AK.SPECIAL_MAX = 5
+AK.special.getEntries = function() return provided end
+fresh()
+bundle2("ev", "lkw", "acker"); bundle2("story", "baker", "acker"); bundle2("ev", "wool", "stall"); bundle2("shop", "wunsch", "zusammen")
+local function wahl(i, revier)
+    local p = provider("jahr", "s:jahr:wahl:reihe:" .. i, revier)
+    p.rang = 2
+    return p
+end
+provided = {provider("fund", "s:fund:fund", "acker"), wahl(1, "acker"), wahl(2, "stall"), wahl(3, "zusammen")}
+local got = " " .. table.concat(keys(), " ") .. " "
+for _, k in ipairs({"s:fund:fund", "s:jahr:wahl:reihe:1", "s:jahr:wahl:reihe:2", "s:jahr:wahl:reihe:3"}) do
+    check(string.find(got, " " .. k .. " ", 1, true) ~= nil, "sofort zu sehen: " .. k .. " in" .. got)
+end
+check(#keys() == 6, "fuenf und die Zeile fuer den Rest:" .. got)
 AK.special.getEntries = realSpecial
 
 return finish()

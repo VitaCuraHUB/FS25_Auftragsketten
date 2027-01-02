@@ -215,8 +215,16 @@ local field = W.list(1, "story")
 check(#field == 1 and H.parseGroup(field[1].group).id == "grandpa" and field[1].tier == "small" and field[1].vehicle == nil, "Feldschritt ohne Ruf-Huerde")
 W.reset()
 H.storyStore.set(1, "grandpa.ch", 5)
+local lowShare, highShare = AK.settings.vehicleMinPriceShare, AK.settings.vehicleMaxPriceShare
+AK.settings.vehicleMinPriceShare, AK.settings.vehicleMaxPriceShare = 0.1, 100    -- die sechs Geraete dieser Welt passen immer
 H.fill()
 check(W.list(1, "story")[1].vehicle ~= nil, "letzter Schritt: sein altes Geraet")
+W.reset()
+H.storyStore.set(1, "grandpa.ch", 5)
+AK.settings.vehicleMinPriceShare, AK.settings.vehicleMaxPriceShare = 100, 100    -- nichts in dieser Spanne
+H.fill()
+check(W.list(1, "story")[1].vehicle == nil, "passt nichts: es bleibt beim Geld")
+AK.settings.vehicleMinPriceShare, AK.settings.vehicleMaxPriceShare = lowShare, highShare
 
 -- Braugerste als Anbauzusage, sonst Lieferung
 W.reset()

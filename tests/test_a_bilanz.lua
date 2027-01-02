@@ -88,6 +88,13 @@ for seed = 1, 3 do
         T.gearFails, T.spawnBlocked = math.random() < 0.05, math.random() < 0.05
         for farmId = 1, 2 do press(farmId) end
         finishSome()
+        -- offene Lohn-Wahlen: mal Geld, mal Fahrzeug, mal laesst der Hof die Frist laufen
+        for _, e in ipairs({unpack(AK.reward.list)}) do
+            if math.random() < 0.1 then
+                local ok, key = AK.special.run(e.farmId, "s:reward:" .. e.id, math.random() < 0.5 and "money" or "vehicle")
+                check(ok, "Lohn-Wahl geht: " .. tostring(key))
+            end
+        end
         if hour % 12 == 0 then
             for _, c in ipairs(sim.contracts()) do compare(c, math.random(0, 2)); compared = compared + 1 end
         end
@@ -116,7 +123,8 @@ for seed = 1, 3 do
     local expected = {0, 0}
     for _, c in pairs(closed) do
         closedStates[c.state] = (closedStates[c.state] or 0) + 1
-        local isVehicle = c.vehicle ~= nil and c.state == "done"
+        -- nur wer das Fahrzeug genommen hat oder noch waehlt, bekam kein Geld
+        local isVehicle = c.vehicle ~= nil and c.state == "done" and c.vehicle.choice ~= AK.CHOICE_MONEY
         given = given + (isVehicle and 1 or 0)
         expected[c.farmId] = expected[c.farmId] + getEarned(c) - (isVehicle and c.bonus + c.heldMoney or 0)
     end

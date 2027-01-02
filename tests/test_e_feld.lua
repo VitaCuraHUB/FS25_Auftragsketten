@@ -139,6 +139,7 @@ AK.settings.bookBig = true
 ---------------------------------------------------------------------------------------------------
 -- Gesellenstueck: je Hof einmal, ohne Ruf-Sperre, Schlusszahlung bei jedem Ausgang
 ---------------------------------------------------------------------------------------------------
+math.randomseed(20261226)    -- die Zahlen des Gesellenstuecks haengen vom Zufall ab: feste Reihe, egal was vorher gezogen wurde
 world(6, {}, none)
 AK.settings.bookBig, AK.settings.bookGrowing, AK.settings.bookWinter = false, false, false
 AK.book.lotDrawn = {}
@@ -598,6 +599,7 @@ do
     AK.settings.vehicleReward = true
     local getPool, roll = AK.getVehiclePool, AK.pickVehicle
     AK.pickVehicle = function() return {xml = "x.xml", name = "Geraet", price = 100} end
+    for _, o in ipairs(offers()) do AK.dropOffer(o) end      -- Feld 2 ist sicher frei
     local plain = AK.field.makeMulti({farmId = 1, fields = {2}, type = "harvestMission", revier = "acker"})
     check(plain ~= nil and plain.vehicle ~= nil, "Gegenprobe: gewoehnliche Feldvertraege koennen ein Fahrzeug bringen")
     local c = AK.hm.fieldContract(1, {group = "ev:harvest:1:1", revier = "acker", type = "harvestMission", customerName = "x"}, "s")

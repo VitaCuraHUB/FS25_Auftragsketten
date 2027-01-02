@@ -197,7 +197,7 @@ check(closedTwice == 0, "kein Vertrag zweimal geschlossen")
 local funds = 0
 for _, farmId in ipairs(FARMS) do funds = funds + AK.fund.farm(farmId).draws end
 realPrintFn("  Fund-Ziehungen: " .. funds)
-check(maxSpecial <= 4, "hoechstens drei plus eins unter Besonderes: " .. maxSpecial)
+check(maxSpecial <= AK.SPECIAL_MAX + 1, "hoechstens SPECIAL_MAX plus eins unter Besonderes: " .. maxSpecial)
 check(seenOrder[1] == 24 and seenOrder[2] == 24, "grosse Hofbestellung in jedem Monat: "
     .. tostring(seenOrder[1]) .. " / " .. tostring(seenOrder[2]))
 for _, line in ipairs(T.log) do

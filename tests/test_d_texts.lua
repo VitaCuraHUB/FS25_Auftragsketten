@@ -77,9 +77,9 @@ for key, text in pairs(german) do
 end
 check(#dots == 0, "keine drei Punkte: " .. table.concat(dots, " "))
 
--- beim Abschluss ist das Fahrzeug noch unterwegs, "steht am Shop" meldet erst die Auslieferung
-check(string.find(german.akb_farm_doneVehicle, "geliefert", 1, true) ~= nil and string.find(english.akb_farm_doneVehicle, "delivered", 1, true) ~= nil,
-    "Fahrzeug-Vertrag erfuellt: das Fahrzeug kommt noch")
+-- beim Abschluss steht die Wahl an, "steht am Shop" meldet erst die Auslieferung
+check(string.find(german.akb_farm_doneVehicle, "Geld oder", 1, true) ~= nil and string.find(english.akb_farm_doneVehicle, "money or", 1, true) ~= nil,
+    "Fahrzeug-Vertrag erfuellt: Wahl zwischen Geld und Fahrzeug")
 
 ---------------------------------------------------------------- gui/*.xml
 

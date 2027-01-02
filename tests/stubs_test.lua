@@ -25,3 +25,12 @@ function T.suite()
     end
     return check, finish
 end
+
+---bei jeder offenen Lohn-Wahl denselben Knopf druecken ("vehicle" oder "money"), Rueckgabe: wie viele
+function T.choose(what)
+    local AK, n = Auftragsketten, 0
+    for _, e in ipairs({unpack(AK.reward.list)}) do
+        if AK.special.run(e.farmId, "s:reward:" .. e.id, what) then n = n + 1 end
+    end
+    return n
+end

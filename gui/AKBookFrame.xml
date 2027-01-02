@@ -66,6 +66,12 @@
                             <Text profile="akbValue" position="430px 0px" size="515px 35px" name="c2"/>
                             <RoundCorner profile="akbLine" position="15px -35px" name="line"/>
                         </ListItem>
+                        <ListItem profile="akbDetailItem" name="stand">
+                            <Text profile="akbLabel" position="15px 0px" size="180px 35px" name="c1"/>
+                            <Text profile="akbValue" position="195px 0px" size="530px 35px" name="c2"/>
+                            <Text profile="akbValue" position="730px 0px" size="215px 35px" name="c3"/>
+                            <RoundCorner profile="akbLine" position="15px -35px" name="line"/>
+                        </ListItem>
                         <ListItem profile="akbDetailItem" name="step">
                             <Text profile="akbLabel" position="15px 0px" size="405px 35px" name="c1"/>
                             <Text profile="akbValue" position="430px 0px" size="295px 35px" name="c2"/>
@@ -80,6 +86,11 @@
                         <ListItem profile="akbDetailSlimItem" name="rowSlim">
                             <Text profile="akbLabel" position="15px -5px" size="405px 24px" name="c1"/>
                             <Text profile="akbValue" position="430px -5px" size="515px 24px" name="c2"/>
+                        </ListItem>
+                        <ListItem profile="akbDetailSlimItem" name="standSlim">
+                            <Text profile="akbLabel" position="15px -5px" size="180px 24px" name="c1"/>
+                            <Text profile="akbValue" position="195px -5px" size="530px 24px" name="c2"/>
+                            <Text profile="akbValue" position="730px -5px" size="215px 24px" name="c3"/>
                         </ListItem>
                         <ListItem profile="akbDetailSlimItem" name="stepSlim">
                             <Text profile="akbLabel" position="15px -5px" size="405px 24px" name="c1"/>

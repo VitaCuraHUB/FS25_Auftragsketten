@@ -209,6 +209,11 @@ local function pickHeader(farmId, item, own, st, pool)
     return best
 end
 
+-- fuer die Maschinenziele (ABGoal.lua): dieselben Regeln wie der Fund
+F.FACH_BY_NAME, F.CARRIERS, F.SELF, F.HEADER = FACH_BY_NAME, CARRIERS, SELF, HEADER
+F.owned, F.loadSpecs, F.number, F.headersOf = owned, loadSpecs, number, headersOf
+F.mainCategory, F.brandCategory = mainCategory, brandCategory
+
 ---------------------------------------------------------------------------------------------------
 -- Gebraucht: Alter, Stunden, Schaden je Ziehung; Wert wie ihn das Spiel rechnet
 ---------------------------------------------------------------------------------------------------
@@ -278,6 +283,55 @@ local function fits(farmId, v, own, st, recent, pool)
         return pickHeader(farmId, item, own, st, pool)
     end
     return false
+end
+
+F.fits = fits
+---Nuetzt diese Maschine dem Hof? Wein- und Olivengeraete nur mit Weinberg oder Hain, Werkzeug nur mit passendem Traeger, Anbaugeraet nur
+---mit genug PS, Vorsatz nur mit eigener Erntemaschine, Erntemaschine nur mit eigenem Vorsatz. along = Eintraege, die mitkommen und wie eigene
+---zaehlen. farmId = nil: Hof noch unbekannt, dann nur, was jeder Hof brauchen kann. Marken, Dopplungen und Rolle prueft das nicht.
+function AK.isUseful(farmId, item, along)
+    if item == nil or AK.isVineItem(item.categoryNames) and not AK.hasVineyard(farmId) then
+        return false
+    end
+    local ok, useful = pcall(function()
+        local category = mainCategory(item)
+        if farmId == nil or farmId <= 0 then
+            return not HEADER[category] and not SELF[category] and hasCarrier(item, {cats = {}})
+        end
+        local own = owned(farmId)
+        for _, other in ipairs(along or {}) do
+            for _, c in ipairs(other.categoryNames or {}) do
+                own.cats[string.upper(c)] = true
+            end
+            own.power = math.max(own.power, number(loadSpecs(other).power) or 0)
+            table.insert(own.items, other)
+        end
+        local specs = loadSpecs(item)
+        if not hasCarrier(item, own) or specs.power == nil and (number(specs.neededPower) or 0) > own.power then
+            return false
+        elseif HEADER[category] then
+            for _, harvester in ipairs(own.items) do
+                if headersOf(harvester)[item.xmlFilename] then
+                    return true
+                end
+            end
+            return false
+        elseif SELF[category] then
+            local fitting = headersOf(item)
+            for _, header in ipairs(own.items) do
+                if fitting[header.xmlFilename] then
+                    return true
+                end
+            end
+            return false
+        end
+        return true
+    end)
+    if not ok then
+        AK.log("Maschine nicht pruefbar (%s): %s", tostring(item.xmlFilename), tostring(useful))
+        return true
+    end
+    return useful == true
 end
 
 ---Fahrzeuge eines Fachs, deren Preis ueberhaupt in den Rahmen passen kann (ohne eine Fahrzeugdatei zu lesen), und die
@@ -387,6 +441,7 @@ local function takeFund(farmId, draw, st, fachName, tierName, c, cond)
     end
     if tierName == "legend" then
         st.nextLegend = F.nextLegendAfter(farmId, draw)
+        st.lastLegend = AK.cal.monthNo()
     end
     local share = AK.cfg("fundCashShare")
     return {files = files, values = values, name = table.concat(names, " + "), value = c.value, used = c.used, tier = tierName,
@@ -439,10 +494,26 @@ function F.pick(farmId, draw, tierName, value)
     return c ~= nil and takeFund(farmId, draw, st, fachName, got, c, cond) or nil
 end
 
+---Haelt eine andere Mod den grossen Fund gerade zurueck (g_currentMission.hofJahr)? Fehlt sie oder scheitert die Frage: nein
+function F.isPaused(farmId)
+    local ok, paused = pcall(function() return g_currentMission.hofJahr.fundPause(farmId) end)
+    return ok and paused == true
+end
+
+---Monate seit dem letzten grossen Fund dieses Hofs, nil = nie
+function F.monthsSinceLegend(farmId)
+    local st = F.farms[farmId]
+    if st == nil or st.lastLegend == nil then
+        return nil
+    end
+    return math.max(0, AK.cal.monthNo() - st.lastLegend)
+end
+
 ---Stufe einer Ziehung: ein faelliger grosser Fund geht vor, sonst gewuerfelt; nil = diesmal nichts
 function F.drawTier(farmId, draw, value, maxTier)
     local st, rareOk = F.farm(farmId), value >= AK.cfg("fundRareValue")
-    if maxTier == "legend" and rareOk and draw >= st.nextLegend then
+    -- waehrend einer Pause wird ganz normal gelost, der grosse bleibt faellig und kommt danach
+    if maxTier == "legend" and rareOk and draw >= st.nextLegend and not F.isPaused(farmId) then
         return "legend"
     end
     local z = AK.fundRoll(farmId, draw, "stufe")
@@ -571,6 +642,8 @@ local function uniqueIdOf(v)
     return ok and uid ~= nil and tostring(uid) or nil
 end
 
+F.uniqueIdOf = uniqueIdOf
+
 local function findVehicle(mark)
     if mark.objectId ~= nil then
         return NetworkUtil.getObject(mark.objectId)
@@ -608,6 +681,15 @@ function F.updateMarks()
     end
 end
 
+---Server: Verkaufsgrenze fuer eine Maschine, die nicht aus dem Fund kommt. cap in Euro, Dauer in Monaten.
+---Speichern, Netz, Ablauf und Aufheben laufen wie bei den Marken des Funds.
+function F.addMark(farmId, uid, cap, months)
+    table.insert(F.farm(farmId).marks,
+        {uid = tostring(uid), cap = math.max(0, math.floor(cap)), till = AK.cal.monthNo() + math.floor(months)})
+    dirty = true
+    F.updateMarks()
+end
+
 ---------------------------------------------------------------------------------------------------
 -- Abholen und Abloesen (Server)
 ---------------------------------------------------------------------------------------------------
@@ -621,6 +703,8 @@ local function applyCondition(v, fund)
     pcall(function() v:setDamageAmount(fund.damage, true) end)
     pcall(function() v:addWearAmount(fund.wear, true) end)
 end
+
+F.applyCondition = applyCondition
 
 ---Von einer Lieferung, die beim Speichern erst halb da war, stehen nach dem Neustart Teile herum: sie gehen wieder,
 ---der Fund ist ja noch offen
@@ -866,6 +950,9 @@ function F.save(xml, key)
             setXMLInt(xml, k .. "#" .. name, st[name])
         end
         setXMLBool(xml, k .. "#ready", st.ready)
+        if st.lastLegend ~= nil then
+            setXMLInt(xml, k .. "#lastLegend", st.lastLegend)
+        end
         setXMLString(xml, k .. "#lastSide", st.lastSide)
         setXMLString(xml, k .. "#bag", join(st.bag))
         setXMLString(xml, k .. "#brands", join(st.brands))
@@ -901,6 +988,7 @@ function F.load(xml, key)
             st[name] = getXMLInt(xml, k .. "#" .. name) or st[name]
         end
         st.ready = getXMLBool(xml, k .. "#ready") == true
+        st.lastLegend = getXMLInt(xml, k .. "#lastLegend")
         st.lastSide = getXMLString(xml, k .. "#lastSide") or ""
         st.bag = {}
         for _, name in ipairs(split(getXMLString(xml, k .. "#bag"))) do
@@ -921,6 +1009,10 @@ function F.load(xml, key)
             end
         end)
         st.fund = hasXMLProperty(xml, k .. ".offer") and loadFund(xml, k .. ".offer") or nil
+        -- aelterer Spielstand mit liegendem grossem Fund: der zaehlt ab jetzt
+        if st.lastLegend == nil and st.fund ~= nil and st.fund.tier == "legend" then
+            st.lastLegend = AK.cal.monthNo()
+        end
     end)
 end
 

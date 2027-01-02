@@ -9,7 +9,7 @@ local SETTINGS = "/profile/modSettings/FS25_Auftragsketten/auftragsketten.xml"
 ---------------------------------------------------------------------------------------------------
 AK.loadSettings()
 local s, file = AK.settings, T.files[SETTINGS]
-check(file ~= nil and file["auftragsketten#settingsVersion"] == 10, "Einstellungsdatei geschrieben, Version 10")
+check(file ~= nil and file["auftragsketten#settingsVersion"] == 11, "Einstellungsdatei geschrieben, Version 11")
 for name, v in pairs({tierLargeMaxSum = 150000, bonusMax = 40000, offerEvening = 2, offerPrep = 2, offerSeason = 2, offerBale = 1, offerMulti = 3,
     maxActiveChainsPerFarm = 3, maxRunningSteps = 4, maxRunningServer = 14, stepMonths = 1, singleMonths = 1, offerMonths = 1, autoSettleHour = 23,
     npcGuard = true, bookCustomers = true, bookDelivery = true, bookShared = true}) do
@@ -20,7 +20,7 @@ end
 T.files[SETTINGS] = {["auftragsketten.settings.multiMaxFields"] = 3, ["auftragsketten.settings.multiMaxDistance"] = 800, ["auftragsketten.settings.bonusPercent"] = 25}
 AK.loadSettings()
 check(AK.settings.multiMaxFields == 4 and AK.settings.multiMaxDistance == 1500, "0.1.0: neue Vorgaben")
-check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 10 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
+check(T.files[SETTINGS]["auftragsketten#settingsVersion"] == 11 and T.files[SETTINGS]["auftragsketten.settings.bonusLarge"] == 50, "Datei ergaenzt")
 -- 0.1.1
 T.files[SETTINGS] = {["auftragsketten#settingsVersion"] = 2, ["auftragsketten.settings.tierLargeSum"] = 40000, ["auftragsketten.settings.tierLargeMaxSum"] = 70000}
 AK.loadSettings()
@@ -126,12 +126,12 @@ check(count.small <= math.max(5, math.ceil(0.375 * total) + 1) and count.medium 
 singles()
 local pool = AK.getVehiclePool()
 check(#pool == 15, "alle sichtbaren Fahrzeuge des Shops: " .. #pool)
-local v = AK.pickVehicle({"mowMission"}, 20000)
+local v = AK.pickVehicle({"mowMission"}, 12000, 20000)
 check(v.xml == "mower1.xml" and v.name == "Krone EasyCut 320" and v.price == 18000, "Maehen, 20.000: Maehwerk fuer 18.000")
-check(AK.pickVehicle({"mowMission"}, 5000) == nil, "unter 60 % passt nichts")
+check(AK.pickVehicle({"mowMission"}, 3000, 5000) == nil, "ausserhalb des Rahmens passt nichts")
 for _ = 1, 50 do
-    v = AK.pickVehicle({"plowMission", "sowMission"}, 80000)
-    check(v.price <= 80000 and v.price >= 48000, "60 bis 100 % des Werts")
+    v = AK.pickVehicle({"plowMission", "sowMission"}, 48000, 80000)
+    check(v.price <= 80000 and v.price >= 48000, "im Preisrahmen")
 end
 AK.settings.vehicleReward = true
 local hits, small = 0, 0
@@ -168,7 +168,8 @@ g_missionManager:startMission(m, 1, false); sim.run(1000)
 m:finish(MissionFinishState.SUCCESS)
 check(m:getActualReward() == 0, "Abrechnung zeigt kein Geld")
 g_missionManager:dismissMission(m)
-check(#T.spawned == 0, "nicht mitten im Abrechnen")
+check(#T.spawned == 0 and #AK.reward.list == 1 and sim.money(1) == 0, "nicht mitten im Abrechnen, erst waehlen")
+check(AK.special.run(1, "s:reward:" .. AK.reward.list[1].id, "vehicle") == true, "Fahrzeug gewaehlt")
 sim.run(1500)
 check(#T.spawned == 1 and T.spawned[1].xml == v.xml and T.spawned[1].ownerSetAgain == 1 and sim.money(1) == 0, "Fahrzeug statt Geld")
 check(AK.getVehicleReward(m) == nil and string.find(AK.getVehicleCounter(), "%(1%)") ~= nil, "gezaehlt: " .. AK.getVehicleCounter())

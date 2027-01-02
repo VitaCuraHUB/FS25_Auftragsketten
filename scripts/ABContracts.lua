@@ -698,7 +698,7 @@ local function payOut(c, state)
             AK.pay(share.farmId, share.amount)
         end
     elseif state == "done" and c.vehicle ~= nil then
-        AK.giveVehicle(c.farmId, c.vehicle, c.heldMoney + c.bonus)     -- das Geld gibt es nur, wenn das Fahrzeug nicht kommen kann
+        c.vehicle.choice = AK.reward.add(c.farmId, c.vehicle, c.heldMoney + c.bonus, c.id)     -- Geld oder Fahrzeug, Wahl des Hofs
     else
         AK.pay(c.farmId, c.heldMoney + c.bonus)
     end
@@ -708,7 +708,7 @@ local function notifyClosed(c, state)
     if c.kind == "lot" or c.kind == "toll" then
         return      -- meldet sich selbst (ABLots.lua, ABToll.lua)
     end
-    if state == "done" and c.vehicle ~= nil then
+    if state == "done" and c.vehicle ~= nil and c.vehicle.choice == 1 then
         AK.notifyFarm(c.farmId, "akb_farm_doneVehicle", AK.getNameArg(c), c.vehicle.name)
     elseif state == "done" and (AK.getFinalShare(c) > 0 or AK.isOnce(c)) and AK.kindHandlers[c.kind] == nil and g_i18n:hasText("ak_hm_done_total") then
         local total = c.bonus

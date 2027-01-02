@@ -429,6 +429,9 @@ local function addTotalRows(rows, c, farmId, sums)
         add(rows, "total", T("akb_total_vehicle"), nil, AK.formatMoney(c.vehicle.price), "good")
         add(rows, "text", T("akb_vehicle_instead", c.vehicle.name, AK.formatMoney(c.vehicle.price)), nil, nil, "white")
         add(rows, "text", T("akb_vehicle_hint", AK.formatMoney(sums.fixed + sums.bonus)))
+        if c.state == "offer" and (sums.lease or 0) > 0 then
+            add(rows, "text", T("akb_vehicle_rent", AK.formatMoney(sums.lease)), nil, nil, "white")
+        end
         return
     end
     local label = "akb_total"
@@ -1061,7 +1064,7 @@ local function offerCard(e, c, farmId)
         local sums = sumsOf(c, farmId)
         local get = AK.formatMoney(sums.total)
         if c.vehicle ~= nil then
-            get = c.vehicle.name
+            get = T("akb_card_getChoice", AK.formatMoney(sums.total), c.vehicle.name)
         elseif sums.bonus > 0 then
             get = T("akb_card_getBonus", get, AK.formatMoney(sums.bonus))
         end
@@ -1238,14 +1241,18 @@ local function activeEntry(c, farmId)
 end
 
 ---Was ein geschlossener Vertrag diesem Hof gebracht hat: {bonus, lease = Miete, taken und refund = was das Spiel sonst noch abzog
----oder erstattete, got = alles zusammen auf dem Konto}. Miete kostet auch verpasste und abgebrochene Arbeit. Kam das Fahrzeug,
----bleiben Lohn und Bonus einbehalten.
+---oder erstattete, got = alles zusammen auf dem Konto, asVehicle, choiceOpen}. Miete kostet auch verpasste und abgebrochene Arbeit.
+---Kam das Fahrzeug oder ist die Wahl noch offen, bleiben Lohn und Bonus einbehalten. held = einbehaltener Lohn; der Mitspieler
+---bekommt c.heldMoney nicht geschickt und rechnet ihn aus den Schritten.
 local function earnings(c, farmId)
-    local got, lease, taken, refund, bonus = 0, 0, 0, 0, c.bonus
-    local asVehicle = c.vehicle ~= nil and c.state == "done"
+    local got, lease, taken, refund, bonus, pay = 0, 0, 0, 0, c.bonus, 0
+    local choice = c.vehicle ~= nil and c.state == "done" and c.vehicle.choice or nil
+    local asVehicle, choiceOpen = choice == AK.CHOICE_VEHICLE, choice == AK.CHOICE_OPEN
+    local held = asVehicle or choiceOpen
     for _, st in ipairs(ownSteps(c, farmId)) do
         if OVER[st.state] then
-            got = got + AK.getBooked(c, st) + (st.state == "paid" and AK.isHeld(c, st) and not asVehicle and st.pay or 0)
+            got = got + AK.getBooked(c, st) + (st.state == "paid" and AK.isHeld(c, st) and not held and st.pay or 0)
+            pay = pay + (held and st.state == "paid" and AK.isHeld(c, st) and st.pay or 0)
             lease = lease + (st.useLease and st.leaseCost or 0)
             taken = taken + math.max(0, -st.extra)
             refund = refund + math.max(0, st.extra)
@@ -1259,8 +1266,8 @@ local function earnings(c, farmId)
             end
         end
     end
-    return {bonus = bonus, lease = lease, taken = taken, refund = refund, asVehicle = asVehicle,
-        got = got + (asVehicle and 0 or bonus)}
+    return {bonus = bonus, lease = lease, taken = taken, refund = refund, asVehicle = asVehicle, choiceOpen = choiceOpen,
+        held = math.max(c.heldMoney or 0, pay), got = got + (held and 0 or bonus)}
 end
 
 local function doneEntry(c, farmId)
@@ -1281,7 +1288,8 @@ local function doneEntry(c, farmId)
         return e
     end
     local sums = earnings(c, farmId)
-    local shown = sums.asVehicle and c.vehicle.price or sums.got
+    local open = sums.choiceOpen and sums.held + c.bonus or 0     -- Lohn, ueber den noch zu waehlen ist
+    local shown = sums.asVehicle and c.vehicle.price or sums.got + open
     e.sum = c.delivery ~= nil and extraMoney(shown) or AK.formatMoney(shown)
     e.sumColor = not sums.asVehicle and sums.got < 0 and "bad" or nil
     e.duration, e.durationColor = T("akb_short_" .. c.state), CLOSED_COLOR[c.state]
@@ -1313,6 +1321,9 @@ local function doneEntry(c, farmId)
     if sums.asVehicle then
         add(rows, "total", T("akb_total_vehicle"), nil, AK.formatMoney(c.vehicle.price), "good")
         add(rows, "text", T("akb_vehicle_got", c.vehicle.name, AK.formatMoney(c.vehicle.price)), nil, nil, "white")
+    elseif sums.choiceOpen then
+        add(rows, "total", T("akb_reward_row_total"), nil, AK.formatMoney(open), "warn")
+        add(rows, "text", T("akb_reward_row_open", c.vehicle.name), nil, nil, "warn")
     elseif sums.bonus > 0 then
         local label = c.delivery ~= nil and "akb_delivery_got" or "akb_bonus_got"
         add(rows, "amount", T(c.shared and "akb_shared_got" or label), nil, AK.formatMoney(sums.bonus))
@@ -1326,7 +1337,7 @@ local function doneEntry(c, farmId)
     if sums.refund > 0 then
         add(rows, "amount", T("akb_goods_refund"), nil, AK.formatMoney(sums.refund))
     end
-    if not sums.asVehicle then
+    if not sums.asVehicle and not sums.choiceOpen then
         add(rows, "total", T("akb_total_got"), nil, AK.formatMoney(sums.got), sums.got < 0 and "bad" or "good")
     elseif sums.got ~= 0 then
         add(rows, "amount", T("akb_vehicle_account"), nil, AK.formatMoney(sums.got))
@@ -1460,12 +1471,12 @@ local function smallSummary(small)
         actions = {{id = "smallFold", arg = 0, text = label}}, marks = {fields = {}, places = {}}}
 end
 
-local SPECIAL_MAX = 3       -- so viele sind sofort zu sehen (dazu eine grosse Hofbestellung), der Rest steht hinter einer Zeile
+AK.SPECIAL_MAX = 5          -- so viele sind sofort zu sehen (dazu eine grosse Hofbestellung), der Rest steht hinter einer Zeile
 ---AK.specialShowAll: nur fuer diese Sitzung an diesem PC
 AK.specialShowAll = false
 
--- Reihenfolge: Fund zuerst, dann Gelegenheit, Geschichte, Bestellung, Paket, Hofladen, Vorhaben, alles andere
-local RANK = {fund = 0, events = 1, ev = 1, story = 2, order = 3, first = 3, wood = 3, pack = 4, shop = 5, project = 6, proj = 6,
+-- Reihenfolge: offene Lohn-Wahl und Fund zuerst, dann Gelegenheit, Geschichte, Bestellung, Paket, Hofladen, Vorhaben, alles andere
+local RANK = {reward = 0, fund = 0, events = 1, ev = 1, story = 2, order = 3, first = 3, wood = 3, pack = 4, shop = 5, project = 6, proj = 6,
     mark = 6}
 local OTHER_RANK, PROVIDER_RANK = 3, 7
 
@@ -1627,36 +1638,81 @@ local function singleEntry(c, farmId)
     return e
 end
 
+---Zeile einer Anbieter-Karte: Text, oder "\th\t..." (Kopf) und "\ts\t..." (Name, Wert, Stand)
+local function providerLine(rows, line)
+    if string.sub(line, 1, 1) ~= "\t" then
+        add(rows, "text", AK.special.text(line))
+        return
+    end
+    local parts = {}
+    for part in string.gmatch(string.sub(line, 2) .. "\t", "([^\t]*)\t") do
+        table.insert(parts, part)
+    end
+    local function part(i)
+        return (parts[i] ~= nil and parts[i] ~= "") and AK.special.text(parts[i]) or ""
+    end
+    if parts[1] == "h" then
+        add(rows, "head", part(2), nil, part(3))
+    else
+        add(rows, "stand", part(2), part(3), part(4))
+    end
+end
+
+---gibt es fuer diesen Knopf etwas, das nur an diesem PC passiert (eigenes Fenster, Karte)?
+function AK.localButton(entryKey, id)
+    local name, raw = string.match(tostring(entryKey), "^s:([^:]+):(.+)$")
+    local all = g_currentMission ~= nil and g_currentMission.hofBesonderesLokal or nil
+    local fn = all ~= nil and name ~= nil and all[name] ~= nil and all[name][id] or nil
+    return fn, raw
+end
+
 ---Eintrag eines Anbieters
 local function providerEntry(p)
     local rows = {}
     for _, line in ipairs(p.lines) do
-        add(rows, "text", AK.special.text(line))
+        providerLine(rows, line)
     end
-    local options, buttons = {}, {}
-    for _, b in ipairs(p.buttons) do
+    local actions, options, buttons = {}, {}, {}
+    local off = playerOff(g_currentMission:getFarmId())
+    local function finish(id, label)
+        local a = {id = id, text = label, options = options}
+        local needsRight = false
+        for _, o in ipairs(options) do
+            needsRight = needsRight or AK.localButton(p.key, o.id) == nil
+        end
+        if off ~= nil and needsRight then
+            a.off, a.offKey = T(off), off
+        end
+        table.insert(actions, a)
+        options, buttons = {}, {}
+    end
+    local function take(b)
+        local confirm = b.confirm ~= nil and b.confirm ~= "" and AK.special.text(b.confirm) or nil
         if b.options ~= nil and #b.options > 0 then
             for _, o in ipairs(b.options) do
-                table.insert(options, {arg = #options + 1, id = o.id, text = AK.special.text(o.text), confirm = b.confirm})
+                table.insert(options, {arg = #options + 1, id = o.id, text = AK.special.text(o.text), confirm = confirm})
             end
         else
-            table.insert(options, {arg = #options + 1, id = b.id, text = AK.special.text(b.text), confirm = b.confirm})
+            table.insert(options, {arg = #options + 1, id = b.id, text = AK.special.text(b.text), confirm = confirm})
         end
         table.insert(buttons, b)
     end
-    local actions = {}
-    if #options > 0 then
-        local label = #buttons == 1 and AK.special.text(buttons[1].text) or T("ak_hm_btn_choose")
-        actions[1] = {id = "special", text = label, options = options}
-        local off = playerOff(g_currentMission:getFarmId())
-        if off ~= nil then
-            actions[1].off, actions[1].offKey = T(off), off
+    local single = math.min(p.tasten or 0, 2)
+    for i, b in ipairs(p.buttons) do
+        take(b)
+        if i <= single then
+            finish(i == 1 and "special" or "special2", AK.special.text(b.text))
         end
     end
+    if #options > 0 then
+        local label = #buttons == 1 and AK.special.text(buttons[1].text) or T("ak_hm_btn_choose")
+        finish(({"special", "special2", "special3"})[#actions + 1], label)
+    end
     local title = markTitle(p.revier, AK.special.text(p.title))
+    local sub = (p.unter ~= nil and p.unter ~= "") and AK.special.text(p.unter) or ""
     return {key = p.key, title = title, listTitle = AKBookView.firstFit("title", title, AK.special.text(p.title)),
-        customer = "", image = p.image ~= "" and p.image or nil, sum = "", duration = "", status = "", rows = rows,
-        actions = actions, marks = {fields = {}, places = {}}}
+        customer = sub ~= "" and AKBookView.firstFit("customer", sub) or "", image = AK.special.image(p.image),
+        sum = "", duration = "", status = "", rows = rows, actions = actions, marks = {fields = {}, places = {}}}
 end
 
 -- die sofort sichtbaren Plaetze: je einer aus diesen Revieren, in dieser Reihenfolge
@@ -1683,7 +1739,7 @@ local function arrange(list)
         table.insert(result, list[i])
     end
     local function free(i)
-        return used < SPECIAL_MAX and not taken[i] and i ~= order
+        return used < AK.SPECIAL_MAX and not taken[i] and i ~= order
     end
     local function take(i)
         if list[i].isOrder and not taken[order] then       -- eine zweite Bestellung steht nie vor der ersten
@@ -1691,6 +1747,18 @@ local function arrange(list)
         end
         add(i)
         used = used + 1
+    end
+    -- die Karten des gemeinsamen Vorhabens stehen zuerst und zusammen (z. B. alle drei Maschinen)
+    for i, item in ipairs(list) do
+        if item.zuerst then
+            take(i)
+        end
+    end
+    -- eine offene Lohn-Wahl ist immer zu sehen, auch wenn die Plaetze voll sind
+    for i, item in ipairs(list) do
+        if item.always and not taken[i] then
+            take(i)
+        end
     end
     for i, item in ipairs(list) do
         if item.rank == RANK.fund and free(i) then
@@ -1761,7 +1829,8 @@ local function specialEntries(farmId, contracts, small)
         end
     end
     for i, p in ipairs(AK.special ~= nil and AK.special.getEntries(farmId) or {}) do
-        table.insert(list, {rank = RANK[p.provider] or PROVIDER_RANK, n = i, revier = p.revier, herds = p.provider == "stall",
+        table.insert(list, {rank = RANK[p.provider] or p.rang or PROVIDER_RANK, n = i, revier = p.revier, herds = p.provider == "stall",
+            always = p.provider == "reward", zuerst = p.provider == "jahr" and p.raw ~= "maschinen",
             entry = providerEntry(p)})
     end
     table.sort(list, function(a, b)
@@ -2018,7 +2087,7 @@ local function customerEntry(k, farmId)
     addContractList(rows, "akb_tab_active", k.active, openValue)
     addContractList(rows, "akb_tab_done", k.done, function(c)
         local sums = earnings(c, farmId)
-        return sums.asVehicle and c.vehicle.price or sums.got
+        return sums.asVehicle and c.vehicle.price or sums.got + (sums.choiceOpen and sums.held + c.bonus or 0)
     end)
     local place = isStation and customerPlace(k, customer) or nil
     local kind = T(isStation and "akb_customer_station" or "akb_customer_farmer")
@@ -2132,6 +2201,11 @@ function AK.getMonthOpen(farmId)
     if isStandReady() then
         for _, line in ipairs(collectDue(farmId)) do
             table.insert(list, {text = line.text, folge = line.folge, ort = line.ort})
+        end
+        for _, choice in ipairs(AK.reward.openFor(farmId)) do
+            -- Zeilen wie im Eintrag: die dritte nennt die Maschine, die vierte die Frist
+            table.insert(list, {text = AK.special.text("@akb_reward_title"), folge = AK.special.text(choice.lines[4]),
+                ort = T("akb_offen_ort_offers")})
         end
     end
     return list
@@ -2254,7 +2328,13 @@ local function providerLines(list, farmId)
                 table.insert(names, AK.special.text(b.text))
             end
         end
-        if #names > 0 then
+        -- das Jahresprogramm stellt selbst eine Karte auf "Heute": nicht doppelt
+        local hofMenu = g_currentMission.hofMenu
+        -- nur eine Hofwirtschaft, die auch hofBesonderesLokal anmeldet, zeigt Angebot, Wahl und Warten selbst
+        local lokal = g_currentMission.hofBesonderesLokal
+        local own = p.provider == "jahr" and lokal ~= nil and lokal.jahr ~= nil
+            and hofMenu ~= nil and hofMenu.heute ~= nil and hofMenu.heute.hwJahr ~= nil
+        if #names > 0 and not p.leise and not own then
             local title = AK.special.text(p.title)
             if p.provider == "stall" then
                 title = T("akb_heute_provider", title, table.concat(names, ", "))

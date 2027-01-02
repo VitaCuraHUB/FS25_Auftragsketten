@@ -786,9 +786,9 @@ local function dismissSingle(mission, superFunc, ...)
     local vehicle = AK.vehicleRewards[key or ""]
     local money = AK.getMissionReward(mission)
     superFunc(mission, ...)
-    if vehicle ~= nil then
+    if vehicle ~= nil and AK.vehicleRewards[key] == vehicle then    -- nur einmal, auch bei doppeltem Abrechnen
         AK.vehicleRewards[key] = nil
-        AK.giveVehicle(farmId, vehicle, money)
+        AK.reward.add(farmId, vehicle, money, 0)
     end
     if who ~= nil then
         AK.notifyContract(farmId, who, mission, "collected")

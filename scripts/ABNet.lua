@@ -345,7 +345,11 @@ end
 ---------------------------------------------------------------------------------------------------
 --
 -- Jeder Anbieter meldet sich mit AK.special.register(name, {entries = function(farmId) -> {{key, revier, title, lines = {...},
--- buttons = {{id, text, confirm, options = {{id, text}}}}, image}}, action = function(farmId, key, id, userId) -> ok, textKey}).
+-- buttons = {{id, text, confirm, options = {{id, text}}}}, image, leise}}, action = function(farmId, key, id, userId) -> ok, textKey}).
+-- image: Dateipfad oder "xml:<xmlFilename>" (Bild der Maschine aus dem Shop dieses PCs). leise = keine Zeile auf "Heute".
+-- tasten = n: die ersten n Knoepfe bekommen je eine eigene Taste, alle weiteren teilen sich eine. unter = zweite Zeile links.
+-- Zeilen "\th\t<Kopf>\t<rechts>" und "\ts\t<Name>\t<Wert>\t<Stand>" werden Kopf- und Standzeilen, jeder Teil wird uebersetzt.
+-- provider.rang: Platz in der Reihenfolge, kleiner zuerst. "!schluessel|Wert" = Text einer anderen Mod (AK.modText).
 -- entries laeuft nur am Server (die Mitspieler bekommen das Ergebnis), Texte sind sprachneutral: "@schluessel|Wert",
 -- "~WARE" = Name der Ware, "#1000" = Zahl, "$1000" = Geld, sonst wie es ist.
 
@@ -357,6 +361,24 @@ function S.register(name, provider)
         table.insert(S.order, name)
     end
     S.providers[name] = provider
+end
+
+---Bild eines Eintrags auf diesem PC; "xml:<xmlFilename>" kommt aus dem Shop. nil = kein Bild
+function S.image(image)
+    -- "bild:<kuerzel>:<name>": ein Bild der Mod, die den Eintrag anbietet (g_currentMission.hofBild[kuerzel])
+    local kuerzel, name = string.match(image or "", "^bild:(%w+):([%w_]+)$")
+    if kuerzel ~= nil then
+        local anbieter = g_currentMission ~= nil and g_currentMission.hofBild or nil
+        local fn = anbieter ~= nil and anbieter[kuerzel] or nil
+        local ok, datei = pcall(function() return fn ~= nil and fn(name) or nil end)
+        return ok and datei or nil
+    end
+    local xml = string.match(image or "", "^xml:(.+)$")
+    if xml == nil then
+        return image ~= nil and image ~= "" and image or nil
+    end
+    local item = g_storeManager ~= nil and g_storeManager:getItemByXMLFilename(xml) or nil
+    return item ~= nil and item.imageFilename or nil
 end
 
 ---uebersetzt einen sprachneutralen Wert beim Spieler
@@ -378,6 +400,8 @@ function S.text(v)
             end
         end
         return AK.text(key or "", unpack(values))
+    elseif AK.isModText(v) then
+        return AK.modText(rest, S.text)
     end
     return AK.argText(v)
 end
@@ -403,7 +427,8 @@ function S.collect(farmId, only, without)
         for _, e in ipairs(entries or {}) do
             table.insert(list, {provider = name, raw = tostring(e.key), key = "s:" .. name .. ":" .. tostring(e.key),
                 revier = e.revier or "", title = e.title or "", image = e.image or "", lines = e.lines or {},
-                buttons = e.buttons or {}, herds = e.herds or {}})
+                buttons = e.buttons or {}, herds = e.herds or {}, leise = e.leise == true,
+                rang = S.providers[name].rang, tasten = e.tasten or 0, unter = e.unter or ""})
         end
     end
     return list
@@ -486,12 +511,29 @@ local function str(streamId, v)
     streamWriteString(streamId, tostring(v or ""))
 end
 
+---Mod-Dateien liegen auf jedem PC in einem anderen Ordner
+local function convertImage(image, fnName)
+    local xml = string.match(image, "^xml:(.+)$")
+    if xml == nil then
+        return image
+    end
+    local result = xml
+    pcall(function()
+        result = NetworkUtil[fnName](xml) or xml
+    end)
+    return "xml:" .. result
+end
+
 local function writeEntry(streamId, e)
     str(streamId, e.provider)
     str(streamId, e.raw)
     str(streamId, e.revier)
     str(streamId, e.title)
-    str(streamId, e.image)
+    str(streamId, convertImage(tostring(e.image or ""), "convertToNetworkFilename"))
+    streamWriteBool(streamId, e.leise == true)
+    streamWriteUInt8(streamId, e.rang ~= nil and math.max(0, math.min(254, math.floor(e.rang))) + 1 or 0)
+    streamWriteUInt8(streamId, math.max(0, math.min(255, math.floor(e.tasten or 0))))
+    str(streamId, e.unter)
     writeList(streamId, e.lines, function(line) str(streamId, line) end)
     writeList(streamId, e.buttons, function(b)
         str(streamId, b.id)
@@ -512,6 +554,12 @@ local function readEntry(streamId)
     local function s() return streamReadString(streamId) end
     local e = {provider = s(), raw = s(), revier = s(), title = s(), image = s()}
     e.key = "s:" .. e.provider .. ":" .. e.raw
+    e.image = convertImage(e.image, "convertFromNetworkFilename")
+    e.leise = streamReadBool(streamId)
+    local rang = streamReadUInt8(streamId)
+    e.rang = rang > 0 and rang - 1 or nil
+    e.tasten = streamReadUInt8(streamId)
+    e.unter = s()
     e.lines = readList(streamId, s)
     e.buttons = readList(streamId, function()
         local b = {id = s(), text = s(), confirm = s()}
@@ -580,12 +628,17 @@ local function signatureOf(farms)
     for _, farmId in ipairs(ids) do
         table.insert(parts, farmId)
         for _, e in ipairs(farms[farmId]) do
-            table.insert(parts, e.key .. "\1" .. e.title .. "\1" .. e.image .. "\1" .. table.concat(e.lines, "\1") .. "\1"
-                .. table.concat(S.buttonIds(e), "\1"))
+            table.insert(parts, table.concat({e.key, tostring(e.revier), tostring(e.title), tostring(e.image),
+                tostring(e.leise), tostring(e.rang), tostring(e.tasten), tostring(e.unter)}, "\1"))
+            table.insert(parts, table.concat(e.lines, "\1"))
             for _, b in ipairs(e.buttons) do
+                table.insert(parts, table.concat({"b", tostring(b.id), tostring(b.text), tostring(b.confirm)}, "\1"))
                 for _, o in ipairs(b.options or {}) do
-                    table.insert(parts, o.text)
+                    table.insert(parts, table.concat({"o", tostring(o.id), tostring(o.text)}, "\1"))
                 end
+            end
+            for _, h in ipairs(e.herds) do
+                table.insert(parts, table.concat({"h", tostring(h.name), tostring(h.kind)}, "\1"))
             end
         end
     end
@@ -671,7 +724,9 @@ local function showResult(ok, textKey, args, contractId)
     for i, v in ipairs(args) do
         values[i] = AK.argText(v)
     end
-    AKBookMenu.onResult(ok, AK.text(textKey, unpack(values)), contractId)
+    -- "!..." = Text einer anderen Mod, mit den Werten schon im Schluessel
+    local text = AK.isModText(textKey) and AK.special.text(textKey) or AK.text(textKey, unpack(values))
+    AKBookMenu.onResult(ok, text, contractId)
 end
 
 ABResultEvent = {}
@@ -822,6 +877,26 @@ local function sendSpecial(key, id)
     end
 end
 
+---Frage zum Namen: aus dem Knopftext, ausser bei den Herden (und wenn der Knopf nicht mehr da ist)
+local function namePrompt(key, id)
+    local name = string.match(key, "^s:([^:]+):")
+    if name ~= nil and name ~= "stall" then
+        for _, e in ipairs(S.getEntries(g_currentMission:getFarmId())) do
+            for _, b in ipairs(e.key == key and e.buttons or {}) do
+                if b.id == id then
+                    return S.text(b.text)
+                end
+                for _, o in ipairs(b.options or {}) do
+                    if o.id == id then
+                        return S.text(o.text)
+                    end
+                end
+            end
+        end
+    end
+    return AK.text("ak_hm_name_prompt")
+end
+
 ---Knopf unter "Besonderes". id = die Kennung, wie sie beim Aufbau der Seite dastand; gilt sie nicht mehr, sagt der
 ---Server ab. "name:..." fragt erst nach dem neuen Namen, leer = der naechste aus der Liste
 function S.send(key, id)
@@ -832,11 +907,12 @@ function S.send(key, id)
     end
     id = tostring(id)
     if string.sub(id, 1, 5) == "name:" and TextInputDialog ~= nil and TextInputDialog.show ~= nil then
+        local prompt = namePrompt(key, id)
         local ok = pcall(TextInputDialog.show, function(text, confirmed)
             if confirmed then
                 sendSpecial(key, id .. ":" .. tostring(text or ""))
             end
-        end, nil, "", AK.text("ak_hm_name_prompt"), AK.text("ak_hm_name_prompt"), 24, AK.text("ak_hm_name_ok"))
+        end, nil, "", prompt, prompt, 24, AK.text("ak_hm_name_ok"))
         if ok then
             AKBookMenu.onResult(true, "", 0)    -- die Frage steht noch offen, nichts ist unterwegs
             return

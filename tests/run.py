@@ -5,7 +5,7 @@
 # alle stubs_*.lua, die Dateien aus modDesc.xml, dann die Testdatei. Sie gibt die Anzahl ihrer Fehler zurueck.
 import glob, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
-import lupa.lua51 as lupa
+import importlib, os; lupa = importlib.import_module('lupa.' + os.environ.get('LUA', 'lua51'))   # LUA=luajit21 ist schneller, aber test_e_feld haengt dort am Zufall
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tests = os.path.join(root, "tests")
@@ -32,7 +32,7 @@ def run_test(name, out):
     g.dofileFn = lambda file: run_file(os.path.join(tests, file))
     with open(os.path.join(root, "modDesc.xml"), encoding="utf-8") as f:
         g.MOD_VERSION = re.search(r"<version>([0-9.]+)</version>", f.read()).group(1)
-    if name not in ("test_a_lohnkurve", "br163", "test_b_lose", "test_d_angebote"):
+    if name not in ("test_a_lohnkurve", "br163", "test_b_lose", "test_d_angebote", "test_a_wahl"):
         run_file(os.path.join(tests, "lohn_bis_0_9_0.lua"))
     if not name.startswith("test_e_"):
         run_file(os.path.join(tests, "feld_aus.lua"))

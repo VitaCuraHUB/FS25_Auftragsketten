@@ -109,6 +109,7 @@ local function kindOf(c) return (c.shared and "gemeinsam " or "") .. c.kind end
 local isDone = {}       -- Arten, die schon einmal erfuellt wurden
 ---Wie gern wird dieser Knopf gedrueckt? Zuerst fehlende Arten, dann Arbeit, dann Angebote; gekuendigt wird selten
 local function getWeight(p, tab, e, action)
+    if string.sub(e.key, 1, 2) == "s:" then return 1 end    -- "Besonderes", etwa die Lohn-Wahl
     local isNew = not isDone[kindOf(p.world.book.contracts[tonumber(string.sub(e.key, 2))])]
     if action == "cancel" then return isNew and 0 or 0.002 end
     return isNew and 10 or tab == "active" and 1 or 0.3
@@ -122,7 +123,8 @@ local function press(p)
             for _, a in ipairs(e.actions or {}) do
                 if a.off == nil and a.id ~= "smallFold" then
                     sum = sum + getWeight(p, tab, e, a.id)
-                    table.insert(list, {upTo = sum, a.id, e.key, a.options[math.random(#a.options)].arg})
+                    local option = a.options[math.random(#a.options)]
+                    table.insert(list, {upTo = sum, a.id, e.key, a.id == "special" and option.id or option.arg})
                 end
             end
         end
@@ -211,7 +213,9 @@ local function readHistory()
     for farmId, p in pairs(players) do
         for i, e in ipairs(getEntries(p, "done")) do
             local c = p.world.book.history[farmId][i]
-            if closed[farmId][c.id] == nil then
+            -- mit offener Lohn-Wahl ist das Geld noch nicht klar: erst danach nachrechnen
+            local isOpen = c.vehicle ~= nil and c.state == "done" and c.vehicle.choice == AK.CHOICE_OPEN
+            if closed[farmId][c.id] == nil and not isOpen then
                 closed[farmId][c.id] = c
                 local shares = 0
                 for _, party in ipairs(c.parties) do shares = shares + party.share end
@@ -354,6 +358,11 @@ for _ = 1, 12 do
     end
 end
 check(#sim.contracts(nil, "active") == 0, "kein Vertrag bleibt fuer immer offen")
+sim.hour(48)    -- wer nicht gewaehlt hat, bekommt das Geld
+sim.settle()
+sync()
+readHistory()
+check(#AK.reward.list == 0, "keine Lohn-Wahl bleibt offen")
 
 ---------------------------------------------------------------------------------------------------
 -- Ergebnis

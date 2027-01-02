@@ -8,7 +8,7 @@ local AK = Auftragsketten
 
 AK.MOD_NAME = g_currentModName
 AK.MOD_DIR = g_currentModDirectory
-AK.VERSION = "0.15.0"
+AK.VERSION = "0.18.0"
 AK.SETTINGS_FILENAME = "auftragsketten.xml"
 AK.SAVE_FILENAME = "auftragsketten.xml"     -- Spielstand bis 0.4.2, das Buch steht in auftragsbuch.xml (ABSave.lua)
 
@@ -57,7 +57,8 @@ AK.DEFAULTS = {
     vehicleReward = true,
     vehicleShare = 0.20,            -- share of the contracts that pay a vehicle
     vehicleMinValue = 7000,         -- no vehicle below this value (euro)
-    vehicleMinPriceShare = 0.60,    -- vehicle costs 60-100 % of the value
+    vehicleMinPriceShare = 1.0,     -- the new price is at least the pay (with the best reputation bonus) ...
+    vehicleMaxPriceShare = 1.3,     -- ... and at most 130 % of it
     vehicleMaxOffers = 2,           -- vehicle offers at the same time
     vehicleFallbackHours = 24,      -- spawn place full this long: money instead
     vehicleEven = true,             -- spread vehicles evenly over the kinds of work (each contract still drawn on its own)
@@ -229,7 +230,7 @@ AK.WORK_WEIGHT = {
 }
 AK.learnedRates = {}
 
-AK.SETTINGS_VERSION = 10
+AK.SETTINGS_VERSION = 11
 
 -- names of all settings by type; AK.registerDefaults (ABCore.lua) adds more
 AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
@@ -237,7 +238,7 @@ AK.NUMBER_KEYS = {"offerMulti", "offerPrep", "offerSeason", "offerBale",
     "bonusSmall", "bonusMedium", "bonusLarge", "bonusMax", "tierProbSmall", "tierProbMedium", "tierProbLarge",
     "largeMaxOffers", "largeCooldownHours", "rndNormalShare", "rndNormalMin", "rndNormalMax", "rndGoodShare",
     "rndGoodMin", "rndGoodMax", "rndTopMin", "rndTopMax",
-    "payScale", "rewardFloor", "rewardFloorExp", "leaseShareSmall", "leaseShareMedium", "leaseShareLarge", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
+    "payScale", "rewardFloor", "rewardFloorExp", "leaseShareSmall", "leaseShareMedium", "leaseShareLarge", "vehicleShare", "vehicleMinValue", "vehicleMinPriceShare", "vehicleMaxPriceShare", "vehicleMaxOffers", "vehicleFallbackHours",
     "maxActiveChainsPerFarm", "multiMinFieldHa", "multiMinFields", "multiMaxFields", "multiMaxDistance",
     "shareSmall", "shareMedium", "shareLarge", "quotaMinOffers", "quotaSlack",
     "nonFieldMediumReward", "nonFieldLargeReward"}
@@ -247,7 +248,7 @@ AK.STRING_KEYS = {"multiTypes"}
 AK.FLOAT_KEYS = {shareSmall = true, shareMedium = true, shareLarge = true, chainMinFieldHa = true, multiMinFieldHa = true,
     tierProbSmall = true, tierProbMedium = true, tierProbLarge = true, rndNormalShare = true, rndNormalMin = true,
     rndNormalMax = true, rndGoodShare = true, rndGoodMin = true, rndGoodMax = true, rndTopMin = true, rndTopMax = true,
-    vehicleShare = true, vehicleMinPriceShare = true, rewardFloorExp = true, payScale = true}
+    vehicleShare = true, vehicleMinPriceShare = true, vehicleMaxPriceShare = true, rewardFloorExp = true, payScale = true}
 
 function AK.writeSettings(filename, s)
     local xml = createXMLFile("AKSettings", filename, "auftragsketten")
@@ -339,6 +340,10 @@ function AK.loadSettings()
                 -- bis 0.12.0: nur zwei laufende Lieferungen je Hof
                 if version < 10 and s.maxActiveDeliveries == 2 then
                     s.maxActiveDeliveries = AK.DEFAULTS.maxActiveDeliveries
+                end
+                -- bis 0.15.0: eine Maschine durfte weniger wert sein als der Lohn (60 %). Float aus der Datei: mit Toleranz
+                if version < 11 and math.abs(s.vehicleMinPriceShare - 0.6) < 0.001 then
+                    s.vehicleMinPriceShare = AK.DEFAULTS.vehicleMinPriceShare
                 end
                 AK.writeSettings(filename, s)
                 AK.log("Einstellungen auf Version %d ergaenzt", AK.SETTINGS_VERSION)

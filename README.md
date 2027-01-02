@@ -3,7 +3,7 @@
 Bigger contracts with several steps on a **menu page of their own**, built from the game's own contracts. You see
 every step with its pay, the bonus, the grand total, the deadline and the leased equipment **before** you accept.
 
-> Status: 0.15.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
+> Status: 0.18.0 is a test version. The new parts under "Special" (stories, farm orders, small chances, village fair, herds)
 > are checked by automated tests only, not yet in the running game. Back up your savegame.
 
 ## The contract book
@@ -100,8 +100,9 @@ placed later), and the grain mill and the dairy of Zielonka. In the tab "Offers"
   pay; the last one also pays the bonus: 10 %, 15 % or 20 % of all steps, by the size of the contract (at most 20,000).
 - Extra steps (fertilizer, weeds, straw, stones, tedding) are shown below the total. They pay their own wage and do not count for the bonus.
 - The rent of leased equipment depends only on the number of machines. It is shown per step and taken off when you settle.
-- **Vehicle instead of money:** some contracts give a vehicle for the whole contract; the pay of the steps and the bonus are kept for it.
-  Extra steps are paid in money as always. If you cancel, you get the kept pay instead of the vehicle.
+- **Money or vehicle:** some contracts offer a vehicle for the whole contract. The pay of the steps and the bonus are kept until the end,
+  then you choose the money or the vehicle (under "Special"). If you do not choose within 48 game hours, the money is paid.
+  Extra steps are paid in money as always. If you cancel, you get the kept pay.
 - Harvested crops, straw and grass belong to the customer: bring them to the drop-off place that the page shows while the step is running
   (key C shows it on the map). As in the normal contracts, the game takes off the value of goods that are missing. It can also pay
   something back, seed for example. The page shows both.
@@ -141,7 +142,7 @@ They stay as they are in the game's contracts menu, with these additions:
 - **Contracts and own fields:** per hour of work a contract pays about 1.3 times of an own field on 1 ha (help for the start), the
   same on 3-4 ha and less on big fields. A lucky offer still pays up to 1.6 times of the normal one.
 - **Vehicle as reward:** every fifth contract from 7,000 on, tagged `[Vehicle]`. The vehicle comes from the server's
-  shop, fits the kind of work and costs 60–100 % of the value.
+  shop, fits the kind of work, is of use to the farm and costs 100–130 % of the pay. At the end you choose money or this vehicle.
 - A question before leasing vehicles, with a check of the spawn place at the shop.
 
 ## Installation
@@ -221,7 +222,8 @@ profile folder. Values are read at server start; the players get them from the s
 | `rewardFloor`, `rewardFloorExp` | 2700, 0.8 | minimum reward of a field contract (1 ha), growth with the area; 0 = off |
 | `vehicleReward`, `vehicleShare`, `vehicleMinValue` | true, 0.20, 7000 | vehicle reward on/off, share, minimum value |
 | `vehicleEven` | true | spread vehicles evenly over the kinds of work |
-| `vehicleMinPriceShare`, `vehicleMaxOffers`, `vehicleFallbackHours` | 0.60, 2, 24 | vehicle price as share of the value, offers at the same time, hours until money instead |
+| `vehicleMinPriceShare`, `vehicleMaxPriceShare` | 1.0, 1.3 | new price of the vehicle as share of the pay |
+| `vehicleMaxOffers`, `vehicleFallbackHours`, `rewardChoiceHours` | 2, 24, 48 | offers at the same time, hours until money if the place is full, hours until money if nobody chooses |
 | `payFollowsPrices` | true | pay and contract sizes follow the crop prices of the running game |
 | `marketReport`, `marketSpread`, `marketPeakMax` | true, 15, 1.25 | market report on, largest change in percent, highest season factor |
 | `bookLots`, `lotOffers`, `lotPerFarm`, `lotSecondHa` | true, 3, 1, 15 | lots on, crops per draw, lots per farm and draw, own hectares for a second one |
@@ -229,6 +231,18 @@ profile folder. Values are read at server start; the players get them from the s
 | `debug` | false | more log lines |
 
 ## Versions
+
+### 0.18.0
+
+**Neu in 1.12.0: Die Leute von nebenan** is the matching release of FS25_Hofwirtschaft, and it needs this version.
+
+- Support for the yearly projects of FS25_Hofwirtschaft: choosing a machine and handing it over. Delivered machines
+  arrive washed and fuelled.
+- Cards of the projects under "Special" are easier to read: heading and status lines, a portrait of the person, their
+  own buttons, one button "show on the map".
+- Vehicle contracts: at the end you choose money or the vehicle (100-130 % of the pay, useful to the farm). Without a
+  choice the money is paid after 48 game hours.
+- Partly checked in the running game: the project cards, portraits, map button and handover. Not yet with two players.
 
 ### 0.15.0
 

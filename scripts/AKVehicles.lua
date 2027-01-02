@@ -3,9 +3,10 @@
 -- 1. the euro value of a contract is set (game reward x random factor)
 -- 2. a roll decides money (80 %) or a vehicle (20 %)
 -- 3. the vehicle comes from the shop of the server (= the active mod package), fits the kind of
---    work and costs 60-100 % of the value
--- single contracts: the vehicle replaces the reward; book contracts: the vehicle replaces the pay of all steps and the bonus.
--- The server spawns it at the shop spawn place when the reward is collected; is the place full,
+--    work, is useful and costs 100-130 % of the pay
+-- single contracts: the reward; book contracts: the pay of all steps and the bonus. At the end the farm chooses
+-- money or this vehicle (ABReward.lua).
+-- The server spawns it at the shop spawn place when the farm chose it; is the place full,
 -- it tries again, after vehicleFallbackHours the money is paid instead.
 ---------------------------------------------------------------------------------------------------
 
@@ -75,18 +76,64 @@ function AK.getVehiclePool()
     return pool
 end
 
----a random vehicle that fits one of the contract types and costs minShare..100 % of value
-function AK.pickVehicle(types, value)
+-- Geraete nur fuer Weinberg und Hain; ein Geraet mit einer dieser Kategorien gibt es sonst nie
+AK.VINE_CATEGORIES = {GRAPETOOLS = true, GRAPEHARVESTERS = true, GRAPETRAILERS = true, OLIVEHARVESTERS = true}
+
+---cats: Liste der Kategorien (item.categoryNames) oder Menge {KATEGORIE = true}
+function AK.isVineItem(cats)
+    for k, v in pairs(cats or {}) do
+        local name = type(k) == "number" and v or (v and k or nil)
+        if name ~= nil and AK.VINE_CATEGORIES[string.upper(tostring(name))] then
+            return true
+        end
+    end
+    return false
+end
+
+---hat der Hof einen Weinberg oder einen Olivenhain?
+function AK.hasVineyard(farmId)
+    if farmId == nil or farmId <= 0 then
+        return false
+    end
+    local ok, found = pcall(function()
+        for _, p in pairs(g_currentMission.placeableSystem.placeables) do
+            if p.spec_vine ~= nil and p:getOwnerFarmId() == farmId then
+                return true
+            end
+        end
+        return false
+    end)
+    return ok and found == true
+end
+
+---Hof, fuer den ein Angebot geprueft wird: der genannte, sonst der einzige Spielerhof, sonst nil
+function AK.farmForOffer(farmId)
+    if farmId ~= nil and farmId > 0 then
+        return farmId
+    end
+    local farms = AK.hm ~= nil and AK.hm.farms() or {}
+    return #farms == 1 and farms[1] or nil
+end
+
+---Preisrahmen einer Maschine: Neupreis mindestens lohnMax (Lohn mit dem besten Ruf-Bonus), hoechstens 130 % von lohn
+function AK.getVehicleRange(lohn, lohnMax)
+    local hiShare = AK.cfg("vehicleMaxPriceShare")
+    local loShare = math.min(AK.cfg("vehicleMinPriceShare"), hiShare)
+    return (lohnMax or lohn) * loShare, lohn * hiShare
+end
+
+---a random useful vehicle that fits one of the contract types and costs lo..hi; farmId = nil: the farm is not known yet
+function AK.pickVehicle(types, lo, hi, farmId)
     local wanted = {}
     for _, t in ipairs(types) do
         for _, c in ipairs(AK.splitWords(AK.VEHICLE_CATEGORIES[t])) do
             wanted[c] = true
         end
     end
-    local lo = value * AK.cfg("vehicleMinPriceShare")
     local list = {}
     for _, v in ipairs(AK.getVehiclePool()) do
-        if v.price <= value and v.price >= lo then
+        local price = math.floor(v.price)       -- so steht er im Angebot
+        if price <= hi + 1e-6 and price >= lo - 1e-6 then
             for c, _ in pairs(v.cats) do
                 if wanted[c] then
                     table.insert(list, v)
@@ -95,11 +142,14 @@ function AK.pickVehicle(types, value)
             end
         end
     end
-    if #list == 0 then
-        return nil
+    -- die Fahrzeugdateien werden erst fuer die gezogenen gelesen
+    while #list > 0 do
+        local v = table.remove(list, math.random(1, #list))
+        if AK.isUseful == nil and not AK.isVineItem(v.cats) or AK.isUseful ~= nil and AK.isUseful(farmId, v.item) then
+            return {xml = v.item.xmlFilename, name = AK.getVehicleName(v.item), price = math.floor(v.price)}
+        end
     end
-    local v = list[math.random(1, #list)]
-    return {xml = v.item.xmlFilename, name = AK.getVehicleName(v.item), price = math.floor(v.price)}
+    return nil
 end
 
 ---vehicle offers at the moment (single contracts not yet accepted + offers of the book)
@@ -193,19 +243,32 @@ function AK.assignVehicle(mission)
     if not AK.rollVehicle(value, t) then
         return
     end
-    local v = AK.pickVehicle({t}, value)
+    local lo, hi = AK.getVehicleRange(value)
+    local v = AK.pickVehicle({t}, lo, hi, AK.farmForOffer(mission.farmId))
     if v ~= nil then
         v.kind = t
         AK.vehicleRewards[key] = v
         AK.getVehicleStat(t).vehicles = AK.getVehicleStat(t).vehicles + 1
-        AK.log("Fahrzeug-Belohnung: %s statt %d EUR (%s, Wert %d EUR)", key, math.floor(value), v.name, v.price)
+        AK.log("Fahrzeug-Belohnung: %s, Lohn %d EUR oder %s (Wert %d EUR)", key, math.floor(value), v.name, v.price)
         AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     end
 end
 
----server: new offer of the book for one farm; the vehicle replaces the pay of the mandatory steps and the bonus
+---Lohn und Bonus eines Angebots: ohne Ruf und mit dem hoechsten Ruf-Bonus, den ein Hof bekommen kann
+function AK.getVehiclePay(c)
+    local sums = AK.calcSums(c, FarmManager.SPECTATOR_FARM_ID)
+    local rep = 0
+    for level = 2, 4 do
+        rep = math.max(rep, AK.cfg("repBonus" .. level) or 0)
+    end
+    local base = (sums.fixed or 0) + (sums.final or 0)
+    local extra = AK.calcBonus(base, (c.bonusPercent or 0) + rep) - AK.calcBonus(base, c.bonusPercent or 0)
+    return sums.total, sums.total + math.max(0, extra)
+end
+
+---server: new offer of the book for one farm; at the end the farm chooses the pay of the mandatory steps and the bonus or the vehicle
 function AK.assignChainVehicle(c)
-    local value = AK.calcSums(c, FarmManager.SPECTATOR_FARM_ID).total
+    local value, most = AK.getVehiclePay(c)
     if not AK.rollVehicle(value, "chain") then
         return
     end
@@ -213,12 +276,13 @@ function AK.assignChainVehicle(c)
     for _, st in ipairs(c.steps) do
         table.addElement(types, st.type)
     end
-    local v = AK.pickVehicle(types, value)
+    local lo, hi = AK.getVehicleRange(value, most)
+    local v = AK.pickVehicle(types, lo, hi, AK.farmForOffer(c.forFarmId))
     if v ~= nil then
         v.kind = "chain"
         c.vehicle = v
         AK.getVehicleStat("chain").vehicles = AK.getVehicleStat("chain").vehicles + 1
-        AK.log("Fahrzeug-Belohnung: Vertrag bekommt %s statt %d EUR (Wert %d EUR)", v.name, value, v.price)
+        AK.log("Fahrzeug-Belohnung: Vertrag bekommt %s zur Wahl, Lohn %d EUR (Wert %d EUR)", v.name, value, v.price)
         AK.log("Fahrzeug-Zaehler (Angebote/moegliche Auftraege, geliefert): %s", AK.getVehicleCounter())
     end
 end

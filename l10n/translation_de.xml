@@ -52,7 +52,7 @@
         <text name="ak_notify_collectedOther" text="%s hat abgerechnet: %s"/>
         <text name="ak_contract" text="Auftrag"/>
         <text name="ak_details_payAs" text="Lohn"/>
-        <text name="ak_details_payAsVehicle" text="als Fahrzeug"/>
+        <text name="ak_details_payAsVehicle" text="Geld oder Fahrzeug"/>
 
         <!-- ==================== Auftragsbuch: Seite, Reiter, Gruppen, Namen ==================== -->
         <text name="akb_title" text="AUFTRÄGE – Womit verdienen wir Geld?"/>
@@ -203,12 +203,30 @@
         <text name="akb_goods_missing" text="Abzug des Spiels, z. B. für fehlende Ernte"/>
         <text name="akb_goods_refund" text="Erstattung des Spiels, z. B. für Saatgut"/>
         <text name="akb_total_got" text="Insgesamt bekommen"/>
-        <text name="akb_vehicle_instead" text="Statt Geld bekommt ihr ein Fahrzeug: %s (Wert %s)."/>
-        <text name="akb_vehicle_hint" text="Lohn und Bonus (zusammen %s) werden dafür einbehalten, freiwillige Arbeit wird normal bezahlt. Die Miete für Leihgeräte zahlt ihr trotzdem."/>
+        <text name="akb_vehicle_instead" text="Am Ende wählt ihr: das Geld oder das Fahrzeug %s (Neuwert %s)."/>
+        <text name="akb_vehicle_rent" text="Mit Leihgeräten kommt Miete dazu: %s."/>
+        <text name="akb_card_getChoice" text="%s oder %s"/>
+        <text name="akb_farm_choice" text="Auftrag erfüllt. Wählt im Auftragsbuch unter Besonderes: %s oder %s."/>
+        <text name="akb_farm_choiceExpired" text="Keine Wahl getroffen. Das Geld ist da: %s."/>
+        <text name="akb_reward_title" text="Lohn: Geld oder Maschine?"/>
+        <text name="akb_reward_intro" text="Ihr habt die Arbeit geschafft. Sucht euch euren Lohn aus."/>
+        <text name="akb_reward_money" text="Geld: %s"/>
+        <text name="akb_reward_vehicle" text="Oder: %s (Neuwert %s)"/>
+        <text name="akb_reward_deadline" text="Wählt ihr nicht, kommt in %s Spielstunden das Geld."/>
+        <text name="akb_reward_btnMoney" text="%s auszahlen"/>
+        <text name="akb_reward_btnVehicle" text="%s nehmen"/>
+        <text name="akb_reward_confirmMoney" text="%s auszahlen? %s bekommt ihr dann nicht."/>
+        <text name="akb_reward_confirmVehicle" text="%s nehmen? %s bekommt ihr dann nicht. Die Maschine kommt zum Händler."/>
+        <text name="akb_reward_okMoney" text="Das Geld ist auf eurem Konto."/>
+        <text name="akb_reward_okVehicle" text="Gut. Die Maschine kommt zum Händler."/>
+        <text name="akb_reward_row_total" text="Euer Lohn, noch offen"/>
+        <text name="akb_reward_row_open" text="Lohn noch offen: Geld oder %s. Wählt unter Besonderes."/>
+        <text name="ak_details_vehicleRent" text="Miete"/>
+        <text name="akb_vehicle_hint" text="Lohn und Bonus (zusammen %s) bleiben bis zum Ende zurück. Freiwillige Arbeit wird sofort bezahlt. Die Miete für Leihgeräte zahlt ihr trotzdem."/>
         <text name="akb_vehicle_got" text="Statt Geld gab es ein Fahrzeug: %s (Wert %s)."/>
         <text name="akb_vehicle_account" text="Außerdem auf dem Konto"/>
-        <text name="akb_sum_held" text="%s für euer Fahrzeug einbehalten"/>
-        <text name="akb_sum_heldMore" text="%s für euer Fahrzeug einbehalten, Konto: %s"/>
+        <text name="akb_sum_held" text="%s bis zur Lohn-Wahl einbehalten"/>
+        <text name="akb_sum_heldMore" text="%s bis zur Lohn-Wahl einbehalten, Konto: %s"/>
         <text name="akb_total_vehicle" text="Gesamtwert"/>
         <text name="akb_rating_good" text="Gut bezahlt"/>
         <text name="akb_rating_top" text="Sehr gut bezahlt"/>
@@ -293,7 +311,7 @@
 
         <!-- Rueckfragen; cancelLease, cancelGoods, cancelNoPenalty und cancelRep haengen nur dran, wenn sie zutreffen -->
         <text name="akb_confirm_cancel" text="Vertrag wirklich kündigen?&#xA;&#xA;Schon bezahlte Arbeiten bleiben bezahlt: %s.&#xA;Der Bonus von %s entfällt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
-        <text name="akb_confirm_cancelVehicle" text="Vertrag wirklich kündigen?&#xA;&#xA;Das Fahrzeug %s bekommt ihr dann nicht.&#xA;Der zurückgehaltene Lohn (%s) wird ausgezahlt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
+        <text name="akb_confirm_cancelVehicle" text="Vertrag wirklich kündigen?&#xA;&#xA;Die Wahl zwischen Geld und %s bekommt ihr dann nicht.&#xA;Der zurückgehaltene Lohn (%s) wird ausgezahlt.&#xA;Eine laufende Arbeit wird abgebrochen, ihr Lohn entfällt."/>
         <text name="akb_confirm_cancelDelivery" text="Liefervertrag wirklich kündigen?&#xA;&#xA;Was ihr verkauft habt, bleibt bezahlt.&#xA;Die Prämie von %s entfällt."/>
         <text name="akb_confirm_cancelShared" text="Euren Teil wirklich abgeben?&#xA;&#xA;Fertige Felder bleiben bezahlt.&#xA;Ein angefangenes Feld wird abgebrochen und ist für alle weg.&#xA;Den Zuschlag für alle gibt es dann nicht mehr."/>
         <text name="akb_confirm_cancelSharedDelivery" text="Euren Teil wirklich abgeben?&#xA;&#xA;Was ihr verkauft habt, bleibt bezahlt.&#xA;Euer Anteil an der Prämie geht an die anderen Höfe."/>
@@ -333,7 +351,7 @@
         <text name="akb_farm_thisMonth" text="%s auf Feld %s muss noch diesen Monat fertig werden. Vorher nicht schlafen gehen."/>
         <text name="akb_farm_lastDay" text="Letzter Tag: %s auf Feld %s muss heute fertig werden."/>
         <text name="akb_farm_done" text="Vertrag erfüllt: %s. Bonus %s."/>
-        <text name="akb_farm_doneVehicle" text="Vertrag erfüllt: %s. Euer Fahrzeug %s wird an den Shop geliefert."/>
+        <text name="akb_farm_doneVehicle" text="Vertrag erfüllt: %s. Wählt im Auftragsbuch unter Besonderes: Geld oder %s."/>
         <text name="akb_farm_missed" text="Frist verpasst: %s. Bezahlte Arbeiten bleiben, der Bonus entfällt."/>
         <text name="akb_farm_ended" text="%s endet vorzeitig: %s. Ihr könnt nichts dafür. Bonus für das Erledigte: %s."/>
         <text name="akb_farm_cancelled" text="%s hat gekündigt: %s."/>
@@ -463,7 +481,7 @@
         <text name="akb_offen_kind_shared" text="Gemeinschaftsauftrag"/>
         <text name="akb_offen_lost" text="sonst verfällt der Vertrag, noch %s offen"/>
         <text name="akb_offen_lostField" text="sonst verfällt dein Feld, noch %s offen"/>
-        <text name="akb_offen_vehicle" text="sonst verfällt der Vertrag, %s gibt es dann nicht"/>
+        <text name="akb_offen_vehicle" text="sonst verfällt der Vertrag, %s steht dann nicht zur Wahl"/>
         <text name="akb_offen_optional" text="freiwillig, sonst entfällt der Lohn dafür (%s)"/>
         <text name="akb_offen_settle" text="nur noch abrechnen"/>
         <text name="akb_offen_field" text="gerade nicht möglich, der Vertrag endet dann ohne deine Schuld"/>
@@ -605,7 +623,7 @@
         <text name="ak_hm_text_grandpa_2" text="Es läuft gut bei euch. Ich habe noch etwas auf dem Feld."/>
         <text name="ak_hm_text_grandpa_3" text="Langsam gebe ich ab. Schaut ihr auch hier nach dem Rechten?"/>
         <text name="ak_hm_text_grandpa_4" text="Bald ist Schluss für mich. Dieser Schritt steht noch an."/>
-        <text name="ak_hm_text_grandpa_5" text="Letzte Runde! Danach sollt ihr mein altes Gerät haben."/>
+        <text name="ak_hm_text_grandpa_5" text="Letzte Runde! Macht ihr sie, lasse ich euch nicht leer ausgehen."/>
         <text name="ak_hm_text_brewer_1" text="Ich will selbst brauen. Sagt ihr mir Braugerste in guter Qualität zu?"/>
         <text name="ak_hm_text_brewer_2" text="Das Malz macht den Unterschied. Bringt ihr mir eures?"/>
         <text name="ak_hm_text_brewer_3" text="Das erste Fass ist fällig. Liefert ihr das Bier zum Anstich?"/>
@@ -760,7 +778,7 @@
         <text name="akb_card_endDelivery" text="Menge voll: das Extra kommt dazu. Sonst bleibt der normale Verkaufspreis."/>
         <text name="akb_card_endLot" text="Für die gelieferte Menge gilt der feste Preis."/>
         <text name="akb_card_endToll" text="Der Lohn kommt beim Monatswechsel."/>
-        <text name="akb_card_endVehicle" text="Das Fahrzeug gehört euch."/>
+        <text name="akb_card_endVehicle" text="Ihr wählt: Geld oder Fahrzeug."/>
         <text name="akb_card_endBonus" text="Mit dem letzten Schritt kommt der Bonus."/>
         <text name="akb_card_endPay" text="Jeder Schritt wird beim Abrechnen bezahlt."/>
         <text name="akb_list_delivery" text="%s, %s"/>
@@ -779,7 +797,7 @@
         <text name="akb_heute_monthEnd" text="bis Monatsende"/>
         <text name="akb_heute_lotLost" text="sonst gilt der Festpreis nicht mehr, noch %s offen"/>
         <text name="akb_heute_settle" text="nur noch abrechnen, %s warten auf euch"/>
-        <text name="akb_heute_vehicleLost" text="sonst verfällt der Vertrag, %s (%s) gibt es dann nicht"/>
+        <text name="akb_heute_vehicleLost" text="sonst verfällt der Vertrag, %s (%s) steht dann nicht zur Wahl"/>
         <text name="akb_heute_provider" text="%s: %s"/>
         <text name="akb_heute_offer1" text="1 Angebot bei den Aufträgen, es bringt %s"/>
         <text name="akb_heute_offers" text="%d Angebote bei den Aufträgen, das beste bringt %s"/>

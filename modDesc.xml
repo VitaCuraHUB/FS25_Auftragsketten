@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="114">
     <author>FS25_Auftragsketten contributors</author>
-    <version>0.15.0.0</version>
+    <version>0.18.0.0</version>
     <title>
         <en>Contract Chains</en>
         <de>Auftragsketten</de>
@@ -16,7 +16,7 @@
 - Customers get to know you: more bonus, bigger contracts and more time for farms they trust
 - With two or more farms online: harvest or deliver together, everybody is paid for their share
 - You start and settle each step in the contract book; the last step pays the bonus
-- Some contracts give a vehicle instead of money
+- Some contracts let you choose at the end: money or a vehicle
 - The normal contracts of the game stay: size tags, [Top] for very good pay, question before leasing vehicles
 
 All values come from the server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Multiplayer and dedicated server.]]></en>
@@ -29,7 +29,7 @@ All values come from the server (modSettings/FS25_Auftragsketten/auftragsketten.
 - Kunden lernen euch kennen: mehr Bonus, größere Verträge und mehr Zeit für Höfe, denen sie vertrauen
 - Sind mehrere Höfe online: gemeinsam ernten oder liefern, jeder bekommt seinen Teil
 - Ihr startet jeden Schritt im Auftragsbuch und rechnet ihn dort ab; mit dem letzten kommt der Bonus
-- Manche Verträge bringen ein Fahrzeug statt Geld
+- Bei manchen Verträgen wählt ihr am Ende: Geld oder Fahrzeug
 - Die normalen Aufträge des Spiels bleiben: Marken für die Größe, [Top] für sehr guten Lohn, Rückfrage vor dem Leihen
 
 Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml). Mehrspieler und Dedicated Server.]]></de>
@@ -60,7 +60,9 @@ Alle Werte kommen vom Server (modSettings/FS25_Auftragsketten/auftragsketten.xml
         <sourceFile filename="scripts/ABStall.lua"/>
         <sourceFile filename="scripts/ABEvents.lua"/>
         <sourceFile filename="scripts/ABProject.lua"/>
+        <sourceFile filename="scripts/ABReward.lua"/>
         <sourceFile filename="scripts/ABFund.lua"/>
+        <sourceFile filename="scripts/ABGoal.lua"/>
         <sourceFile filename="scripts/ABNotify.lua"/>
         <sourceFile filename="scripts/AKUI.lua"/>
         <sourceFile filename="scripts/ABEntries.lua"/>

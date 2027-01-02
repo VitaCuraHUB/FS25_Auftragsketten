@@ -9,7 +9,7 @@ local V = AKBookView
 
 -- Breite, Schriftgroesse, fett, Grossbuchstaben: die Zellen der Seite abzueglich eines kleinen Rands
 V.WIDTH = {
-    text = {925, 17}, head = {700, 17, true, true},
+    text = {925, 17}, head = {700, 17, true, true}, standLabel = {175, 17}, standValue = {525, 18}, standState = {215, 18},
     label = {400, 17}, value = {510, 18}, state = {290, 18}, money = {200, 18}, long = {710, 17},
     gearLabel = {280, 17, true}, gearMoney = {160, 18}, gearName = {455, 16}, totalLabel = {595, 20, true},
     title = {242, 18, true}, sum = {124, 18, true}, customer = {182, 16, true}, duration = {186, 16, true},
@@ -90,6 +90,7 @@ end
 
 local COLUMNS = {
     row = {"label", "value"},
+    stand = {"standLabel", "standValue", "standState"},
     step = {"label", "state", "money"},
     amount = {"long", nil, "money"}
 }

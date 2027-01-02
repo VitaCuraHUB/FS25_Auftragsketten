@@ -135,6 +135,10 @@ local function playPrep(asVehicle, action)
         end
         sim.hour()
     end
+    if asVehicle then
+        T.choose("vehicle")
+        sim.run(3000)
+    end
     return contract, optional
 end
 for _, action in ipairs({"start", "startLease"}) do

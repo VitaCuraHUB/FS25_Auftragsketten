@@ -20,7 +20,7 @@ local FIELDS = {
     tollProduct = "input/SN output/SN parts/SN",
     tollPart = "fillType/SN ratio/SN",
     party = "farmId/SN amount/SN pay/SN share/SN joinedBy/SN",
-    vehicle = "xml/SN name/SN price/SN kind/SN",
+    vehicle = "xml/SN name/SN price/SN kind/SN choice/SN",
     sold = "month0/S month1/S month2/S"
 }
 for name, fields in pairs(AK.SCHEMA) do

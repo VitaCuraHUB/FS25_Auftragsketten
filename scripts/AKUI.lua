@@ -158,7 +158,7 @@ end
 
 function AK.formatMoney(v)
     if g_i18n ~= nil and g_i18n.formatMoney ~= nil then
-        return g_i18n:formatMoney(v, 0, true, true)
+        return g_i18n:formatMoney(v, 0, true, false)
     end
     return tostring(math.floor(v))
 end
@@ -176,10 +176,17 @@ local function getTopRows(mission)
     if vehicle == nil then
         return {}
     end
-    return {
+    local rows = {
         {title = AK.text("ak_details_vehicle"), value = AK.shortText(vehicle.name, 22)},
         {title = AK.text("ak_details_vehicleValue"), value = AK.text("ak_details_approx", AK.formatMoney(vehicle.price or 0))}
     }
+    if mission.vehiclesToLoad ~= nil and #mission.vehiclesToLoad > 0 and mission.getVehicleCosts ~= nil then
+        local ok, rent = pcall(mission.getVehicleCosts, mission)
+        if ok and (rent or 0) > 0 then
+            table.insert(rows, {title = AK.text("ak_details_vehicleRent"), value = AK.formatMoney(rent)})
+        end
+    end
+    return rows
 end
 
 ---Zeile "Bezahlung: Gut bezahlt (+20 %)"

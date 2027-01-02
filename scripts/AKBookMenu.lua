@@ -177,7 +177,9 @@ end
 
 -- dieselbe Taste tut immer etwas Aehnliches
 local function inputOf(id)
-    if id == "acceptLease" or id == "startLease" or id == "takeLease" then
+    if id == "special3" then
+        return InputAction.MENU_EXTRA_2
+    elseif id == "special2" or id == "acceptLease" or id == "startLease" or id == "takeLease" then
         return InputAction.MENU_EXTRA_1
     elseif id == "cancel" then
         return InputAction.MENU_CANCEL
@@ -275,6 +277,10 @@ local function createFrame()
         elseif r.kind == "head" then
             paint(c1, COLORS.good, true)
             paint(c3, COLORS.grey, true)
+        elseif r.kind == "stand" then
+            paint(c1, COLORS.grey, true)
+            paint(c2, COLORS.white, true)
+            paint(c3, color or COLORS.good, true)
         elseif r.kind == "total" then
             paint(c1, COLORS.white, true)
             paint(c3, color or COLORS.good, true)
@@ -500,7 +506,7 @@ local function createFrame()
             if i ~= nil and options[i] ~= nil then
                 self:akbGuard(function() take(options[i]) end)
             end
-        end, T(a.id == "special" and "ak_hm_choice_title" or "akb_choice_title"), a.text, texts)
+        end, T(string.sub(a.id, 1, 7) == "special" and "ak_hm_choice_title" or "akb_choice_title"), a.text, texts)
     end
 
     function cls:akbConfirm(e, a, option, farmId)
@@ -518,6 +524,14 @@ local function createFrame()
     function cls:akbSend(e, a, option, farmId)
         -- waehrend der Frage den Hof gewechselt: die Antwort galt dem alten Hof
         if g_currentMission:getFarmId() ~= farmId then
+            return
+        end
+        local here, raw = AK.localButton(e.key, option.id)
+        if here ~= nil then     -- nur an diesem PC (eigenes Fenster, Kartenziel): nichts geht zum Server
+            local ok, err = pcall(here, raw)
+            if not ok then
+                AK.log("Knopf %s: %s", tostring(option.id), tostring(err))
+            end
             return
         end
         self.akbPending = {action = a.id, untilTime = g_time + M.WAIT_MS}
